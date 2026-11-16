@@ -73,9 +73,9 @@ function Topics() {
   const [songOptionsRowsPerPage, setSongOptionsRowsPerPage] = useState(10);
   const [songOptionsSearch, setSongOptionsSearch] = useState('');
 
-  const fetchTopics = useCallback(async () => {
+  const fetchTopics = useCallback(async (showSkeleton = true) => {
     try {
-      setLoading(true);
+      if (showSkeleton) setLoading(true);
       const response = await topicsApi.getAll({
         page: page + 1,
         limit: rowsPerPage,
@@ -87,7 +87,7 @@ function Topics() {
     } catch {
       setError('Failed to load topics. Make sure the backend is running.');
     } finally {
-      setLoading(false);
+      if (showSkeleton) setLoading(false);
     }
   }, [page, rowsPerPage, searchQuery]);
 
@@ -125,11 +125,14 @@ function Topics() {
     if (!deleteDialog.topic) return;
     
     try {
+      const deletedId = deleteDialog.topic._id;
       setDeleteLoading(true);
-      await topicsApi.delete(deleteDialog.topic._id);
+      await topicsApi.delete(deletedId);
       setDeleteDialog({ open: false, topic: null });
       showToast({ severity: 'success', title: 'Success!', message: 'Topic deleted successfully.' });
-      fetchTopics();
+      setTopics((prev) => prev.filter((t) => t._id !== deletedId));
+      setTotal((prev) => Math.max(0, prev - 1));
+      fetchTopics(false);
     } catch {
       const message = 'Failed to delete topic';
       setError(message);

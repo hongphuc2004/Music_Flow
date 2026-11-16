@@ -127,7 +127,7 @@ function ClientFooter() {
               fontWeight: 500,
             }}
           >
-            Hệ sinh thái âm nhạc trực tuyến đa nền tảng hiện đại. Khám phá kho bài hát bản quyền chất lượng cao, cập nhật bảng xếp hạng xu hướng và tận hưởng danh sách phát thông minh được cá nhân hóa bởi trợ lý AI DJ.
+            Không gian âm nhạc trực tuyến kết hợp AI DJ thông minh. Khám phá những giai điệu yêu thích, cập nhật xu hướng và tận hưởng danh sách phát được cá nhân hóa theo từng cảm xúc của bạn.
           </Typography>
 
           <Stack direction="row" spacing={1.25} alignItems="center">

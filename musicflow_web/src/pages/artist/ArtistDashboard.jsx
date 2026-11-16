@@ -66,7 +66,7 @@ function ArtistDashboard() {
   const isArtistLoggedIn = localStorage.getItem('role') === 'artist';
 
   const fetchDashboard = useCallback(async () => {
-    if (localStorage.getItem('role') !== 'artist') {
+    if (!isArtistLoggedIn || isAuthDialogRoute) {
       setLoading(false);
       setError('');
       return;

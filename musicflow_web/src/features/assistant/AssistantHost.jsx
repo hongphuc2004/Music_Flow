@@ -38,11 +38,15 @@ import {
   DownloadRounded as DownloadIcon,
   OpenInNewRounded as OpenIcon,
   MicRounded as MicIcon,
+  VolumeUpRounded as VolumeUpIcon,
+  VolumeOffRounded as VolumeOffIcon,
 } from '@mui/icons-material';
+import useAssistantTTS from '../../hooks/useAssistantTTS';
 import { useAssistant } from './AssistantProvider';
 import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import useVoiceRecognition from '../../hooks/useVoiceRecognition';
 import { PaperPlaneSendButton } from './PaperPlaneSendButton';
+import FormattedBotContent from './FormattedBotContent';
 
 export default function AssistantHost() {
   const navigate = useNavigate();
@@ -74,8 +78,12 @@ export default function AssistantHost() {
   const sendButtonRef = useRef(null);
 
   const { isPlaying } = useClientPlayer();
-  const { pauseSong, resumeSong } = useClientPlayerActions();
+  const { playSong, pauseSong, resumeSong } = useClientPlayerActions();
   const wasPlayingRef = useRef(false);
+
+  const handlePlaySong = (song, queue) => {
+    playSong?.(song, { queue: queue || [song] });
+  };
 
   const {
     isSupported: isVoiceSupported,
@@ -83,6 +91,41 @@ export default function AssistantHost() {
     startListening: startVoiceListening,
     stopListening: stopVoiceListening,
   } = useVoiceRecognition();
+
+  const {
+    speak: speakTTS,
+    stop: stopTTS,
+    speakingMessageId,
+    autoTTS,
+    toggleAutoTTS,
+  } = useAssistantTTS();
+
+  const lastSpokenMessageIdRef = useRef(null);
+
+  // Auto-speak new assistant messages when autoTTS is enabled
+  useEffect(() => {
+    if (!autoTTS || messages.length === 0) return;
+    const lastMsg = messages[messages.length - 1];
+    if (
+      lastMsg &&
+      lastMsg.role === 'assistant' &&
+      lastMsg._id !== lastSpokenMessageIdRef.current &&
+      !lastMsg._id.startsWith('temp-')
+    ) {
+      lastSpokenMessageIdRef.current = lastMsg._id;
+      const clean = lastMsg.content?.replace(/!\[.*?\]\(https:\/\/.*?\)/g, '').trim();
+      if (clean) {
+        speakTTS(clean, lastMsg._id);
+      }
+    }
+  }, [messages, autoTTS, speakTTS]);
+
+  // Stop speech if assistant window is closed
+  useEffect(() => {
+    if (!isOpen) {
+      stopTTS();
+    }
+  }, [isOpen, stopTTS]);
 
   const handleToggleVoice = () => {
     if (isVoiceListening) {
@@ -749,6 +792,24 @@ export default function AssistantHost() {
                 </Tooltip>
               ) : (
                 <>
+                  <Tooltip title={autoTTS ? "Giọng đọc AI: ĐANG BẬT (Bấm để tắt)" : "Giọng đọc AI: ĐANG TẮT (Bấm để bật)"}>
+                    <IconButton
+                      size="small"
+                      onClick={toggleAutoTTS}
+                      sx={{
+                        color: autoTTS ? '#00e5ff' : 'text.secondary',
+                        bgcolor: autoTTS ? 'rgba(0, 229, 255, 0.12)' : 'transparent',
+                        border: autoTTS ? '1px solid rgba(0, 229, 255, 0.35)' : '1px solid transparent',
+                        transition: 'all 0.2s ease',
+                        '&:hover': {
+                          color: '#00e5ff',
+                          bgcolor: 'rgba(0, 229, 255, 0.22)',
+                        },
+                      }}
+                    >
+                      {autoTTS ? <VolumeUpIcon sx={{ fontSize: 18 }} /> : <VolumeOffIcon sx={{ fontSize: 18 }} />}
+                    </IconButton>
+                  </Tooltip>
                   <Tooltip title="Cuộc trò chuyện mới">
                     <IconButton size="small" onClick={() => startNewConversation('global')}>
                       <AddIcon />
@@ -930,9 +991,18 @@ export default function AssistantHost() {
                             }}
                           >
                             {cleanContent && (
-                              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.5 }}>
-                                {cleanContent}
-                              </Typography>
+                              isAssistant ? (
+                                <FormattedBotContent
+                                  content={cleanContent}
+                                  metadata={msg.metadata}
+                                  playlists={playlists}
+                                  onPlaySong={handlePlaySong}
+                                />
+                              ) : (
+                                <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.5 }}>
+                                  {cleanContent}
+                                </Typography>
+                              )
                             )}
 
                             {/* Render AI Generated Image Preview if available */}
@@ -1056,6 +1126,51 @@ export default function AssistantHost() {
                                   </Button>
                                 </Stack>
                               </Box>
+                            )}
+
+                            {/* TTS Voice Speaker Button */}
+                            {isAssistant && cleanContent && (
+                              <Stack direction="row" spacing={0.6} alignItems="center" sx={{ mt: 0.8 }}>
+                                <Tooltip title={speakingMessageId === msg._id ? "Dừng đọc" : "Nghe giọng đọc tiếng Việt"}>
+                                  <IconButton
+                                    size="small"
+                                    onClick={() => {
+                                      if (speakingMessageId === msg._id) {
+                                        stopTTS();
+                                      } else {
+                                        speakTTS(cleanContent, msg._id);
+                                      }
+                                    }}
+                                    sx={{
+                                      p: 0.45,
+                                      color: speakingMessageId === msg._id ? '#00e5ff' : 'text.secondary',
+                                      bgcolor: speakingMessageId === msg._id ? 'rgba(0, 229, 255, 0.16)' : 'rgba(255, 255, 255, 0.05)',
+                                      border: speakingMessageId === msg._id ? '1px solid rgba(0, 229, 255, 0.45)' : '1px solid transparent',
+                                      transition: 'all 0.2s ease',
+                                      '&:hover': {
+                                        color: '#00e5ff',
+                                        bgcolor: 'rgba(0, 229, 255, 0.22)',
+                                      },
+                                    }}
+                                  >
+                                    <VolumeUpIcon
+                                      sx={{
+                                        fontSize: 15,
+                                        animation: speakingMessageId === msg._id ? 'pulseTTS 1.2s infinite ease-in-out' : 'none',
+                                        '@keyframes pulseTTS': {
+                                          '0%, 100%': { transform: 'scale(1)' },
+                                          '50%': { transform: 'scale(1.25)' },
+                                        },
+                                      }}
+                                    />
+                                  </IconButton>
+                                </Tooltip>
+                                {speakingMessageId === msg._id && (
+                                  <Typography variant="caption" sx={{ fontSize: 11, color: '#00e5ff', fontWeight: 700 }}>
+                                    Đang phát giọng nói...
+                                  </Typography>
+                                )}
+                              </Stack>
                             )}
                           </Paper>
                           {isAssistant && msg.playlistId && (

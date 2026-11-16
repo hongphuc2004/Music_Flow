@@ -10,6 +10,7 @@ import {
   TableHead,
   TableRow,
   TablePagination,
+  TableSortLabel,
   IconButton,
   Avatar,
   Chip,
@@ -66,6 +67,7 @@ import useAppToast from '../../components/common/js/useAppToast';
 import ArtistLyricsDialog from '../artist/ArtistLyricsDialog';
 import FileUploader from '../../components/common/ui/FileUploader';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';
+import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
 
 const Transition = forwardRef(function Transition(props, ref) {
   return <Slide direction="up" ref={ref} {...props} />;
@@ -93,6 +95,14 @@ function Songs() {
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [total, setTotal] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [orderBy, setOrderBy] = useState('createdAt');
+  const [order, setOrder] = useState('desc');
+
+  const handleRequestSort = (property) => {
+    const isAsc = orderBy === property && order === 'asc';
+    setOrder(isAsc ? 'desc' : 'asc');
+    setOrderBy(property);
+  };
   const [deleteDialog, setDeleteDialog] = useState({ open: false, song: null });
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [lyricsDialog, setLyricsDialog] = useState({ open: false, song: null });
@@ -107,13 +117,15 @@ function Songs() {
   const [showFullLyrics, setShowFullLyrics] = useState(false);
   const [artistOptions, setArtistOptions] = useState([]);
 
-  const fetchSongs = useCallback(async () => {
+  const fetchSongs = useCallback(async (showSkeleton = true) => {
     try {
-      setLoading(true);
+      if (showSkeleton) setLoading(true);
       const response = await songsApi.getAll({
         page: page + 1,
         limit: rowsPerPage,
         search: searchQuery.trim(),
+        sortBy: orderBy,
+        order: order,
       });
       setSongs(response.data.songs || []);
       setTotal(response.data.pagination?.total || 0);
@@ -121,9 +133,9 @@ function Songs() {
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load songs. Make sure the backend is running.');
     } finally {
-      setLoading(false);
+      if (showSkeleton) setLoading(false);
     }
-  }, [page, rowsPerPage, searchQuery]);
+  }, [page, rowsPerPage, searchQuery, orderBy, order]);
 
   useEffect(() => {
     fetchSongs();
@@ -154,6 +166,48 @@ function Songs() {
     };
     fetchArtists();
   }, []);
+
+  const sortedSongs = useMemo(() => {
+    if (!songs || songs.length === 0) return [];
+    const comparator = (a, b) => {
+      let res = 0;
+      switch (orderBy) {
+        case 'title':
+          res = (a.title || '').localeCompare(b.title || '', 'vi', { sensitivity: 'base' });
+          break;
+        case 'artist': {
+          const nameA = a.artist || a.artists?.[0]?.name || '';
+          const nameB = b.artist || b.artists?.[0]?.name || '';
+          res = nameA.localeCompare(nameB, 'vi', { sensitivity: 'base' });
+          break;
+        }
+        case 'duration':
+          res = (Number(a.duration) || 0) - (Number(b.duration) || 0);
+          break;
+        case 'source':
+          res = (a.source || '').localeCompare(b.source || '');
+          break;
+        case 'moderation': {
+          const sA = a.moderation?.status || a.aiModerationStatus || '';
+          const sB = b.moderation?.status || b.aiModerationStatus || '';
+          res = sA.localeCompare(sB);
+          break;
+        }
+        case 'isPublic':
+          res = (a.isPublic === b.isPublic ? 0 : a.isPublic ? 1 : -1);
+          break;
+        case 'isPremium':
+          res = (Boolean(a.isPremium) === Boolean(b.isPremium) ? 0 : a.isPremium ? 1 : -1);
+          break;
+        case 'createdAt':
+        default:
+          res = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+          break;
+      }
+      return order === 'desc' ? -res : res;
+    };
+    return [...songs].sort(comparator);
+  }, [songs, order, orderBy]);
 
   // Compute database source tallies
   const stats = useMemo(() => {
@@ -192,12 +246,15 @@ function Songs() {
     if (!deleteDialog.song) return;
 
     try {
+      const deletedId = deleteDialog.song._id;
       setDeleteLoading(true);
-      await songsApi.delete(deleteDialog.song._id);
+      await songsApi.delete(deletedId);
       setDeleteDialog({ open: false, song: null });
       setSuccess('Song deleted successfully.');
       showToast({ severity: 'success', title: 'Success!', message: 'Song deleted successfully.' });
-      fetchSongs();
+      setSongs((prev) => prev.filter((s) => s._id !== deletedId));
+      setTotal((prev) => Math.max(0, prev - 1));
+      fetchSongs(false);
     } catch (err) {
       const message = err.response?.data?.message || 'Failed to delete song.';
       setError(message);
@@ -546,26 +603,130 @@ function Songs() {
               <Table sx={{ minWidth: 800 }}>
                 <TableHead>
                   <TableRow sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : '#f8fafc' }}>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', pl: 3 }}>Bài hát</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Nghệ sĩ</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Thời lượng</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Nguồn Upload</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Kiểm duyệt AI</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Công khai</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Premium (VIP)</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Ngày đăng</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', pl: 3 }}>
+                      <TableSortLabel
+                        active={orderBy === 'title'}
+                        direction={orderBy === 'title' ? order : 'asc'}
+                        onClick={() => handleRequestSort('title')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#00bcd4' },
+                          '& .MuiTableSortLabel-icon': { color: '#00bcd4 !important' }
+                        }}
+                      >
+                        Bài hát
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'artist'}
+                        direction={orderBy === 'artist' ? order : 'asc'}
+                        onClick={() => handleRequestSort('artist')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#00bcd4' },
+                          '& .MuiTableSortLabel-icon': { color: '#00bcd4 !important' }
+                        }}
+                      >
+                        Nghệ sĩ
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'duration'}
+                        direction={orderBy === 'duration' ? order : 'asc'}
+                        onClick={() => handleRequestSort('duration')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#00bcd4' },
+                          '& .MuiTableSortLabel-icon': { color: '#00bcd4 !important' }
+                        }}
+                      >
+                        Thời lượng
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'source'}
+                        direction={orderBy === 'source' ? order : 'asc'}
+                        onClick={() => handleRequestSort('source')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#00bcd4' },
+                          '& .MuiTableSortLabel-icon': { color: '#00bcd4 !important' }
+                        }}
+                      >
+                        Nguồn Upload
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'moderation'}
+                        direction={orderBy === 'moderation' ? order : 'asc'}
+                        onClick={() => handleRequestSort('moderation')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#00bcd4' },
+                          '& .MuiTableSortLabel-icon': { color: '#00bcd4 !important' }
+                        }}
+                      >
+                        Kiểm duyệt AI
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'isPublic'}
+                        direction={orderBy === 'isPublic' ? order : 'asc'}
+                        onClick={() => handleRequestSort('isPublic')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#00bcd4' },
+                          '& .MuiTableSortLabel-icon': { color: '#00bcd4 !important' }
+                        }}
+                      >
+                        Công khai
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'isPremium'}
+                        direction={orderBy === 'isPremium' ? order : 'asc'}
+                        onClick={() => handleRequestSort('isPremium')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#00bcd4' },
+                          '& .MuiTableSortLabel-icon': { color: '#00bcd4 !important' }
+                        }}
+                      >
+                        Premium (VIP)
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'createdAt'}
+                        direction={orderBy === 'createdAt' ? order : 'asc'}
+                        onClick={() => handleRequestSort('createdAt')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#00bcd4' },
+                          '& .MuiTableSortLabel-icon': { color: '#00bcd4 !important' }
+                        }}
+                      >
+                        Ngày đăng
+                      </TableSortLabel>
+                    </TableCell>
                     <TableCell align="right" sx={{ fontWeight: 800, color: 'text.secondary', pr: 3 }}>Hành động</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {songs.length === 0 ? (
+                  {sortedSongs.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={9} align="center" sx={{ py: 8, color: 'text.secondary' }}>
                         Không có dữ liệu bài hát nào phù hợp.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    songs.map((song) => (
+                    sortedSongs.map((song) => (
                       <TableRow key={song._id} hover sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
                         <TableCell sx={{ pl: 3 }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -736,15 +897,14 @@ function Songs() {
             )}
           </TableContainer>
           {!loading && songs.length > 0 && (
-            <TablePagination
-              rowsPerPageOptions={[5, 10, 25]}
-              component="div"
+            <EnhancedPagination
               count={total}
-              rowsPerPage={rowsPerPage}
               page={page}
+              rowsPerPage={rowsPerPage}
               onPageChange={handleChangePage}
               onRowsPerPageChange={handleChangeRowsPerPage}
-              sx={{ borderTop: '1px solid', borderColor: 'divider' }}
+              rowsPerPageOptions={[10, 25, 50, 100]}
+              itemLabel="bài hát"
             />
           )}
         </Card>

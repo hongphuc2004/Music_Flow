@@ -33,12 +33,16 @@ import {
   GraphicEqRounded as EqualizerIcon,
   HeadphonesRounded as HeadphonesIcon,
   QueueMusicRounded as PlaylistIcon,
+  VolumeUpRounded as VolumeUpIcon,
+  VolumeOffRounded as VolumeOffIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
 import { useAssistant } from '../../features/assistant/AssistantProvider';
 import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import useClientSession from '../../hooks/useClientSession';
 import useVoiceRecognition from '../../hooks/useVoiceRecognition';
+import useAssistantTTS from '../../hooks/useAssistantTTS';
+import FormattedBotContent from '../../features/assistant/FormattedBotContent';
 
 const QUICK_PROMPTS = [
   { emoji: '🌧️', label: 'Nhạc buồn lofi', prompt: 'Nhạc buồn lofi cho đêm mưa' },
@@ -54,184 +58,6 @@ function _formatSongDuration(seconds) {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${s.toString().padStart(2, '0')}`;
-}
-
-// Format bot message content into structured music chips & highlighted cards
-function FormattedBotContent({ content }) {
-  if (!content) return null;
-  const lines = content.split('\n');
-
-  return (
-    <Stack spacing={0.75} sx={{ width: '100%' }}>
-      {lines.map((line, idx) => {
-        const trimmed = line.trim();
-        if (!trimmed) {
-          return <Box key={idx} sx={{ height: 4 }} />;
-        }
-
-        // Check if line is numbered song list: e.g. "1. Cô Đơn Trong Nhà Mình - Hoài Lâm"
-        const numberedMatch = trimmed.match(/^(\d+)[.)]\s*(.+)$/);
-        if (numberedMatch) {
-          const num = numberedMatch[1];
-          const rawTitle = numberedMatch[2];
-          const parts = rawTitle.split(/\s*-\s*/);
-          const title = parts[0];
-          const artist = parts.slice(1).join(' - ');
-
-          return (
-            <Box
-              key={idx}
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.25,
-                p: '8px 12px',
-                borderRadius: '12px',
-                bgcolor: (theme) =>
-                  theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.1)' : 'rgba(139, 92, 246, 0.06)',
-                border: '1px solid',
-                borderColor: (theme) =>
-                  theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.22)' : 'rgba(139, 92, 246, 0.14)',
-                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                '&:hover': {
-                  bgcolor: (theme) =>
-                    theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.18)' : 'rgba(139, 92, 246, 0.12)',
-                  borderColor: '#8b5cf6',
-                  transform: 'translateX(4px)',
-                  boxShadow: '0 4px 14px rgba(139, 92, 246, 0.15)',
-                },
-              }}
-            >
-              <Box
-                sx={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #8b5cf6, #6366f1)',
-                  color: '#ffffff',
-                  fontSize: 11,
-                  fontWeight: 800,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  boxShadow: '0 2px 6px rgba(124, 58, 237, 0.35)',
-                }}
-              >
-                {num}
-              </Box>
-              <MusicIcon sx={{ fontSize: 16, color: '#8b5cf6', flexShrink: 0 }} />
-              <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                <Typography
-                  component="span"
-                  sx={{
-                    fontWeight: 700,
-                    fontSize: '0.9rem',
-                    color: 'text.primary',
-                  }}
-                >
-                  {title}
-                </Typography>
-                {artist && (
-                  <Typography
-                    component="span"
-                    sx={{
-                      ml: 1,
-                      fontSize: '0.82rem',
-                      color: (theme) => (theme.palette.mode === 'dark' ? '#c084fc' : '#6b21a8'),
-                      fontWeight: 600,
-                    }}
-                  >
-                    — {artist}
-                  </Typography>
-                )}
-              </Box>
-            </Box>
-          );
-        }
-
-        // Bullet point lines: e.g. "• Một đoạn lời bài hát..."
-        if (/^[•\-*]\s*(.+)$/.test(trimmed)) {
-          const bulletText = trimmed.replace(/^[•\-*]\s*/, '');
-          return (
-            <Stack key={idx} direction="row" spacing={1.25} alignItems="flex-start" sx={{ pl: 0.5, py: 0.25 }}>
-              <Box
-                sx={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  bgcolor: '#8b5cf6',
-                  mt: '8px',
-                  flexShrink: 0,
-                  boxShadow: '0 0 8px rgba(139, 92, 246, 0.8)',
-                }}
-              />
-              <Typography
-                variant="body2"
-                sx={{
-                  lineHeight: 1.6,
-                  fontSize: '0.9rem',
-                  color: 'text.primary',
-                  wordBreak: 'break-word',
-                }}
-              >
-                {bulletText}
-              </Typography>
-            </Stack>
-          );
-        }
-
-        // Quote line or lyrics mention
-        if (
-          trimmed.startsWith('Đoạn lời') ||
-          trimmed.startsWith('Lời bài hát') ||
-          trimmed.startsWith('>')
-        ) {
-          return (
-            <Box
-              key={idx}
-              sx={{
-                p: '10px 14px',
-                borderRadius: '10px',
-                borderLeft: '4px solid #8b5cf6',
-                bgcolor: (theme) =>
-                  theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.12)' : 'rgba(139, 92, 246, 0.08)',
-                my: 0.5,
-              }}
-            >
-              <Typography
-                variant="body2"
-                sx={{
-                  lineHeight: 1.6,
-                  fontSize: '0.92rem',
-                  color: 'text.primary',
-                  fontStyle: 'italic',
-                }}
-              >
-                {trimmed.replace(/^>\s*/, '')}
-              </Typography>
-            </Box>
-          );
-        }
-
-        // Regular text
-        return (
-          <Typography
-            key={idx}
-            variant="body2"
-            sx={{
-              lineHeight: 1.65,
-              fontSize: '0.925rem',
-              color: 'text.primary',
-              wordBreak: 'break-word',
-            }}
-          >
-            {trimmed}
-          </Typography>
-        );
-      })}
-    </Stack>
-  );
 }
 
 function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
@@ -431,7 +257,7 @@ function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
   );
 }
 
-function MessageBubble({ message, playlists, onPlaySong, onPlayAll }) {
+function MessageBubble({ message, playlists, onPlaySong, onPlayAll, onSpeak, isSpeakingThis, onStopSpeak }) {
   const isUser = message.role === 'user';
   const userAvatar = localStorage.getItem('userAvatar') || '';
   const linkedPlaylist = !isUser && message.playlistId
@@ -509,7 +335,13 @@ function MessageBubble({ message, playlists, onPlaySong, onPlayAll }) {
                   {cleanContent}
                 </Typography>
               ) : (
-                <FormattedBotContent content={cleanContent} />
+                <FormattedBotContent
+                  content={cleanContent}
+                  metadata={message.metadata}
+                  playlists={playlists}
+                  linkedPlaylist={linkedPlaylist}
+                  onPlaySong={onPlaySong}
+                />
               )
             )}
 
@@ -637,6 +469,51 @@ function MessageBubble({ message, playlists, onPlaySong, onPlayAll }) {
                 </Stack>
               </Box>
             )}
+
+            {/* TTS Voice Speaker Button */}
+            {!isUser && cleanContent && (
+              <Stack direction="row" spacing={0.6} alignItems="center" sx={{ mt: 1 }}>
+                <Tooltip title={isSpeakingThis ? "Dừng đọc" : "Nghe giọng đọc tiếng Việt"}>
+                  <IconButton
+                    size="small"
+                    onClick={() => {
+                      if (isSpeakingThis) {
+                        onStopSpeak?.();
+                      } else {
+                        onSpeak?.(cleanContent, message._id);
+                      }
+                    }}
+                    sx={{
+                      p: 0.5,
+                      color: isSpeakingThis ? '#00e5ff' : 'text.secondary',
+                      bgcolor: isSpeakingThis ? 'rgba(0, 229, 255, 0.16)' : 'rgba(255, 255, 255, 0.05)',
+                      border: isSpeakingThis ? '1px solid rgba(0, 229, 255, 0.45)' : '1px solid transparent',
+                      transition: 'all 0.2s ease',
+                      '&:hover': {
+                        color: '#00e5ff',
+                        bgcolor: 'rgba(0, 229, 255, 0.22)',
+                      },
+                    }}
+                  >
+                    <VolumeUpIcon
+                      sx={{
+                        fontSize: 16,
+                        animation: isSpeakingThis ? 'pulseTTS 1.2s infinite ease-in-out' : 'none',
+                        '@keyframes pulseTTS': {
+                          '0%, 100%': { transform: 'scale(1)' },
+                          '50%': { transform: 'scale(1.25)' },
+                        },
+                      }}
+                    />
+                  </IconButton>
+                </Tooltip>
+                {isSpeakingThis && (
+                  <Typography variant="caption" sx={{ fontSize: 11, color: '#00e5ff', fontWeight: 700 }}>
+                    Đang phát giọng nói...
+                  </Typography>
+                )}
+              </Stack>
+            )}
           </Paper>
 
           {/* Linked Playlist */}
@@ -746,6 +623,41 @@ export default function ClientAiMood() {
     stopListening: stopVoiceListening,
   } = useVoiceRecognition();
 
+  const {
+    speak: speakTTS,
+    stop: stopTTS,
+    speakingMessageId,
+    autoTTS,
+    toggleAutoTTS,
+  } = useAssistantTTS();
+
+  const lastSpokenMessageIdRef = useRef(null);
+
+  // Auto-speak new assistant messages
+  useEffect(() => {
+    if (!autoTTS || messages.length === 0) return;
+    const lastMsg = messages[messages.length - 1];
+    if (
+      lastMsg &&
+      lastMsg.role === 'assistant' &&
+      lastMsg._id !== lastSpokenMessageIdRef.current &&
+      !lastMsg._id.startsWith('temp-')
+    ) {
+      lastSpokenMessageIdRef.current = lastMsg._id;
+      const clean = lastMsg.content?.replace(/!\[.*?\]\(https:\/\/.*?\)/g, '').trim();
+      if (clean) {
+        speakTTS(clean, lastMsg._id);
+      }
+    }
+  }, [messages, autoTTS, speakTTS]);
+
+  // Stop speech when unmounting
+  useEffect(() => {
+    return () => {
+      stopTTS();
+    };
+  }, [stopTTS]);
+
   const handleToggleVoice = () => {
     if (isVoiceListening) {
       stopVoiceListening();
@@ -848,7 +760,7 @@ export default function ClientAiMood() {
     return () => {
       isSubscribed = false;
     };
-  }, [isLoggedIn, userId, setScope, loadConversations, loadConversationDetail]);
+  }, [isLoggedIn, userId, setScope, loadConversations, loadConversationDetail, activeConversationId]);
 
   const loadConversation = async (conversationId) => {
     await loadConversationDetail(conversationId);
@@ -1191,27 +1103,32 @@ export default function ClientAiMood() {
               </Box>
 
               <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                <Stack direction="row" alignItems="center" spacing={1}>
-                  <Typography fontWeight={900} fontSize={{ xs: 15, md: 17 }} sx={{ letterSpacing: -0.3 }}>
-                    AI Mood Music DJ
-                  </Typography>
-                  <Chip
-                    label="GEMINI 2.5"
-                    size="small"
-                    sx={{
-                      height: 20,
-                      fontSize: 10,
-                      fontWeight: 800,
-                      background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.25), rgba(6, 182, 212, 0.25))',
-                      color: '#a78bfa',
-                      border: '1px solid rgba(139, 92, 246, 0.35)',
-                    }}
-                  />
-                </Stack>
+                <Typography fontWeight={900} fontSize={{ xs: 15, md: 17 }} sx={{ letterSpacing: -0.3 }}>
+                  AI Mood Music DJ
+                </Typography>
                 <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: 12, mt: 0.2 }}>
                   Mô tả cảm xúc · AI gợi ý nhạc chuẩn xác từ kho MusicFlow theo thời gian thực
                 </Typography>
               </Box>
+
+              <Tooltip title={autoTTS ? 'Tự động đọc giọng nói AI: ĐANG BẬT (Bấm để tắt)' : 'Tự động đọc giọng nói AI: ĐANG TẮT (Bấm để bật)'}>
+                <IconButton
+                  size="small"
+                  onClick={toggleAutoTTS}
+                  sx={{
+                    color: autoTTS ? '#00e5ff' : 'text.secondary',
+                    bgcolor: autoTTS ? 'rgba(0, 229, 255, 0.12)' : 'transparent',
+                    border: autoTTS ? '1px solid rgba(0, 229, 255, 0.35)' : '1px solid transparent',
+                    transition: 'all 0.2s ease',
+                    '&:hover': {
+                      color: '#00e5ff',
+                      bgcolor: 'rgba(0, 229, 255, 0.22)',
+                    },
+                  }}
+                >
+                  {autoTTS ? <VolumeUpIcon sx={{ fontSize: 20 }} /> : <VolumeOffIcon sx={{ fontSize: 20 }} />}
+                </IconButton>
+              </Tooltip>
 
               <Tooltip title="Bắt đầu phiên trò chuyện mới">
                 <Button
@@ -1364,6 +1281,9 @@ export default function ClientAiMood() {
                       playlists={playlists}
                       onPlaySong={handlePlaySong}
                       onPlayAll={handlePlayAll}
+                      onSpeak={speakTTS}
+                      isSpeakingThis={speakingMessageId === msg._id}
+                      onStopSpeak={stopTTS}
                     />
                   ))}
                   {isLoading && <ThinkingBubble />}

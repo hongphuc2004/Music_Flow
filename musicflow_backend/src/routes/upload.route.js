@@ -4,6 +4,10 @@ const multer = require("multer");
 const fs = require("fs");
 const cloudinary = require("../config/cloudinary");
 const { cloudinaryFolder } = require("../config/cloudinaryFolders");
+const authMiddleware = require("../middleware/auth.middleware");
+
+// Require authentication for all file uploads to protect storage & bandwidth
+router.use(authMiddleware);
 
 // multer config
 const upload = multer({ dest: "uploads/" });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Box,
   Paper,
@@ -10,6 +10,7 @@ import {
   TableHead,
   TableRow,
   TablePagination,
+  TableSortLabel,
   IconButton,
   Chip,
   TextField,
@@ -53,6 +54,7 @@ import { Layout } from '../../components/Layout';
 import { adminAdsApi } from '../../services/admin/admin.service';
 import api from '../../services/api';
 import useAppToast from '../../components/common/js/useAppToast';
+import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
 
 const INITIAL_FORM_DATA = {
   title: '',
@@ -99,6 +101,14 @@ export default function Advertisements() {
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [orderBy, setOrderBy] = useState('createdAt');
+  const [order, setOrder] = useState('desc');
+
+  const handleRequestSort = (property) => {
+    const isAsc = orderBy === property && order === 'asc';
+    setOrder(isAsc ? 'desc' : 'asc');
+    setOrderBy(property);
+  };
 
   // Dialog State
   const [editDialog, setEditDialog] = useState({ open: false, isEdit: false, adId: null });
@@ -106,6 +116,46 @@ export default function Advertisements() {
   const [formLoading, setFormLoading] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
+
+
+  const sortedAds = useMemo(() => {
+    if (!ads || ads.length === 0) return [];
+    const comparator = (a, b) => {
+      let res = 0;
+      switch (orderBy) {
+        case 'title':
+          res = (a.title || '').localeCompare(b.title || '', 'vi', { sensitivity: 'base' });
+          break;
+        case 'type':
+          res = (a.type || '').localeCompare(b.type || '');
+          break;
+        case 'targetAudience':
+          res = (a.targetAudience || '').localeCompare(b.targetAudience || '');
+          break;
+        case 'priority':
+          res = (Number(a.priority) || 0) - (Number(b.priority) || 0);
+          break;
+        case 'impressions':
+          res = (Number(a.impressionCount) || 0) - (Number(b.impressionCount) || 0);
+          break;
+        case 'ctr': {
+          const ctrA = a.impressionCount > 0 ? a.clickCount / a.impressionCount : 0;
+          const ctrB = b.impressionCount > 0 ? b.clickCount / b.impressionCount : 0;
+          res = ctrA - ctrB;
+          break;
+        }
+        case 'status':
+          res = (Boolean(a.isActive) === Boolean(b.isActive) ? 0 : a.isActive ? 1 : -1);
+          break;
+        case 'createdAt':
+        default:
+          res = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+          break;
+      }
+      return order === 'desc' ? -res : res;
+    };
+    return [...ads].sort(comparator);
+  }, [ads, order, orderBy]);
 
   // Delete Dialog State
   const [deleteDialog, setDeleteDialog] = useState({ open: false, ad: null });
@@ -128,9 +178,9 @@ export default function Advertisements() {
   }, []);
 
   // Fetch ads list
-  const fetchAds = useCallback(async () => {
+  const fetchAds = useCallback(async (showSkeleton = true) => {
     try {
-      setLoading(true);
+      if (showSkeleton) setLoading(true);
       const params = {
         page: page + 1,
         limit: rowsPerPage,
@@ -150,7 +200,7 @@ export default function Advertisements() {
         message: err.response?.data?.message || 'Không thể tải danh sách quảng cáo.',
       });
     } finally {
-      setLoading(false);
+      if (showSkeleton) setLoading(false);
     }
   }, [page, rowsPerPage, searchQuery, typeFilter, statusFilter, showToast]);
 
@@ -303,11 +353,14 @@ export default function Advertisements() {
   const handleConfirmDelete = async () => {
     if (!deleteDialog.ad) return;
     try {
+      const deletedId = deleteDialog.ad._id;
       setDeleteLoading(true);
-      await adminAdsApi.delete(deleteDialog.ad._id);
+      await adminAdsApi.delete(deletedId);
       showToast({ severity: 'success', title: 'Đã xóa chiến dịch quảng cáo.' });
       setDeleteDialog({ open: false, ad: null });
-      fetchAds();
+      setAds((prev) => prev.filter((a) => a._id !== deletedId));
+      setTotal((prev) => Math.max(0, prev - 1));
+      fetchAds(false);
       fetchStats();
     } catch (err) {
       showToast({
@@ -677,13 +730,104 @@ export default function Advertisements() {
             <Table sx={{ minWidth: 800 }}>
               <TableHead sx={{ bgcolor: isDark ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.02)' }}>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>Chiến Dịch</TableCell>
-                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>Định Dạng</TableCell>
-                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>Gói Áp Dụng</TableCell>
-                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>Ưu Tiên</TableCell>
-                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>Hiển Thị / Click</TableCell>
-                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>CTR</TableCell>
-                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>Trạng Thái</TableCell>
+                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
+                    <TableSortLabel
+                      active={orderBy === 'title'}
+                      direction={orderBy === 'title' ? order : 'asc'}
+                      onClick={() => handleRequestSort('title')}
+                      sx={{
+                        fontWeight: 800,
+                        '&.Mui-active': { color: '#6c63ff' },
+                        '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                      }}
+                    >
+                      Chiến Dịch
+                    </TableSortLabel>
+                  </TableCell>
+                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
+                    <TableSortLabel
+                      active={orderBy === 'type'}
+                      direction={orderBy === 'type' ? order : 'asc'}
+                      onClick={() => handleRequestSort('type')}
+                      sx={{
+                        fontWeight: 800,
+                        '&.Mui-active': { color: '#6c63ff' },
+                        '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                      }}
+                    >
+                      Định Dạng
+                    </TableSortLabel>
+                  </TableCell>
+                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
+                    <TableSortLabel
+                      active={orderBy === 'targetAudience'}
+                      direction={orderBy === 'targetAudience' ? order : 'asc'}
+                      onClick={() => handleRequestSort('targetAudience')}
+                      sx={{
+                        fontWeight: 800,
+                        '&.Mui-active': { color: '#6c63ff' },
+                        '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                      }}
+                    >
+                      Gói Áp Dụng
+                    </TableSortLabel>
+                  </TableCell>
+                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
+                    <TableSortLabel
+                      active={orderBy === 'priority'}
+                      direction={orderBy === 'priority' ? order : 'asc'}
+                      onClick={() => handleRequestSort('priority')}
+                      sx={{
+                        fontWeight: 800,
+                        '&.Mui-active': { color: '#6c63ff' },
+                        '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                      }}
+                    >
+                      Ưu Tiên
+                    </TableSortLabel>
+                  </TableCell>
+                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
+                    <TableSortLabel
+                      active={orderBy === 'impressions'}
+                      direction={orderBy === 'impressions' ? order : 'asc'}
+                      onClick={() => handleRequestSort('impressions')}
+                      sx={{
+                        fontWeight: 800,
+                        '&.Mui-active': { color: '#6c63ff' },
+                        '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                      }}
+                    >
+                      Hiển Thị / Click
+                    </TableSortLabel>
+                  </TableCell>
+                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
+                    <TableSortLabel
+                      active={orderBy === 'ctr'}
+                      direction={orderBy === 'ctr' ? order : 'asc'}
+                      onClick={() => handleRequestSort('ctr')}
+                      sx={{
+                        fontWeight: 800,
+                        '&.Mui-active': { color: '#6c63ff' },
+                        '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                      }}
+                    >
+                      CTR
+                    </TableSortLabel>
+                  </TableCell>
+                  <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
+                    <TableSortLabel
+                      active={orderBy === 'status'}
+                      direction={orderBy === 'status' ? order : 'asc'}
+                      onClick={() => handleRequestSort('status')}
+                      sx={{
+                        fontWeight: 800,
+                        '&.Mui-active': { color: '#6c63ff' },
+                        '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                      }}
+                    >
+                      Trạng Thái
+                    </TableSortLabel>
+                  </TableCell>
                   <TableCell align="right" sx={{ fontWeight: 800, py: 1.6 }}>Hành Động</TableCell>
                 </TableRow>
               </TableHead>
@@ -694,7 +838,7 @@ export default function Advertisements() {
                       <CircularProgress size={32} sx={{ color: '#6c63ff' }} />
                     </TableCell>
                   </TableRow>
-                ) : ads.length === 0 ? (
+                ) : sortedAds.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
                       <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600 }}>
@@ -703,7 +847,7 @@ export default function Advertisements() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  ads.map((ad) => {
+                  sortedAds.map((ad) => {
                     const adCtr =
                       ad.impressionCount > 0
                         ? ((ad.clickCount / ad.impressionCount) * 100).toFixed(1)
@@ -882,18 +1026,17 @@ export default function Advertisements() {
             </Table>
           </TableContainer>
 
-          <TablePagination
-            rowsPerPageOptions={[5, 10, 25]}
-            component="div"
+          <EnhancedPagination
             count={total}
-            rowsPerPage={rowsPerPage}
             page={page}
+            rowsPerPage={rowsPerPage}
             onPageChange={(e, newPage) => setPage(newPage)}
             onRowsPerPageChange={(e) => {
               setRowsPerPage(parseInt(e.target.value, 10));
               setPage(0);
             }}
-            labelRowsPerPage="Số dòng:"
+            rowsPerPageOptions={[10, 25, 50]}
+            itemLabel="quảng cáo"
           />
         </Paper>
 

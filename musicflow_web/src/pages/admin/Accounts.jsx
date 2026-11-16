@@ -10,6 +10,7 @@ import {
   TableHead,
   TableRow,
   TablePagination,
+  TableSortLabel,
   IconButton,
   Avatar,
   Chip,
@@ -47,6 +48,7 @@ import { Layout } from '../../components/Layout';
 
 import { accountsApi } from '../../services/admin/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
+import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
 
 const emptyEditForm = {
   name: '',
@@ -75,6 +77,14 @@ function Accounts() {
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [total, setTotal] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [orderBy, setOrderBy] = useState('createdAt');
+  const [order, setOrder] = useState('desc');
+
+  const handleRequestSort = (property) => {
+    const isAsc = orderBy === property && order === 'asc';
+    setOrder(isAsc ? 'desc' : 'asc');
+    setOrderBy(property);
+  };
   const [deleteDialog, setDeleteDialog] = useState({ open: false, user: null });
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [roleLoading, setRoleLoading] = useState(null);
@@ -154,9 +164,9 @@ function Accounts() {
   };
 
 
-  const fetchAccounts = useCallback(async () => {
+  const fetchAccounts = useCallback(async (showSkeleton = true) => {
     try {
-      setLoading(true);
+      if (showSkeleton) setLoading(true);
       const response = await accountsApi.getAll();
       const accounts = [...(response.data.accounts || [])].sort(
         (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
@@ -166,22 +176,48 @@ function Accounts() {
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load accounts. Make sure the backend is running.');
     } finally {
-      setLoading(false);
+      if (showSkeleton) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     const query = searchQuery.trim().toLowerCase();
-    const filtered = query
+    let filtered = query
       ? allAccounts.filter((acc) =>
           (acc.name && acc.name.toLowerCase().includes(query)) ||
           (acc.email && acc.email.toLowerCase().includes(query))
         )
       : allAccounts;
 
+    filtered = [...filtered].sort((a, b) => {
+      let res = 0;
+      switch (orderBy) {
+        case 'name':
+          res = (a.name || '').localeCompare(b.name || '', 'vi', { sensitivity: 'base' });
+          break;
+        case 'email':
+          res = (a.email || '').localeCompare(b.email || '', 'vi', { sensitivity: 'base' });
+          break;
+        case 'role':
+          res = (a.role || '').localeCompare(b.role || '');
+          break;
+        case 'provider': {
+          const provA = a.googleId ? 'Google' : 'Mật khẩu';
+          const provB = b.googleId ? 'Google' : 'Mật khẩu';
+          res = provA.localeCompare(provB);
+          break;
+        }
+        case 'createdAt':
+        default:
+          res = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+          break;
+      }
+      return order === 'desc' ? -res : res;
+    });
+
     setTotal(filtered.length);
     setUsers(filtered.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage));
-  }, [allAccounts, searchQuery, page, rowsPerPage]);
+  }, [allAccounts, searchQuery, page, rowsPerPage, orderBy, order]);
 
   useEffect(() => {
     fetchAccounts();
@@ -329,12 +365,14 @@ function Accounts() {
   const handleDelete = async () => {
     if (!deleteDialog.user) return;
     try {
+      const deletedId = deleteDialog.user._id;
       setDeleteLoading(true);
-      await accountsApi.delete(deleteDialog.user._id);
+      await accountsApi.delete(deletedId);
       setDeleteDialog({ open: false, user: null });
       setSuccess('Account deleted successfully.');
       showToast({ severity: 'success', title: 'Success!', message: 'Account deleted successfully.' });
-      fetchAccounts();
+      setAllAccounts((prev) => prev.filter((acc) => acc._id !== deletedId));
+      fetchAccounts(false);
     } catch (err) {
       const message = err.response?.data?.message || 'Failed to delete account.';
       setError(message);
@@ -517,11 +555,76 @@ function Accounts() {
               <Table sx={{ minWidth: 700 }}>
                 <TableHead>
                   <TableRow sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : '#f8fafc' }}>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', pl: 3 }}>Thành viên</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Email</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Vai trò (Role)</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Đăng nhập qua</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Ngày tham gia</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', pl: 3 }}>
+                      <TableSortLabel
+                        active={orderBy === 'name'}
+                        direction={orderBy === 'name' ? order : 'asc'}
+                        onClick={() => handleRequestSort('name')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#6c63ff' },
+                          '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                        }}
+                      >
+                        Thành viên
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'email'}
+                        direction={orderBy === 'email' ? order : 'asc'}
+                        onClick={() => handleRequestSort('email')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#6c63ff' },
+                          '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                        }}
+                      >
+                        Email
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'role'}
+                        direction={orderBy === 'role' ? order : 'asc'}
+                        onClick={() => handleRequestSort('role')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#6c63ff' },
+                          '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                        }}
+                      >
+                        Vai trò (Role)
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'provider'}
+                        direction={orderBy === 'provider' ? order : 'asc'}
+                        onClick={() => handleRequestSort('provider')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#6c63ff' },
+                          '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                        }}
+                      >
+                        Đăng nhập qua
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'createdAt'}
+                        direction={orderBy === 'createdAt' ? order : 'asc'}
+                        onClick={() => handleRequestSort('createdAt')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#6c63ff' },
+                          '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
+                        }}
+                      >
+                        Ngày tham gia
+                      </TableSortLabel>
+                    </TableCell>
                     <TableCell align="right" sx={{ fontWeight: 800, color: 'text.secondary', pr: 3 }}>Hành động</TableCell>
                   </TableRow>
                 </TableHead>
@@ -642,15 +745,14 @@ function Accounts() {
             )}
           </TableContainer>
           {!loading && allAccounts.length > 0 && (
-            <TablePagination
-              rowsPerPageOptions={[5, 10, 25]}
-              component="div"
+            <EnhancedPagination
               count={total}
-              rowsPerPage={rowsPerPage}
               page={page}
+              rowsPerPage={rowsPerPage}
               onPageChange={handleChangePage}
               onRowsPerPageChange={handleChangeRowsPerPage}
-              sx={{ borderTop: '1px solid', borderColor: 'divider' }}
+              rowsPerPageOptions={[10, 25, 50, 100]}
+              itemLabel="tài khoản"
             />
           )}
         </Card>

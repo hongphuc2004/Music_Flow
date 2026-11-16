@@ -152,10 +152,16 @@ const resolveArtistIds = async (rawArtists) => {
  * @returns {Promise<string>}  the audio URL
  */
 const resolveSongStreamUrl = async (songId) => {
-  const song = await songRepo.findPublicById(songId, "audioUrl");
+  const song = await songRepo.findPublicById(songId, "audioUrl isPremium");
   if (!song) {
     const err = new Error("Song not found");
     err.status = 404;
+    throw err;
+  }
+  if (song.isPremium) {
+    const err = new Error("Bài hát này chỉ dành cho thành viên Premium. Vui lòng lấy vé phát nhạc.");
+    err.status = 403;
+    err.code = "PREMIUM_REQUIRED";
     throw err;
   }
   if (!song.audioUrl || !isHttpUrl(song.audioUrl)) {
@@ -1146,6 +1152,14 @@ const issuePlaybackTicket = async (songId, quality, token) => {
     } catch (err) {
       console.warn("JWT verification in ticket issuance failed:", err.message);
     }
+  }
+
+  // Kiểm tra quyền truy cập nếu bài hát thuộc danh mục Premium
+  if (song.isPremium && !hasPremiumAccess(user)) {
+    const err = new Error("Bài hát này chỉ dành riêng cho thành viên Premium.");
+    err.status = 403;
+    err.code = "PREMIUM_REQUIRED";
+    throw err;
   }
 
   const isHQEligible = user && canAccessHQQuality(user);

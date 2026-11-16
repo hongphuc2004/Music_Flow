@@ -62,6 +62,7 @@ import api from '../../services/api';
 import useAppToast from '../../components/common/js/useAppToast';
 import FileUploader from '../../components/common/ui/FileUploader';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';
+import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -785,30 +786,17 @@ function ArtistSong() {
           </TableContainer>
           
           {!loading && filteredSongs.length > 0 && (
-            <TablePagination
-              component="div"
+            <EnhancedPagination
               count={filteredSongs.length}
-              rowsPerPage={rowsPerPage}
               page={page}
+              rowsPerPage={rowsPerPage}
               onPageChange={(e, newPage) => setPage(newPage)}
               onRowsPerPageChange={(e) => {
                 setRowsPerPage(parseInt(e.target.value, 10));
                 setPage(0);
               }}
-              rowsPerPageOptions={[5, 10, 25]}
-              sx={{
-                borderTop: '1px solid',
-                borderColor: 'divider',
-                px: 2,
-                '& .MuiTablePagination-toolbar': {
-                  pr: { xs: 2.5, sm: 4 },
-                  pl: { xs: 1.5, sm: 2 },
-                },
-                '& .MuiTablePagination-actions': {
-                  ml: 2,
-                  mr: 1,
-                },
-              }}
+              rowsPerPageOptions={[10, 25, 50]}
+              itemLabel="bài hát"
             />
           )}
         </Card>

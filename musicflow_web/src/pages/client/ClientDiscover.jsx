@@ -412,7 +412,7 @@ function ClientDiscover() {
                         AI DJ Mood Generator
                       </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 520, fontWeight: 550, mb: 2.5 }}>
-                        Trí tuệ nhân tạo Gemini phân tích cảm xúc và sở thích để tạo ra danh sách phát độc bản cho từng khoảnh khắc của bạn.
+                        Trí tuệ nhân tạo MusicFlow AI phân tích cảm xúc và sở thích để tạo ra danh sách phát độc bản cho từng khoảnh khắc của bạn.
                       </Typography>
                       <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap', gap: 1 }}>
                         {[

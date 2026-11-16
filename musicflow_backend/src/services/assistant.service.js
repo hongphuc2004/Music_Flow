@@ -1610,6 +1610,35 @@ class AssistantService {
                 assistantText = response.text().trim();
                 metadata = { type: "chat_only" };
 
+                // Auto-resolve real songs from database if conversational response contains numbered song list
+                if (assistantText) {
+                  const numberedLines = assistantText.split("\n")
+                    .map((l) => l.trim())
+                    .filter((l) => /^(\d+)[.)]\s*(.+)$/.test(l));
+
+                  if (numberedLines.length > 0) {
+                    const resolvedSongs = [];
+                    for (const line of numberedLines.slice(0, 10)) {
+                      const match = line.match(/^(\d+)[.)]\s*(.+)$/);
+                      if (!match) continue;
+                      const raw = match[2];
+                      const parts = raw.split(/\s*[-—–]\s*/);
+                      const titleOnly = parts[0].replace(/["'“”]/g, "").trim();
+                      if (titleOnly) {
+                        const song = await findSongByTitle(titleOnly);
+                        if (song) {
+                          resolvedSongs.push(song);
+                        }
+                      }
+                    }
+                    if (resolvedSongs.length > 0) {
+                      metadata.songs = resolvedSongs;
+                      metadata.count = resolvedSongs.length;
+                      songs = resolvedSongs;
+                    }
+                  }
+                }
+
                 // Post-Gemini Validation: Detect when Gemini hallucinated a "not found"
                 // response without actually searching the database.
                 // If the user's prompt is clearly a music intent (play/search/artist/genre),
@@ -1721,6 +1750,10 @@ class AssistantService {
         role: "user",
         content: cleanPrompt,
       });
+
+      if (songs && songs.length > 0 && (!metadata.songs || metadata.songs.length === 0)) {
+        metadata.songs = songs;
+      }
 
       const assistantMsg = await AssistantMessage.create({
         conversationId: conversation._id,

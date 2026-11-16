@@ -125,9 +125,9 @@ function Premium() {
   }, [showToast]);
 
   // Fetch Plans
-  const fetchPlans = useCallback(async () => {
+  const fetchPlans = useCallback(async (showSkeleton = true) => {
     try {
-      setLoadingPlans(true);
+      if (showSkeleton) setLoadingPlans(true);
       const res = await adminPremiumApi.getPlans();
       setPlans(res.data?.data || []);
     } catch (err) {
@@ -137,7 +137,7 @@ function Premium() {
         message: err.response?.data?.message || 'Không thể tải danh sách gói cước.',
       });
     } finally {
-      setLoadingPlans(false);
+      if (showSkeleton) setLoadingPlans(false);
     }
   }, [showToast]);
 
@@ -277,8 +277,9 @@ function Premium() {
   const handleDeletePlan = async () => {
     if (!selectedPlan) return;
     try {
+      const deletedId = selectedPlan._id;
       setDeletingPlan(true);
-      const res = await adminPremiumApi.deletePlan(selectedPlan._id);
+      const res = await adminPremiumApi.deletePlan(deletedId);
       showToast({
         severity: 'success',
         title: 'Thành công',
@@ -286,7 +287,8 @@ function Premium() {
       });
       setDeleteDialogOpen(false);
       setSelectedPlan(null);
-      fetchPlans();
+      setPlans((prev) => prev.filter((p) => p._id !== deletedId));
+      fetchPlans(false);
     } catch (err) {
       showToast({
         severity: 'error',

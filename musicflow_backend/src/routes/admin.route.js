@@ -167,7 +167,7 @@ router.post("/auth/login", async (req, res) => {
 });
 
 // ================= DASHBOARD STATS =================
-router.get("/stats/dashboard", async (req, res) => {
+router.get("/stats/dashboard", authMiddleware, requireAdmin, async (req, res) => {
   try {
 
     // Đếm tất cả user (mọi role) và artist
@@ -409,7 +409,7 @@ router.post("/system/regen-ai", authMiddleware, requireAdmin, async (req, res) =
 
 // ================= USERS MANAGEMENT =================
 // Get all users with pagination
-router.get("/users", async (req, res) => {
+router.get("/users", authMiddleware, requireAdmin, async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
@@ -449,7 +449,7 @@ router.get("/users", async (req, res) => {
 });
 
 // Get single user
-router.get("/users/:id", async (req, res) => {
+router.get("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
   try {
     const user = await User.findById(req.params.id)
       .select("-password")
@@ -467,7 +467,7 @@ router.get("/users/:id", async (req, res) => {
 });
 
 // Delete user
-router.delete("/users/:id", async (req, res) => {
+router.delete("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
   try {
     const user = await User.findByIdAndDelete(req.params.id);
     if (!user) {
@@ -484,7 +484,7 @@ router.delete("/users/:id", async (req, res) => {
 });
 
 // Update user role
-router.patch("/users/:id/role", async (req, res) => {
+router.patch("/users/:id/role", authMiddleware, requireAdmin, async (req, res) => {
   try {
     const { role } = req.body;
     
@@ -818,9 +818,20 @@ router.get("/songs", authMiddleware, requireAdmin, async (req, res) => {
       query["moderation.status"] = new RegExp(`^${moderationStatus}$`, "i");
     }
 
+    const sortBy = String(req.query.sortBy || "createdAt").trim();
+    const sortDirection = String(req.query.order || "desc").toLowerCase() === "asc" ? 1 : -1;
+    let sortOption = { createdAt: -1 };
+    if (sortBy === "title") sortOption = { title: sortDirection };
+    else if (sortBy === "duration") sortOption = { duration: sortDirection };
+    else if (sortBy === "source") sortOption = { source: sortDirection };
+    else if (sortBy === "moderation") sortOption = { "moderation.status": sortDirection };
+    else if (sortBy === "isPublic") sortOption = { isPublic: sortDirection };
+    else if (sortBy === "isPremium") sortOption = { isPremium: sortDirection };
+    else if (sortBy === "createdAt") sortOption = { createdAt: sortDirection };
+
     const [songs, total] = await Promise.all([
       Song.find(query)
-        .sort({ createdAt: -1 })
+        .sort(sortOption)
         .skip(skip)
         .limit(limit)
         .populate("uploadedBy", "name email")
@@ -1242,9 +1253,16 @@ router.get("/playlists", authMiddleware, requireAdmin, async (req, res) => {
       ? { isSystem: true, name: { $regex: search, $options: "i" } }
       : { isSystem: true };
 
+    const sortBy = String(req.query.sortBy || "createdAt").trim();
+    const sortDirection = String(req.query.order || "desc").toLowerCase() === "asc" ? 1 : -1;
+    let sortOption = { createdAt: -1 };
+    if (sortBy === "name") sortOption = { name: sortDirection };
+    else if (sortBy === "isPublic") sortOption = { isPublic: sortDirection };
+    else if (sortBy === "createdAt") sortOption = { createdAt: sortDirection };
+
     const [playlists, total] = await Promise.all([
       Playlist.find(query)
-        .sort({ createdAt: -1 })
+        .sort(sortOption)
         .skip(skip)
         .limit(limit)
         .populate("userId", "name email")
@@ -1422,7 +1440,7 @@ router.delete("/playlists/:id", authMiddleware, requireAdmin, async (req, res) =
 
 // ================= TOPICS MANAGEMENT =================
 // Get all topics
-router.get("/topics", async (req, res) => {
+router.get("/topics", authMiddleware, requireAdmin, async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
@@ -1464,7 +1482,7 @@ router.get("/topics", async (req, res) => {
 });
 
 // Create topic (with avatar upload)
-router.post("/topics", upload.single("avatar"), async (req, res) => {
+router.post("/topics", authMiddleware, requireAdmin, upload.single("avatar"), async (req, res) => {
   try {
     const { name, description, avatarUrl } = req.body;
     let avatar = "";
@@ -1508,7 +1526,7 @@ router.post("/topics", upload.single("avatar"), async (req, res) => {
 });
 
 // Update topic (with avatar upload)
-router.put("/topics/:id", upload.single("avatar"), async (req, res) => {
+router.put("/topics/:id", authMiddleware, requireAdmin, upload.single("avatar"), async (req, res) => {
   try {
     const { name, description, avatarUrl } = req.body;
     const updateData = { name, description };
@@ -1559,7 +1577,7 @@ router.put("/topics/:id", upload.single("avatar"), async (req, res) => {
 });
 
 // Delete topic
-router.delete("/topics/:id", async (req, res) => {
+router.delete("/topics/:id", authMiddleware, requireAdmin, async (req, res) => {
   try {
     const topic = await Topic.findByIdAndDelete(req.params.id);
     if (!topic) {
@@ -1576,7 +1594,7 @@ router.delete("/topics/:id", async (req, res) => {
 });
 
 // Lấy danh sách bài hát thuộc topic
-router.get("/topics/:id/songs", async (req, res) => {
+router.get("/topics/:id/songs", authMiddleware, requireAdmin, async (req, res) => {
   try {
     const topicId = req.params.id;
     const songs = await Song.find({ topicIds: topicId });

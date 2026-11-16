@@ -10,6 +10,7 @@ import {
   TableHead,
   TableRow,
   TablePagination,
+  TableSortLabel,
   IconButton,
   Avatar,
   Chip,
@@ -49,6 +50,7 @@ import {
 import { Layout } from '../../components/Layout';
 import { playlistsApi, songsApi } from '../../services/admin/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
+import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
 
 const INITIAL_FORM_DATA = {
   name: '',
@@ -67,6 +69,14 @@ function Playlists() {
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [total, setTotal] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [orderBy, setOrderBy] = useState('createdAt');
+  const [order, setOrder] = useState('desc');
+
+  const handleRequestSort = (property) => {
+    const isAsc = orderBy === property && order === 'asc';
+    setOrder(isAsc ? 'desc' : 'asc');
+    setOrderBy(property);
+  };
   const [searchTimeout, setSearchTimeout] = useState(null);
   const [deleteDialog, setDeleteDialog] = useState({ open: false, playlist: null });
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -105,13 +115,15 @@ function Playlists() {
     return sorted.slice(startIndex, startIndex + songOptionsRowsPerPage);
   }, [filteredSongOptions, formData.songs, songOptionsPage, songOptionsRowsPerPage]);
 
-  const fetchPlaylists = useCallback(async () => {
+  const fetchPlaylists = useCallback(async (showSkeleton = true) => {
     try {
-      setLoading(true);
+      if (showSkeleton) setLoading(true);
       const response = await playlistsApi.getAll({
         page: page + 1,
         limit: rowsPerPage,
         search: searchQuery,
+        sortBy: orderBy,
+        order: order,
       });
       setPlaylists(response.data.playlists);
       setTotal(response.data.pagination.total);
@@ -119,13 +131,44 @@ function Playlists() {
     } catch {
       setError('Failed to load playlists. Make sure the backend is running.');
     } finally {
-      setLoading(false);
+      if (showSkeleton) setLoading(false);
     }
-  }, [page, rowsPerPage, searchQuery]);
+  }, [page, rowsPerPage, searchQuery, orderBy, order]);
 
   useEffect(() => {
     fetchPlaylists();
   }, [fetchPlaylists]);
+
+
+  const sortedPlaylists = useMemo(() => {
+    if (!playlists || playlists.length === 0) return [];
+    const comparator = (a, b) => {
+      let res = 0;
+      switch (orderBy) {
+        case 'name':
+          res = (a.name || '').localeCompare(b.name || '', 'vi', { sensitivity: 'base' });
+          break;
+        case 'songCount':
+          res = (a.songs?.length || 0) - (b.songs?.length || 0);
+          break;
+        case 'isPublic':
+          res = (a.isPublic === b.isPublic ? 0 : a.isPublic ? 1 : -1);
+          break;
+        case 'author': {
+          const authorA = a.userId?.name || 'Hệ thống';
+          const authorB = b.userId?.name || 'Hệ thống';
+          res = authorA.localeCompare(authorB, 'vi', { sensitivity: 'base' });
+          break;
+        }
+        case 'createdAt':
+        default:
+          res = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+          break;
+      }
+      return order === 'desc' ? -res : res;
+    };
+    return [...playlists].sort(comparator);
+  }, [playlists, order, orderBy]);
 
   const fetchSongOptions = useCallback(async () => {
     try {
@@ -181,11 +224,14 @@ function Playlists() {
     if (!deleteDialog.playlist) return;
     
     try {
+      const deletedId = deleteDialog.playlist._id;
       setDeleteLoading(true);
-      await playlistsApi.delete(deleteDialog.playlist._id);
+      await playlistsApi.delete(deletedId);
       setDeleteDialog({ open: false, playlist: null });
       showToast({ severity: 'success', title: 'Success!', message: 'Playlist deleted successfully.' });
-      fetchPlaylists();
+      setPlaylists((prev) => prev.filter((p) => p._id !== deletedId));
+      setTotal((prev) => Math.max(0, prev - 1));
+      fetchPlaylists(false);
     } catch {
       const message = 'Failed to delete playlist';
       setError(message);
@@ -435,23 +481,88 @@ function Playlists() {
               <Table sx={{ minWidth: 800 }}>
                 <TableHead>
                   <TableRow sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : '#f8fafc' }}>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', pl: 3 }}>Playlist</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Số lượng bài hát</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Chế độ hiển thị</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Tác giả tạo</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Ngày khởi tạo</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary', pl: 3 }}>
+                      <TableSortLabel
+                        active={orderBy === 'name'}
+                        direction={orderBy === 'name' ? order : 'asc'}
+                        onClick={() => handleRequestSort('name')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#ff9800' },
+                          '& .MuiTableSortLabel-icon': { color: '#ff9800 !important' },
+                        }}
+                      >
+                        Playlist
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'songCount'}
+                        direction={orderBy === 'songCount' ? order : 'asc'}
+                        onClick={() => handleRequestSort('songCount')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#ff9800' },
+                          '& .MuiTableSortLabel-icon': { color: '#ff9800 !important' },
+                        }}
+                      >
+                        Số lượng bài hát
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'isPublic'}
+                        direction={orderBy === 'isPublic' ? order : 'asc'}
+                        onClick={() => handleRequestSort('isPublic')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#ff9800' },
+                          '& .MuiTableSortLabel-icon': { color: '#ff9800 !important' },
+                        }}
+                      >
+                        Chế độ hiển thị
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'author'}
+                        direction={orderBy === 'author' ? order : 'asc'}
+                        onClick={() => handleRequestSort('author')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#ff9800' },
+                          '& .MuiTableSortLabel-icon': { color: '#ff9800 !important' },
+                        }}
+                      >
+                        Tác giả tạo
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
+                      <TableSortLabel
+                        active={orderBy === 'createdAt'}
+                        direction={orderBy === 'createdAt' ? order : 'asc'}
+                        onClick={() => handleRequestSort('createdAt')}
+                        sx={{
+                          fontWeight: 800,
+                          '&.Mui-active': { color: '#ff9800' },
+                          '& .MuiTableSortLabel-icon': { color: '#ff9800 !important' },
+                        }}
+                      >
+                        Ngày khởi tạo
+                      </TableSortLabel>
+                    </TableCell>
                     <TableCell align="right" sx={{ fontWeight: 800, color: 'text.secondary', pr: 3 }}>Hành động</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {playlists.length === 0 ? (
+                  {sortedPlaylists.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} align="center" sx={{ py: 8, color: 'text.secondary' }}>
                         Không tìm thấy playlist nào phù hợp.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    playlists.map((playlist) => (
+                    sortedPlaylists.map((playlist) => (
                       <TableRow key={playlist._id} hover sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
                         <TableCell sx={{ pl: 3 }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -528,15 +639,14 @@ function Playlists() {
             )}
           </TableContainer>
           {!loading && playlists.length > 0 && (
-            <TablePagination
-              rowsPerPageOptions={[5, 10, 25]}
-              component="div"
+            <EnhancedPagination
               count={total}
-              rowsPerPage={rowsPerPage}
               page={page}
+              rowsPerPage={rowsPerPage}
               onPageChange={handleChangePage}
               onRowsPerPageChange={handleChangeRowsPerPage}
-              sx={{ borderTop: '1px solid', borderColor: 'divider' }}
+              rowsPerPageOptions={[10, 25, 50]}
+              itemLabel="playlist"
             />
           )}
         </Card>

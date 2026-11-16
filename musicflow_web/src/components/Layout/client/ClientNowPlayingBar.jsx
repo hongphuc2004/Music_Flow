@@ -17,6 +17,7 @@ import AutoplayIcon from '@mui/icons-material/AllInclusiveRounded';
 import PremiumIcon from '@mui/icons-material/WorkspacePremiumRounded';
 import ShareIcon from '@mui/icons-material/ShareRounded';
 import QueueIcon from '@mui/icons-material/QueueMusicRounded';
+import KaraokeIcon from '@mui/icons-material/MicRounded';
 import { useClientPlayer } from './ClientPlayerProvider';
 import { clientFavoritesApi, clientSongsApi, clientCommentsApi } from '../../../services/client/client.service';
 import useAppToast from '../../../components/common/js/useAppToast';
@@ -76,6 +77,8 @@ function ClientNowPlayingBar({
     isPremiumPreview,
     openPremiumRequiredModal,
     setOpenPremiumRequiredModal,
+    isKaraokeMode,
+    toggleKaraokeMode,
   } = useClientPlayer();
   const isLoggedIn = Boolean(localStorage.getItem('role'));
   const navigate = useNavigate();
@@ -566,6 +569,28 @@ function ClientNowPlayingBar({
               >
                 <QueueIcon sx={{ fontSize: 24 }} />
               </Badge>
+            </IconButton>
+          </Tooltip>
+
+          {/* Nút Chế độ Karaoke (Enhanced OOPS) */}
+          <Tooltip title={isKaraokeMode ? "Tắt chế độ Karaoke (Nghe bản gốc)" : "Bật Karaoke (Tách giọng ca sĩ tức thì)"} arrow>
+            <IconButton
+              size="small"
+              onClick={toggleKaraokeMode}
+              sx={{
+                color: isKaraokeMode ? '#ff4081' : 'rgba(255,255,255,0.75)',
+                bgcolor: isKaraokeMode ? 'rgba(255, 64, 129, 0.16)' : 'transparent',
+                border: isKaraokeMode ? '1px solid rgba(255, 64, 129, 0.55)' : '1px solid transparent',
+                boxShadow: isKaraokeMode ? '0 0 14px rgba(255, 64, 129, 0.5)' : 'none',
+                transition: 'all 0.25s ease',
+                '&:hover': {
+                  color: '#ff4081',
+                  transform: 'scale(1.08)',
+                  bgcolor: 'rgba(255, 64, 129, 0.22)',
+                },
+              }}
+            >
+              <KaraokeIcon sx={{ fontSize: 24 }} />
             </IconButton>
           </Tooltip>
 

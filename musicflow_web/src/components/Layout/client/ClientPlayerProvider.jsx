@@ -12,6 +12,7 @@ import { resolveSongStreamUrl, clientSongsApi, clientUserApi, clientAdsApi } fro
 import { useAssistant } from '../../../features/assistant/AssistantProvider.jsx';
 import { API_BASE_URL } from '../../../services/api.js';
 import useAppToast from '../../../components/common/js/useAppToast';
+import { KaraokeAudioEngine } from '../../../utils/karaokeAudioEngine.js';
 
 // Custom hooks extracted from this file
 import { useTracking } from '../../../hooks/player/useTracking.js';
@@ -88,6 +89,8 @@ export function ClientPlayerProvider({ children }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [isKaraokeMode, setIsKaraokeMode] = useState(false);
+  const karaokeEngineRef = useRef(null);
 
   const [autoplay, setAutoplay] = useState(
     () => localStorage.getItem('musicflow_autoplay') !== 'false'
@@ -111,6 +114,40 @@ export function ClientPlayerProvider({ children }) {
   useEffect(() => { repeatModeRef.current = repeatMode; }, [repeatMode]);
 
   const toggleAutoplay = useCallback(() => setAutoplay((prev) => !prev), []);
+
+  const toggleKaraokeMode = useCallback(async () => {
+    const audio = audioRef.current;
+    if (!audio) return false;
+
+    try {
+      if (!karaokeEngineRef.current) {
+        karaokeEngineRef.current = new KaraokeAudioEngine(audio);
+        await karaokeEngineRef.current.init();
+      }
+
+      const next = !isKaraokeMode;
+      await karaokeEngineRef.current.setKaraokeMode(next);
+      setIsKaraokeMode(next);
+
+      showToast({
+        severity: next ? 'info' : 'success',
+        title: next ? 'Chế độ Karaoke: BẬT 🎤' : 'Chế độ Karaoke: TẮT',
+        message: next
+          ? 'Đã triệt tiêu giọng ca sĩ, bảo toàn tiếng Bass để bạn thỏa sức hát!'
+          : 'Đã khôi phục bản phối gốc của ca sĩ.',
+      });
+
+      return next;
+    } catch (err) {
+      console.error('[ClientPlayerProvider] Karaoke toggle error:', err);
+      showToast({
+        severity: 'warning',
+        title: 'Không thể kích hoạt Karaoke',
+        message: 'Trình duyệt chưa hỗ trợ xử lý Web Audio DSP cho bài hát này.',
+      });
+      return false;
+    }
+  }, [isKaraokeMode, showToast]);
 
   // Đồng bộ tiêu đề tab trình duyệt (document.title) và Web Media Session khi phát bài hát
   useEffect(() => {
@@ -511,7 +548,11 @@ export function ClientPlayerProvider({ children }) {
         setDuration(0);
       }
     };
-    const handlePlaying = () => { setIsPlaying(true); startListeningSegment(); };
+    const handlePlaying = () => {
+      setIsPlaying(true);
+      startListeningSegment();
+      karaokeEngineRef.current?.resumeIfNeeded();
+    };
     const handlePause = () => { finishListeningSegment(); maybeTrackQualifiedPlay(); setIsPlaying(false); };
     const handleWaiting = () => { finishListeningSegment(); maybeTrackQualifiedPlay(); };
 
@@ -620,6 +661,7 @@ export function ClientPlayerProvider({ children }) {
       audio.removeEventListener('pause', handlePause);
       audio.removeEventListener('waiting', handleWaiting);
       audio.removeEventListener('ended', handleEnded);
+      karaokeEngineRef.current?.destroy();
     };
   }, [
     finishListeningSegment,
@@ -764,6 +806,13 @@ export function ClientPlayerProvider({ children }) {
       }
     }
   }, [isPremium, userTier]);
+
+  const duckAudio = useCallback((shouldDuck) => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.volume = shouldDuck ? 0.25 : 1.0;
+    }
+  }, []);
 
   const seekTo = useCallback((nextTime) => {
     const audio = audioRef.current;
@@ -917,13 +966,14 @@ export function ClientPlayerProvider({ children }) {
     adCanSkip: adState.canSkip,
     openPremiumRequiredModal,
     isPremiumPreview,
+    isKaraokeMode,
   }), [
     currentSong, queue, queueIndex, shuffle, repeatMode,
     isPlaying, currentTime, duration,
     lyricsData.lines, lyricsData.isSynced, lyricsData.plainText,
     lyricsLoading, activeLyricIndex, activeWordIndex, autoplay,
     audioQuality, actualAudioQuality, isPremium, userTier, canPlayHQ, isQualityLoading,
-    adState, openPremiumRequiredModal, isPremiumPreview,
+    adState, openPremiumRequiredModal, isPremiumPreview, isKaraokeMode,
   ]);
 
   const actionsValue = useMemo(() => ({
@@ -940,14 +990,16 @@ export function ClientPlayerProvider({ children }) {
     togglePlayPause: togglePlay,
     seekTo,
     toggleAutoplay,
+    toggleKaraokeMode,
     setAudioQuality,
     skipAd: handleSkipAd,
     pauseSong,
     resumeSong,
+    duckAudio,
     setOpenPremiumRequiredModal,
     openPremiumModal: () => setOpenPremiumRequiredModal(true),
     closePremiumModal: () => setOpenPremiumRequiredModal(false),
-  }), [playSong, playPrevious, playNext, toggleShuffle, cycleRepeatMode, togglePlay, seekTo, toggleAutoplay, setAudioQuality, handleSkipAd, pauseSong, resumeSong]);
+  }), [playSong, playPrevious, playNext, toggleShuffle, cycleRepeatMode, togglePlay, seekTo, toggleAutoplay, toggleKaraokeMode, setAudioQuality, handleSkipAd, pauseSong, resumeSong, duckAudio]);
 
   const metaValue = useMemo(() => ({ hasSong: Boolean(currentSong) }), [currentSong]);
 
@@ -990,6 +1042,8 @@ const DEFAULT_FALLBACK_ACTIONS = {
   removeFromQueue: () => {},
   clearQueue: () => {},
   reorderQueue: () => {},
+  toggleKaraokeMode: () => {},
+  duckAudio: () => {},
 };
 
 export function useClientPlayer() {

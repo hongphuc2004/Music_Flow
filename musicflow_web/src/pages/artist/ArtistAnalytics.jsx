@@ -26,7 +26,7 @@ import {
   PersonRounded as PersonIcon,
 } from '@mui/icons-material';
 import ArtistLayout from '../../components/Layout/artist/ArtistLayout';
-import { artistApi } from '../../services/artist/artist.service';
+import { artistApi } from '../../services/artist.service';
 import { calculateArtistAnalytics, formatDurationLabel } from '../../utils/artistProfile';
 
 // Custom SVG Area Chart Component (Release Momentum)

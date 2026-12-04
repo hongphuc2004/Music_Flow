@@ -35,10 +35,11 @@ import {
 } from '@mui/icons-material';
 import { ColorModeContext } from '../../../context/ColorModeContext';
 import useAppToast from '../../common/js/useAppToast';
-import { artistNotificationsApi } from '../../../services/artist/artist.service';
+import { artistNotificationsApi } from '../../../services/artist.service';
 import { logout } from '../../../services/api';
 import NotificationBellButton from '../../common/ui/NotificationBellButton';
 import NotificationPanel from '../../common/ui/NotificationPanel';
+import LanguageSelectButton from '../../common/ui/LanguageSelectButton';
 
 const drawerWidth = 260;
 const collapsedDrawerWidth = 76;
@@ -180,6 +181,9 @@ function ArtistHeader({ title, desktopSidebarOpen = true }) {
         </Typography>
         <Box sx={{ flexGrow: 1 }} />
         <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mr: 1.5 }}>
+          {/* Nút Lựa Chọn Ngôn Ngữ */}
+          <LanguageSelectButton />
+
           {/* Chế độ Sáng / Tối */}
           <Tooltip title={colorMode.mode === 'dark' ? 'Bật chế độ sáng' : 'Bật chế độ tối'}>
             <IconButton onClick={colorMode.toggleColorMode} color="inherit" sx={{ p: 1 }}>

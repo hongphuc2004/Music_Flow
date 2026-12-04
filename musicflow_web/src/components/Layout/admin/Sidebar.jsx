@@ -1,4 +1,4 @@
-import { startTransition } from 'react';
+import { startTransition, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Drawer,
@@ -32,29 +32,30 @@ import {
 import useAppToast from '../../common/js/useAppToast';
 import { preloadRoute } from '../../../utils/routePreload';
 import { logout } from '../../../services/api';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const drawerWidth = 260;
 const collapsedDrawerWidth = 76;
-
-const menuItems = [
-  { text: 'Tổng Quan', icon: <DashboardIcon />, path: '/admin/dashboard' },
-  { text: 'Tài Khoản', icon: <PeopleIcon />, path: '/admin/accounts' },
-  { text: 'Bài Hát', icon: <MusicNoteIcon />, path: '/admin/songs' },
-  { text: 'Chủ Đề', icon: <CategoryIcon />, path: '/admin/topics' },
-  { text: 'Playlists', icon: <PlaylistIcon />, path: '/admin/playlists' },
-  { text: 'Premium', icon: <PremiumIcon />, path: '/admin/premium' },
-  { text: 'Quảng Cáo', icon: <CampaignIcon />, path: '/admin/advertisements' },
-  { text: 'Cài Đặt', icon: <SettingsIcon />, path: '/admin/settings' },
-];
-
 
 function Sidebar({ desktopOpen = true, onToggleDesktop = () => {} }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const collapsed = !desktopOpen;
+
+  const menuItems = useMemo(() => [
+    { text: t('admin.overview', 'Tổng Quan'), icon: <DashboardIcon />, path: '/admin/dashboard' },
+    { text: t('admin.accounts', 'Tài Khoản'), icon: <PeopleIcon />, path: '/admin/accounts' },
+    { text: t('admin.songs', 'Bài Hát'), icon: <MusicNoteIcon />, path: '/admin/songs' },
+    { text: t('admin.topics', 'Chủ Đề'), icon: <CategoryIcon />, path: '/admin/topics' },
+    { text: t('admin.playlists', 'Playlists'), icon: <PlaylistIcon />, path: '/admin/playlists' },
+    { text: t('admin.premium', 'Premium'), icon: <PremiumIcon />, path: '/admin/premium' },
+    { text: t('admin.ads', 'Quảng Cáo'), icon: <CampaignIcon />, path: '/admin/advertisements' },
+    { text: t('admin.settings', 'Cài Đặt'), icon: <SettingsIcon />, path: '/admin/settings' },
+  ], [t]);
 
   const handleLogout = async () => {
     await logout();
@@ -331,7 +332,7 @@ function Sidebar({ desktopOpen = true, onToggleDesktop = () => {} }) {
               <LogoutIcon size="small" />
             </ListItemIcon>
             <ListItemText
-              primary="Đăng xuất"
+              primary={t('admin.logout', 'Đăng xuất')}
               primaryTypographyProps={{
                 fontWeight: 700,
                 fontSize: 13.5,

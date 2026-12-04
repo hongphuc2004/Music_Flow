@@ -14,6 +14,28 @@ input:-webkit-autofill {
 }
 
 /* Global Smooth Rendering & Typography */
+@media (min-width: 900px) {
+  .mf-song-row .mf-song-duration {
+    opacity: 1;
+    transition: opacity 0.2s ease;
+  }
+  .mf-song-row .mf-song-actions {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .mf-song-row:hover .mf-song-duration,
+  .mf-song-row:focus-within .mf-song-duration,
+  .mf-song-row:has([data-menu-open="true"]) .mf-song-duration {
+    opacity: 0;
+  }
+  .mf-song-row:hover .mf-song-actions,
+  .mf-song-row:focus-within .mf-song-actions,
+  .mf-song-row:has([data-menu-open="true"]) .mf-song-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 html {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;

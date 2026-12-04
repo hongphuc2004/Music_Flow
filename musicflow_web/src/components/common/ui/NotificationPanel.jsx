@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import '../css/NotificationPanel.css';
 
 const GRADIENTS = [
@@ -153,6 +154,7 @@ export default function NotificationPanel({
   onMarkAllAsRead,
   onItemClick,
 }) {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState(0); // 0: Tất cả, 1: Chưa đọc
 
   const unreadCount = useMemo(
@@ -180,14 +182,14 @@ export default function NotificationPanel({
             className={`noti-panel-tab ${activeTab === 0 ? 'active' : ''}`}
             onClick={() => setActiveTab(0)}
           >
-            Tất cả
+            {t('notifications.all', 'Tất cả')}
           </button>
           <button
             type="button"
             className={`noti-panel-tab ${activeTab === 1 ? 'active' : ''}`}
             onClick={() => setActiveTab(1)}
           >
-            Chưa đọc
+            {t('notifications.unread', 'Chưa đọc')}
             {unreadCount > 0 && (
               <span className="noti-tab-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
             )}
@@ -200,7 +202,7 @@ export default function NotificationPanel({
           disabled={unreadCount === 0}
           onClick={onMarkAllAsRead}
         >
-          Đã đọc tất cả
+          {t('notifications.markAllRead', 'Đã đọc tất cả')}
         </button>
       </div>
 
@@ -213,11 +215,11 @@ export default function NotificationPanel({
               <path d="M13.73 21a2 2 0 0 1-3.46 0" />
             </svg>
           </div>
-          <b>Không có thông báo nào</b>
+          <b>{t('notifications.emptyTitle', 'Không có thông báo nào')}</b>
           <p>
             {activeTab === 1
-              ? 'Bạn đã đọc toàn bộ các thông báo gần đây'
-              : 'Các thông báo âm nhạc mới sẽ hiển thị tại đây'}
+              ? t('notifications.emptyUnread', 'Bạn đã đọc toàn bộ các thông báo gần đây')
+              : t('notifications.emptyAll', 'Các thông báo âm nhạc mới sẽ hiển thị tại đây')}
           </p>
         </div>
       ) : (

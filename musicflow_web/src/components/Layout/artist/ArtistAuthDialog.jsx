@@ -142,8 +142,9 @@ function ArtistAuthDialog() {
     setError('');
   }, [location.pathname, location.search, navigate]);
 
-  const completeArtistAuth = useCallback(({ token, artist }) => {
+  const completeArtistAuth = useCallback(({ token, artist }, provider = 'local') => {
     setAccessToken(token);
+    localStorage.setItem('authProvider', provider);
     localStorage.setItem('role', artist?.role || 'artist');
     syncArtistSession(artist);
     localStorage.removeItem('userId');
@@ -231,7 +232,7 @@ function ArtistAuthDialog() {
               credential: accessToken,
               tokenType: 'access_token',
             });
-            completeArtistAuth(res.data);
+            completeArtistAuth(res.data, 'google');
           } catch (err) {
             setError(err.response?.data?.error || err.response?.data?.message || 'Dang nhap Google that bai.');
           } finally {

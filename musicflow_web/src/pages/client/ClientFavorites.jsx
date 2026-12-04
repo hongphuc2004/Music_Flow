@@ -13,10 +13,10 @@ import {
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import MusicIcon from '@mui/icons-material/MusicNoteRounded';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientFavoritesApi } from '../../services/client/client.service';
+import { clientFavoritesApi } from '../../services/client.service';
 import { useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
-import HeartFavoriteButton from '../../components/common/ui/HeartFavoriteButton';
+import HeartFavoriteButton from '../../components/common/ui/client/HeartFavoriteButton';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';
 
 function ClientFavorites() {
@@ -130,6 +130,7 @@ function ClientFavorites() {
                       </Button>
                       <ClientSongMoreMenu
                         song={song}
+                        showFavoriteButton={false}
                         onFavoriteChange={(targetSongId, isFav) => {
                           if (!isFav) {
                             setFavorites((prev) => prev.filter((s) => s._id !== targetSongId));

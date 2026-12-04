@@ -24,6 +24,8 @@ import { styled, alpha } from '@mui/material/styles';
 import useAppToast from '../../common/js/useAppToast';
 import { logout } from '../../../services/api';
 import { ColorModeContext } from '../../../context/ColorModeContext';
+import LanguageSelectButton from '../../common/ui/LanguageSelectButton';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const drawerWidth = 260;
 const collapsedDrawerWidth = 76;
@@ -70,7 +72,7 @@ const StyledInputBase = styled(InputBase)(({ theme }) => ({
 function Header({ title, desktopSidebarOpen = true }) {
   const [anchorEl, setAnchorEl] = useState(null);
   const { showToast } = useAppToast();
-
+  const { t } = useLanguage();
   const colorMode = useContext(ColorModeContext);
 
   const handleMenu = (event) => {
@@ -131,13 +133,14 @@ function Header({ title, desktopSidebarOpen = true }) {
             <SearchIcon fontSize="small" />
           </SearchIconWrapper>
           <StyledInputBase
-            placeholder="Tìm kiếm..."
+            placeholder={t('common.searchPlaceholder', 'Tìm kiếm...')}
             inputProps={{ 'aria-label': 'search' }}
           />
         </Search>
 
         <Stack direction="row" spacing={1.5} alignItems="center">
-          <Tooltip title={colorMode?.mode === 'dark' ? 'Bật chế độ sáng' : 'Bật chế độ tối'}>
+          <LanguageSelectButton />
+          <Tooltip title={colorMode?.mode === 'dark' ? t('header.lightMode', 'Bật chế độ sáng') : t('header.darkMode', 'Bật chế độ tối')}>
             <IconButton onClick={colorMode?.toggleColorMode} color="inherit" sx={{ p: 1 }}>
               {colorMode?.mode === 'dark' ? <LightModeIcon sx={{ color: '#fbbf24' }} /> : <DarkModeIcon />}
             </IconButton>

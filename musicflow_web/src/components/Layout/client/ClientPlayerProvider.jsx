@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { resolveSongStreamUrl, clientSongsApi, clientUserApi, clientAdsApi } from '../../../services/client/client.service.js';
+import { resolveSongStreamUrl, clientSongsApi, clientUserApi, clientAdsApi } from '../../../services/client.service.js';
 import { useAssistant } from '../../../features/assistant/AssistantProvider.jsx';
 import { API_BASE_URL } from '../../../services/api.js';
 import useAppToast from '../../../components/common/js/useAppToast';

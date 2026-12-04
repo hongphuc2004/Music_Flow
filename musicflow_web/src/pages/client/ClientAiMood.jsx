@@ -472,8 +472,8 @@ function MessageBubble({ message, playlists, onPlaySong, onPlayAll, onSpeak, isS
 
             {/* TTS Voice Speaker Button */}
             {!isUser && cleanContent && (
-              <Stack direction="row" spacing={0.6} alignItems="center" sx={{ mt: 1 }}>
-                <Tooltip title={isSpeakingThis ? "Dừng đọc" : "Nghe giọng đọc tiếng Việt"}>
+              <Stack direction="row" spacing={0.8} alignItems="center" sx={{ mt: 1 }}>
+                <Tooltip title={isSpeakingThis ? "Tắt giọng nói AI (Dừng đọc)" : "Nghe giọng đọc tiếng Việt"}>
                   <IconButton
                     size="small"
                     onClick={() => {
@@ -485,31 +485,46 @@ function MessageBubble({ message, playlists, onPlaySong, onPlayAll, onSpeak, isS
                     }}
                     sx={{
                       p: 0.5,
-                      color: isSpeakingThis ? '#00e5ff' : 'text.secondary',
-                      bgcolor: isSpeakingThis ? 'rgba(0, 229, 255, 0.16)' : 'rgba(255, 255, 255, 0.05)',
-                      border: isSpeakingThis ? '1px solid rgba(0, 229, 255, 0.45)' : '1px solid transparent',
+                      color: isSpeakingThis ? '#ff5252' : 'text.secondary',
+                      bgcolor: isSpeakingThis ? 'rgba(255, 82, 82, 0.18)' : 'rgba(255, 255, 255, 0.05)',
+                      border: isSpeakingThis ? '1px solid rgba(255, 82, 82, 0.45)' : '1px solid transparent',
                       transition: 'all 0.2s ease',
                       '&:hover': {
-                        color: '#00e5ff',
-                        bgcolor: 'rgba(0, 229, 255, 0.22)',
+                        color: isSpeakingThis ? '#ff7878' : '#00e5ff',
+                        bgcolor: isSpeakingThis ? 'rgba(255, 82, 82, 0.28)' : 'rgba(0, 229, 255, 0.22)',
                       },
                     }}
                   >
-                    <VolumeUpIcon
-                      sx={{
-                        fontSize: 16,
-                        animation: isSpeakingThis ? 'pulseTTS 1.2s infinite ease-in-out' : 'none',
-                        '@keyframes pulseTTS': {
-                          '0%, 100%': { transform: 'scale(1)' },
-                          '50%': { transform: 'scale(1.25)' },
-                        },
-                      }}
-                    />
+                    {isSpeakingThis ? (
+                      <VolumeOffIcon
+                        sx={{
+                          fontSize: 16,
+                          animation: 'pulseTTS 1.2s infinite ease-in-out',
+                          '@keyframes pulseTTS': {
+                            '0%, 100%': { transform: 'scale(1)' },
+                            '50%': { transform: 'scale(1.25)' },
+                          },
+                        }}
+                      />
+                    ) : (
+                      <VolumeUpIcon sx={{ fontSize: 16 }} />
+                    )}
                   </IconButton>
                 </Tooltip>
                 {isSpeakingThis && (
-                  <Typography variant="caption" sx={{ fontSize: 11, color: '#00e5ff', fontWeight: 700 }}>
-                    Đang phát giọng nói...
+                  <Typography
+                    variant="caption"
+                    onClick={onStopSpeak}
+                    sx={{
+                      fontSize: 11,
+                      color: '#00e5ff',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      userSelect: 'none',
+                      '&:hover': { color: '#ff5252', textDecoration: 'underline' },
+                    }}
+                  >
+                    Đang phát giọng nói (nhấn để tắt)...
                   </Typography>
                 )}
               </Stack>
@@ -631,23 +646,39 @@ export default function ClientAiMood() {
     toggleAutoTTS,
   } = useAssistantTTS();
 
+  const pendingUserPromptRef = useRef(false);
+  const pendingVoicePromptRef = useRef(false);
+  const isVoicePromptRef = useRef(false);
   const lastSpokenMessageIdRef = useRef(null);
 
-  // Auto-speak new assistant messages
+  // Auto-speak new assistant messages ONLY when user actively sent a prompt via VOICE
   useEffect(() => {
-    if (!autoTTS || messages.length === 0) return;
+    if (messages.length === 0) return;
     const lastMsg = messages[messages.length - 1];
-    if (
-      lastMsg &&
-      lastMsg.role === 'assistant' &&
-      lastMsg._id !== lastSpokenMessageIdRef.current &&
-      !lastMsg._id.startsWith('temp-')
-    ) {
+    if (!lastMsg || lastMsg.role !== 'assistant' || lastMsg._id.startsWith('temp-')) {
+      return;
+    }
+
+    // Nếu người dùng KHÔNG gửi câu hỏi trong lượt này (ví dụ: vừa vào trang, mở lại lịch sử chat cũ),
+    // TUYỆT ĐỐI KHÔNG tự động phát âm thanh, chỉ đánh dấu message đã duyệt qua.
+    if (!pendingUserPromptRef.current) {
+      lastSpokenMessageIdRef.current = lastMsg._id;
+      return;
+    }
+
+    const wasVoice = pendingVoicePromptRef.current;
+    pendingUserPromptRef.current = false;
+    pendingVoicePromptRef.current = false;
+
+    // Chỉ tự động phát giọng đọc khi yêu cầu của người dùng được gửi bằng Giọng nói (Voice)
+    if (wasVoice && autoTTS && lastMsg._id !== lastSpokenMessageIdRef.current) {
       lastSpokenMessageIdRef.current = lastMsg._id;
       const clean = lastMsg.content?.replace(/!\[.*?\]\(https:\/\/.*?\)/g, '').trim();
       if (clean) {
         speakTTS(clean, lastMsg._id);
       }
+    } else {
+      lastSpokenMessageIdRef.current = lastMsg._id;
     }
   }, [messages, autoTTS, speakTTS]);
 
@@ -685,6 +716,7 @@ export default function ClientAiMood() {
       silenceTimeoutMs: 1400,
       onResult: (text) => {
         setPrompt(text);
+        isVoicePromptRef.current = true;
       },
       onEnd: (cleanedText, rawText) => {
         if (wasPlayingRef.current) {
@@ -694,6 +726,7 @@ export default function ClientAiMood() {
         const text = cleanedText || rawText || '';
         if (text) {
           setPrompt(text);
+          isVoicePromptRef.current = true;
           inputRef.current?.focus();
         }
       },
@@ -767,15 +800,32 @@ export default function ClientAiMood() {
     // Khi người dùng bấm chọn 1 cuộc hội thoại cũ, giữ nguyên viewport trang web (không ép cuộn màn hình)
   };
 
-  const handleSend = async (overridePrompt) => {
+  const handleSend = async (overridePrompt, isVoiceOverride = false) => {
     const text = (overridePrompt || prompt).trim();
     if (!text || isLoading) return;
+
+    const isVoice = isVoiceOverride || isVoicePromptRef.current;
+    isVoicePromptRef.current = false;
+    pendingUserPromptRef.current = true;
+    pendingVoicePromptRef.current = isVoice;
 
     setPrompt('');
     setError('');
     
-    await sendMessage(text);
+    const data = await sendMessage(text);
     setTimeout(() => scrollToBottom(true), 100);
+
+    if (data && isVoice && autoTTS) {
+      const assistantMsg = data.message || (data.messages && data.messages.find((m) => m.role === 'model' || m.role === 'assistant'));
+      const textToSpeak = data.assistantMessage || assistantMsg?.content || '';
+      const msgId = assistantMsg?._id || 'assistant-latest';
+      if (textToSpeak) {
+        lastSpokenMessageIdRef.current = msgId;
+        pendingUserPromptRef.current = false;
+        pendingVoicePromptRef.current = false;
+        speakTTS(textToSpeak, msgId);
+      }
+    }
   };
 
   const handleNewConversation = () => {
@@ -1111,23 +1161,28 @@ export default function ClientAiMood() {
                 </Typography>
               </Box>
 
-              <Tooltip title={autoTTS ? 'Tự động đọc giọng nói AI: ĐANG BẬT (Bấm để tắt)' : 'Tự động đọc giọng nói AI: ĐANG TẮT (Bấm để bật)'}>
-                <IconButton
+              <Tooltip title={autoTTS ? 'Tự động phát giọng đọc khi dùng Voice: BẬT' : 'Tự động phát giọng đọc: TẮT'}>
+                <Chip
+                  icon={autoTTS ? <VolumeUpIcon sx={{ fontSize: '16px !important' }} /> : <VolumeOffIcon sx={{ fontSize: '16px !important' }} />}
+                  label={autoTTS ? 'Giọng nói: BẬT' : 'Giọng nói: TẮT'}
                   size="small"
                   onClick={toggleAutoTTS}
+                  clickable
                   sx={{
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    fontSize: 12,
                     color: autoTTS ? '#00e5ff' : 'text.secondary',
-                    bgcolor: autoTTS ? 'rgba(0, 229, 255, 0.12)' : 'transparent',
-                    border: autoTTS ? '1px solid rgba(0, 229, 255, 0.35)' : '1px solid transparent',
+                    bgcolor: autoTTS ? 'rgba(0, 229, 255, 0.12)' : 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid',
+                    borderColor: autoTTS ? 'rgba(0, 229, 255, 0.35)' : 'rgba(255, 255, 255, 0.12)',
                     transition: 'all 0.2s ease',
                     '&:hover': {
                       color: '#00e5ff',
                       bgcolor: 'rgba(0, 229, 255, 0.22)',
                     },
                   }}
-                >
-                  {autoTTS ? <VolumeUpIcon sx={{ fontSize: 20 }} /> : <VolumeOffIcon sx={{ fontSize: 20 }} />}
-                </IconButton>
+                />
               </Tooltip>
 
               <Tooltip title="Bắt đầu phiên trò chuyện mới">
@@ -1434,7 +1489,10 @@ export default function ClientAiMood() {
                   multiline
                   maxRows={4}
                   value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
+                  onChange={(e) => {
+                    setPrompt(e.target.value);
+                    isVoicePromptRef.current = false;
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();

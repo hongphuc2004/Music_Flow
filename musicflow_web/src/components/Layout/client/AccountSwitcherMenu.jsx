@@ -16,7 +16,10 @@ const getSavedAccounts = () => {
   try {
     const raw = localStorage.getItem(SAVED_ACCOUNTS_KEY);
     const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list.slice(0, MAX_SAVED_ACCOUNTS) : [];
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((acc) => acc && acc.email && acc.authProvider === 'google')
+      .slice(0, MAX_SAVED_ACCOUNTS);
   } catch {
     return [];
   }
@@ -92,7 +95,7 @@ export function AccountSwitcherMenu({
     };
   }, [isOpen, collapsed]);
 
-  // Synchronize current logged-in account into saved accounts storage
+  // Synchronize current logged-in Google account into saved accounts storage
   useEffect(() => {
     const currentEmail =
       userEmail ||
@@ -101,7 +104,23 @@ export function AccountSwitcherMenu({
       '';
     if (!currentEmail) return;
 
+    const authProvider = localStorage.getItem('authProvider');
     const list = getSavedAccounts();
+
+    // Only cache accounts authenticated via Google OAuth; never cache password-based accounts
+    if (authProvider !== 'google') {
+      const cleaned = list.filter((acc) => acc.email !== currentEmail);
+      if (cleaned.length !== list.length) {
+        setSavedAccounts(cleaned);
+        try {
+          localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(cleaned));
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
+
     const existingIndex = list.findIndex((acc) => acc.email === currentEmail);
     const currentToken = localStorage.getItem('accessToken') || localStorage.getItem('token') || '';
     const currentRefreshToken = localStorage.getItem('refreshToken') || '';
@@ -118,6 +137,7 @@ export function AccountSwitcherMenu({
         (userRole === 'artist' ? localStorage.getItem('artistAvatar') : localStorage.getItem('userAvatar')) ||
         '',
       role: userRole || localStorage.getItem('role') || 'user',
+      authProvider: 'google',
       token: currentToken,
       refreshToken: currentRefreshToken || (existingIndex >= 0 ? list[existingIndex].refreshToken : ''),
       gradient: existingIndex >= 0 ? list[existingIndex].gradient : GRADIENTS[list.length % GRADIENTS.length],
@@ -199,6 +219,7 @@ export function AccountSwitcherMenu({
                 email: user.email || targetAcc.email,
                 avatar: user.avatar || targetAcc.avatar,
                 role: user.role || targetAcc.role || 'user',
+                authProvider: 'google',
                 token,
                 refreshToken: refreshToken || '',
               };
@@ -214,6 +235,7 @@ export function AccountSwitcherMenu({
               setAccessToken(token);
               localStorage.setItem('accessToken', token);
               localStorage.setItem('token', token);
+              localStorage.setItem('authProvider', 'google');
               if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
               localStorage.setItem('role', user.role || 'user');
               localStorage.setItem('userName', user.name || 'Listener');
@@ -267,10 +289,20 @@ export function AccountSwitcherMenu({
     }
   };
 
-  // Switch to another saved Google / Listener account with authentic backend session refresh
+  // Switch to another saved Google account with authentic backend session refresh
   const handleSwitchAccount = async (acc) => {
     if (acc.email === activeEmail) {
       setIsOpen(false);
+      return;
+    }
+
+    if (acc.authProvider !== 'google') {
+      showToast({
+        severity: 'warning',
+        title: 'Không hỗ trợ chuyển nhanh',
+        message: 'Chỉ tài khoản đăng nhập bằng Google mới hỗ trợ chuyển đổi nhanh.',
+      });
+      handleRemoveAccount(null, acc);
       return;
     }
 
@@ -317,6 +349,7 @@ export function AccountSwitcherMenu({
 
       // 2. Cập nhật localStorage và in-memory token
       setAccessToken(freshToken);
+      localStorage.setItem('authProvider', 'google');
       if (freshToken) {
         localStorage.setItem('accessToken', freshToken);
         localStorage.setItem('token', freshToken);
@@ -431,6 +464,7 @@ export function AccountSwitcherMenu({
                 email: user.email || '',
                 avatar: user.avatar || '',
                 role: user.role || 'user',
+                authProvider: 'google',
                 token,
                 refreshToken: refreshToken || '',
                 gradient: GRADIENTS[savedAccounts.length % GRADIENTS.length],
@@ -454,6 +488,7 @@ export function AccountSwitcherMenu({
               setAccessToken(token);
               localStorage.setItem('accessToken', token);
               localStorage.setItem('token', token);
+              localStorage.setItem('authProvider', 'google');
               if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
               localStorage.setItem('role', user.role || 'user');
               localStorage.setItem('userName', user.name || 'Listener');

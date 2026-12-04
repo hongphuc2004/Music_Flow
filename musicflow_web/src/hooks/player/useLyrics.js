@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
 import { parseLyrics, findActiveLyricIndex, findActiveWordIndex } from '../../utils/lyrics.js';
-import { clientSongsApi } from '../../services/client/client.service.js';
+import { clientSongsApi } from '../../services/client.service.js';
 
 /**
  * useLyrics — lyrics loading, line-level and word-level active timing hook.

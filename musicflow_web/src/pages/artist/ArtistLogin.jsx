@@ -106,6 +106,7 @@ function ArtistLogin() {
 
           const { token, artist } = res.data;
           setAccessToken(token);
+          localStorage.setItem('authProvider', 'google');
           localStorage.setItem('role', artist.role || 'artist');
           syncArtistSession(artist);
           localStorage.removeItem('userId');
@@ -138,6 +139,7 @@ function ArtistLogin() {
       const res = await api.post('/artist/login', formData);
       const { token, artist } = res.data;
       setAccessToken(token);
+      localStorage.setItem('authProvider', 'local');
       localStorage.setItem('role', artist.role || 'artist');
       syncArtistSession(artist);
       localStorage.removeItem('userId');
@@ -181,6 +183,7 @@ function ArtistLogin() {
 
             const { token, artist } = res.data;
             setAccessToken(token);
+            localStorage.setItem('authProvider', 'google');
             localStorage.setItem('role', artist.role || 'artist');
             syncArtistSession(artist);
             localStorage.removeItem('userId');

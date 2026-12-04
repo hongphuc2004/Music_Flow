@@ -1,5 +1,5 @@
 import { useRef, useCallback } from 'react';
-import { clientSongsApi } from '../../services/client/client.service.js';
+import { clientSongsApi } from '../../services/client.service.js';
 
 /**
  * useAutoplay — prefetch and append autoplay songs hook.

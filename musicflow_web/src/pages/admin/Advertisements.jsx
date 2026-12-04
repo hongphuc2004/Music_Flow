@@ -9,7 +9,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  TablePagination,
   TableSortLabel,
   IconButton,
   Chip,
@@ -51,7 +50,7 @@ import {
   LinkRounded as LinkIcon,
 } from '@mui/icons-material';
 import { Layout } from '../../components/Layout';
-import { adminAdsApi } from '../../services/admin/admin.service';
+import { adminAdsApi } from '../../services/admin.service';
 import api from '../../services/api';
 import useAppToast from '../../components/common/js/useAppToast';
 import EnhancedPagination from '../../components/common/ui/EnhancedPagination';

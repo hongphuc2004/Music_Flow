@@ -9,9 +9,9 @@ import ClientAuthDialog from './ClientAuthDialog';
 import ClientSongCommentsDrawer from './ClientSongCommentsDrawer';
 import ClientQueueDrawer from './ClientQueueDrawer';
 import ClientAdInterruptionOverlay from './ClientAdInterruptionOverlay';
-import ClientAdPromoModal from '../../common/ui/ClientAdPromoModal';
+import ClientAdPromoModal from '../../common/ui/client/ClientAdPromoModal';
 import { useClientPlayer } from './ClientPlayerProvider';
-import { clientSongsApi } from '../../../services/client/client.service';
+import { clientSongsApi } from '../../../services/client.service';
 
 const drawerWidth = 260;
 const collapsedDrawerWidth = 76;

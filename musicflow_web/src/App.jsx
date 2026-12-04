@@ -6,6 +6,7 @@ import { refreshAccessToken, setAccessToken, isTokenExpired } from './services/a
 import { notifyClientSessionChanged } from './hooks/useClientSession';
 import { createLazyRoute, preloadRoute, preloadRoutesWhenIdle } from './utils/routePreload';
 import { ColorModeContext } from './context/ColorModeContext';
+import { LanguageProvider } from './context/LanguageContext';
 import { AssistantProvider } from './features/assistant/AssistantProvider';
 import AssistantHost from './features/assistant/AssistantHost';
 import ClientPlayerBoundary from './components/Layout/client/ClientPlayerBoundary';
@@ -39,6 +40,8 @@ const ClientProfile = createLazyRoute('/profile');
 const ClientArtist = createLazyRoute('/artists/:artistId');
 const ClientCollection = createLazyRoute('/collections/:collectionId');
 const ClientPlaylist = createLazyRoute('/playlists/:playlistId');
+const ClientAlbums = createLazyRoute('/albums');
+const ClientAlbumDetail = createLazyRoute('/albums/:albumId');
 const ClientSongDetail = createLazyRoute('/songs/:songId');
 const ClientGenres = createLazyRoute('/genres');
 const ClientRankings = createLazyRoute('/rankings');
@@ -365,14 +368,15 @@ function App() {
 
   return (
     <ColorModeContext.Provider value={colorMode}>
-      <ThemeProvider theme={theme}>
-        <CssBaseline />
-        <AppToastProvider>
-          <Router>
-            <AssistantProvider>
-              <RouteProviders>
-                <Suspense fallback={<RouteFallback />}>
-                  <Routes>
+      <LanguageProvider>
+        <ThemeProvider theme={theme}>
+          <CssBaseline />
+          <AppToastProvider>
+            <Router>
+              <AssistantProvider>
+                <RouteProviders>
+                  <Suspense fallback={<RouteFallback />}>
+                    <Routes>
                     {/* Auth & Redirects */}
                     <Route path="/accountlogin" element={<ClientRedirect to="/?auth=login" />} />
                     <Route path="/adminlogin" element={<PublicRoute><AdminLogin /></PublicRoute>} />
@@ -608,6 +612,22 @@ function App() {
                       }
                     />
                     <Route
+                      path="/albums"
+                      element={
+                        <ClientRoute>
+                          <ClientAlbums />
+                        </ClientRoute>
+                      }
+                    />
+                    <Route
+                      path="/albums/:albumId"
+                      element={
+                        <ClientRoute>
+                          <ClientAlbumDetail />
+                        </ClientRoute>
+                      }
+                    />
+                    <Route
                       path="/songs/:songId"
                       element={
                         <ClientRoute>
@@ -671,7 +691,8 @@ function App() {
           </Router>
         </AppToastProvider>
       </ThemeProvider>
-    </ColorModeContext.Provider>
+    </LanguageProvider>
+  </ColorModeContext.Provider>
   );
 }
 

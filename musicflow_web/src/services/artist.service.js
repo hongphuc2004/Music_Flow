@@ -1,4 +1,4 @@
-import api from '../api';
+import api from './api';
 
 export const artistApi = {
   getMe: () => api.get('/artist/me'),
@@ -32,6 +32,11 @@ export const artistApi = {
   triggerLyricsTranscription: (songId, payload) => api.post(`/artist/songs/${songId}/lyrics/transcribe`, payload),
   startLyricsTranscription: (songId, payload) => api.post(`/artist/songs/${songId}/lyrics/transcribe`, payload),
   getLyricsTranscriptionStatus: (songId) => api.get(`/artist/songs/${songId}/lyrics/transcription/status`),
+
+  // 🎬 MV Management
+  getMyMvs: (artistId) => api.get('/mvs', { params: { artistId, limit: 50 } }),
+  createMv: (payload) => api.post('/mvs', payload),
+  deleteMv: (mvId) => api.delete(`/mvs/${mvId}`),
 };
 
 export const artistNotificationsApi = {

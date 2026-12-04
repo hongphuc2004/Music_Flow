@@ -12,7 +12,7 @@ import {
   CloseRounded as CloseIcon,
   WorkspacePremiumRounded as PremiumIcon,
 } from '@mui/icons-material';
-import { useClientPlayer } from '../../Layout/client/ClientPlayerProvider';
+import { useClientPlayer } from '../../../Layout/client/ClientPlayerProvider';
 
 function ClientAdPromoModal() {
   const [open, setOpen] = useState(false);

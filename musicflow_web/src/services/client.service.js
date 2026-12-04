@@ -1,4 +1,4 @@
-import api, { cachedGet, API_BASE_URL } from '../api';
+import api, { cachedGet, API_BASE_URL } from './api';
 
 // Client Auth API
 export const clientAuthApi = {
@@ -138,6 +138,19 @@ export const clientNotificationsApi = {
 
 // Song stream url resolver
 export const resolveSongStreamUrl = (songId) => `${API_BASE_URL}/songs/${songId}/stream`;
+
+// Client Albums API
+export const clientAlbumsApi = {
+  getAll: (params = {}) => api.get('/albums', { params }),
+  getById: (idOrSlug) => api.get(`/albums/${idOrSlug}`),
+};
+
+// Client MVs API
+export const clientMvsApi = {
+  getAll: (params = {}) => api.get('/mvs', { params }),
+  getById: (idOrSlug) => api.get(`/mvs/${idOrSlug}`),
+  incrementView: (id) => api.post(`/mvs/${id}/view`),
+};
 
 // Client Ads API
 export const clientAdsApi = {

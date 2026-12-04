@@ -58,8 +58,7 @@
 }
 
 .heart-container:hover .svg-outline {
-  fill: var(--heart-color);
-  opacity: 0.95;
+  opacity: 1;
 }
 
 .heart-container .svg-filled {

@@ -9,7 +9,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  TablePagination,
   TableSortLabel,
   IconButton,
   Avatar,
@@ -46,7 +45,7 @@ import {
 } from '@mui/icons-material';
 import { Layout } from '../../components/Layout';
 
-import { accountsApi } from '../../services/admin/admin.service';
+import { accountsApi } from '../../services/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
 

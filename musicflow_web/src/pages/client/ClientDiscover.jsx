@@ -25,10 +25,10 @@ import {
   CasinoRounded as ShuffleIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientPlaylistsApi, clientSongsApi, clientTopicsApi } from '../../services/client/client.service';
+import { clientPlaylistsApi, clientSongsApi, clientTopicsApi } from '../../services/client.service';
 import { useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
-import ClientAdBannerCard from '../../components/common/ui/ClientAdBannerCard';
+import ClientAdBannerCard from '../../components/common/ui/client/ClientAdBannerCard';
 import { getArtistPath } from '../../utils/shareUtil';
 import { getOptimizedImageUrl } from '../../utils/imageUtil';
 
@@ -64,7 +64,7 @@ const readRecentPlayedSongs = () => {
 const getPersonalizedGreeting = () => {
   const hour = new Date().getHours();
   if (hour >= 5 && hour < 12) {
-    return { text: 'Chào buổi sáng', subtitle: 'Khởi động ngày mới với dòng chảy năng lượng!', icon: '☀️' };
+    return { text: 'Chào buổi sáng', subtitle: 'Khởi động ngày mới cùng những giai điệu tràn đầy năng lượng!', icon: '☀️' };
   } else if (hour >= 12 && hour < 18) {
     return { text: 'Chào buổi chiều', subtitle: 'Khám phá giai điệu mới nạp đầy cảm hứng!', icon: '🌤️' };
   } else {
@@ -122,12 +122,12 @@ function ClientDiscover() {
   const greeting = useMemo(() => getPersonalizedGreeting(), []);
 
   const categories = useMemo(() => [
-    { id: 'all', label: '✨ Ma Trận Khám Phá' },
-    { id: 'songs', label: '🎧 Tín Hiệu Gợi Ý' },
+    { id: 'all', label: '✨ Dành Cho Bạn' },
+    { id: 'songs', label: '🎧 Gợi Ý Hôm Nay' },
     { id: 'recent', label: '🕒 Nghe Gần Đây' },
-    { id: 'mixes', label: '🪐 Hành Tinh Nghệ Sĩ' },
-    { id: 'top100', label: '🏆 Radar Top Hits' },
-    { id: 'playlists', label: '📻 Bento Playlists' },
+    { id: 'mixes', label: '🎤 Nghệ Sĩ Yêu Thích' },
+    { id: 'top100', label: '🏆 Bảng Xếp Hạng Hot' },
+    { id: 'playlists', label: '📻 Tuyển Tập Đặc Sắc' },
   ], []);
 
   const fetchRecommendedSongs = useCallback(async ({ forceFresh = false } = {}) => {
@@ -370,8 +370,8 @@ function ClientDiscover() {
                 <Box sx={{ position: 'relative', zIndex: 1 }}>
                   <Stack direction="row" spacing={1.5} sx={{ mb: 2.5, flexWrap: 'wrap', gap: 1 }}>
                     {[
-                      { id: 'ai', label: '🔮 Lăng Kính AI Cảm Xúc', color: '#6366f1' },
-                      { id: 'trending', label: '🔥 Radar Thịnh Hành', color: '#ec4899' },
+                      { id: 'ai', label: '🔮 Gợi Ý AI Cảm Xúc', color: '#6366f1' },
+                      { id: 'trending', label: '🔥 Xu Hướng Thịnh Hành', color: '#ec4899' },
                       { id: 'surprise', label: '🎲 Giai Điệu Bất Ngờ', color: '#06b6d4' },
                     ].map((lens) => {
                       const isLensActive = radarLens === lens.id;
@@ -409,16 +409,16 @@ function ClientDiscover() {
                   {radarLens === 'ai' && (
                     <Box>
                       <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: '-0.03em', mb: 1, fontSize: { xs: '1.4rem', sm: '1.85rem' } }}>
-                        AI DJ Mood Generator
+                        AI Music DJ
                       </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 520, fontWeight: 550, mb: 2.5 }}>
-                        Trí tuệ nhân tạo MusicFlow AI phân tích cảm xúc và sở thích để tạo ra danh sách phát độc bản cho từng khoảnh khắc của bạn.
+                        Trí tuệ nhân tạo MusicFlow AI phân tích cảm xúc và sở thích để tạo ra danh sách phát dành riêng cho bạn.
                       </Typography>
                       <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap', gap: 1 }}>
                         {[
-                          { mood: 'chill', label: 'Cosmic Chill', icon: <WavesIcon /> },
-                          { mood: 'hyper', label: 'Hyper Energy', icon: <BoltIcon /> },
-                          { mood: 'party', label: 'Neon Party', icon: <FireIcon /> },
+                          { mood: 'chill', label: 'Thư Giãn Êm Dịu', icon: <WavesIcon /> },
+                          { mood: 'hyper', label: 'Năng Lượng', icon: <BoltIcon /> },
+                          { mood: 'party', label: 'Tiệc Tùng Sôi Động', icon: <FireIcon /> },
                         ].map((m) => (
                           <Button
                             key={m.mood}
@@ -449,7 +449,7 @@ function ClientDiscover() {
                   {radarLens === 'trending' && (
                     <Box>
                       <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: '-0.03em', mb: 1, fontSize: { xs: '1.4rem', sm: '1.85rem' } }}>
-                        Radar Xu Hướng Toàn Cầu
+                        Xu Hướng Thịnh Hành Toàn Cầu
                       </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 520, fontWeight: 550, mb: 2.5 }}>
                         Theo dõi thời gian thực những bài hát đang được cộng đồng nghe nhiều nhất và tăng trưởng đột biến.
@@ -510,11 +510,11 @@ function ClientDiscover() {
                   <Stack direction="row" spacing={1} alignItems="center">
                     <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#00e5ff', boxShadow: '0 0 10px #00e5ff' }} />
                     <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 650 }}>
-                      Radar đang quét {songs.length} tín hiệu âm thanh
+                      Đang tuyển chọn {songs.length} bài hát phù hợp với bạn
                     </Typography>
                   </Stack>
                   <Button size="small" onClick={loadData} startIcon={<RefreshIcon sx={{ fontSize: 16 }} />} sx={{ color: '#8c85ff', fontWeight: 750, textTransform: 'none' }}>
-                    Quét Lại Radar
+                    Làm Mới Danh Sách
                   </Button>
                 </Stack>
               </Box>
@@ -557,7 +557,7 @@ function ClientDiscover() {
                   <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
                     <Box sx={{ px: 1.75, py: 0.4, borderRadius: '9999px', bgcolor: 'rgba(236, 72, 153, 0.2)', border: '1px solid rgba(236, 72, 153, 0.4)' }}>
                       <Typography sx={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', color: '#f472b6', letterSpacing: 1 }}>
-                        🔥 TÂM ĐIỂM SPOTLIGHT
+                        🔥 BÀI HÁT NỔI BẬT
                       </Typography>
                     </Box>
                     <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.6)', fontWeight: 700 }}>
@@ -635,7 +635,7 @@ function ClientDiscover() {
                   <Stack direction="row" spacing={1.25} alignItems="center">
                     <SparklesIcon sx={{ color: '#00e5ff', fontSize: 22 }} />
                     <Typography sx={{ fontWeight: 900, fontSize: 18, letterSpacing: '-0.02em' }}>
-                      Tín Hiệu Gợi Ý Cá Nhân
+                      Gợi Ý Dành Riêng Cho Bạn
                     </Typography>
                   </Stack>
                   <Button
@@ -653,6 +653,7 @@ function ClientDiscover() {
                   {suggestedSongs.map((song) => (
                     <Stack
                       key={`stream-suggest-${song._id}`}
+                      className="mf-song-row"
                       direction="row"
                       spacing={1.5}
                       alignItems="center"
@@ -684,7 +685,7 @@ function ClientDiscover() {
                           {Array.isArray(song.artists) ? song.artists.map(a => a?.name).filter(Boolean).join(', ') : (song.artistText || 'Nhiều nghệ sĩ')}
                         </Typography>
                       </Box>
-                      <ClientSongMoreMenu song={song} />
+                      <ClientSongMoreMenu song={song} showDurationOnRest />
                     </Stack>
                   ))}
                 </Stack>
@@ -707,7 +708,7 @@ function ClientDiscover() {
                   <Stack direction="row" spacing={1.25} alignItems="center">
                     <FireIcon sx={{ color: '#f59e0b', fontSize: 22 }} />
                     <Typography sx={{ fontWeight: 900, fontSize: 18, letterSpacing: '-0.02em' }}>
-                      Radar Top Hits Tuần Này
+                      Top Bài Hát Thịnh Hành Tuần Này
                     </Typography>
                   </Stack>
                   <Button
@@ -723,6 +724,7 @@ function ClientDiscover() {
                   {top100Cards.map((song, index) => (
                     <Stack
                       key={`stream-top-${song._id}`}
+                      className="mf-song-row"
                       direction="row"
                       spacing={1.5}
                       alignItems="center"
@@ -757,7 +759,7 @@ function ClientDiscover() {
                           {song.playCount || 0} lượt nghe
                         </Typography>
                       </Box>
-                      <ClientSongMoreMenu song={song} />
+                      <ClientSongMoreMenu song={song} showDurationOnRest />
                     </Stack>
                   ))}
                 </Stack>
@@ -771,7 +773,7 @@ function ClientDiscover() {
               <Stack direction="row" spacing={1.25} alignItems="center">
                 <RadioIcon sx={{ color: '#6366f1', fontSize: 24 }} />
                 <Typography sx={{ fontWeight: 900, fontSize: 22, letterSpacing: '-0.02em' }}>
-                  Hành Tinh Nghệ Sĩ & Mixes Độc Quyền
+                  Nghệ Sĩ Nổi Bật Dành Cho Bạn
                 </Typography>
               </Stack>
             </Stack>
@@ -842,7 +844,7 @@ function ClientDiscover() {
                       {artist.name}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }} noWrap display="block">
-                      Mix Dành Cho Bạn
+                      Tuyển Tập Dành Cho Bạn
                     </Typography>
                   </Box>
                 </Grid>
@@ -859,7 +861,7 @@ function ClientDiscover() {
               <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2 }}>
                 <MusicIcon sx={{ color: '#ec4899', fontSize: 24 }} />
                 <Typography sx={{ fontWeight: 900, fontSize: 22, letterSpacing: '-0.02em' }}>
-                  Dấu Chân Âm Nhạc Vừa Nghe
+                  Gần Đây Bạn Đã Nghe
                 </Typography>
               </Stack>
               <Grid container spacing={2}>
@@ -1006,7 +1008,7 @@ function ClientDiscover() {
                 <Stack direction="row" spacing={1.25} alignItems="center">
                   <LibraryMusicIcon sx={{ color: '#06b6d4', fontSize: 24 }} />
                   <Typography sx={{ fontWeight: 900, fontSize: 22, letterSpacing: '-0.02em' }}>
-                    Bento Mosaic Playlists
+                    Danh Sách Phát Đặc Tuyển
                   </Typography>
                 </Stack>
               </Stack>
@@ -1042,7 +1044,7 @@ function ClientDiscover() {
                     <Box>
                       <Box sx={{ display: 'inline-block', px: 1.5, py: 0.35, borderRadius: '9999px', bgcolor: 'rgba(6, 182, 212, 0.25)', border: '1px solid rgba(6, 182, 212, 0.5)', mb: 2 }}>
                         <Typography sx={{ fontSize: 11, fontWeight: 900, color: '#00e5ff' }}>
-                          📻 PLAYLIST ĐẶC TUYỂN
+                          📻 DANH SÁCH PHÁT ĐẶC TUYỂN
                         </Typography>
                       </Box>
                       <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: '-0.03em', mb: 1, lineHeight: 1.2, color: '#fff' }}>
@@ -1149,7 +1151,7 @@ function ClientDiscover() {
                   fontSize: 12,
                 }}
               >
-                🪐 Bản Đồ Chủ Đề & Xu Hướng
+                Chủ Đề & Thể Loại Nổi Bật
               </Typography>
               <Stack direction="row" spacing={1.25} useFlexGap flexWrap="wrap">
                 {topics.slice(0, 18).map((topic) => (

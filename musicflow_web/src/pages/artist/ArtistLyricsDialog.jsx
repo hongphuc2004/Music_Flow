@@ -42,7 +42,7 @@ import {
   RefreshRounded as RefreshIcon,
   DeleteOutlineRounded as DeleteIcon,
 } from '@mui/icons-material';
-import { artistApi } from '../../services/artist/artist.service';
+import { artistApi } from '../../services/artist.service';
 import { parseLyrics, findActiveLyricIndex, findActiveWordIndex } from '../../utils/lyrics';
 import useAppToast from '../../components/common/js/useAppToast';
 

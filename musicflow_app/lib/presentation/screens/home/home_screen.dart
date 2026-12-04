@@ -292,26 +292,39 @@ class _HomeScreenState extends State<HomeScreen> {
     return 'MusicFlow';
   }
 
+  // Helper mapping Vietnamese mood keywords to search targets
+  List<String> _resolveMoodKeywords(String moodLabel) {
+    final filterKey = moodLabel.split(' ').last.toLowerCase();
+    final Map<String, List<String>> keywordMap = {
+      'thư giãn': ['thư giãn', 'chill', 'lofi', 'nhẹ nhàng', 'êm dịu'],
+      'sôi động': ['sôi động', 'hype', 'party', 'edm', 'dance'],
+      'tập trung': ['tập trung', 'focus', 'study', 'work', 'piano'],
+      'mộc mạc': ['mộc mạc', 'acoustic', 'guitar', 'mộc'],
+      'ngủ ngon': ['ngủ ngon', 'sleep', 'bedtime', 'ngủ', 'êm đềm'],
+    };
+    return keywordMap[filterKey] ?? [filterKey];
+  }
+
   // Filter songs dynamically based on selected Mood Chip
   List<Song> get _filteredSongs {
     if (_selectedMood == '🎯 Tất cả') return songs;
     
-    final filterText = _selectedMood.split(' ').last.toLowerCase();
+    final keywords = _resolveMoodKeywords(_selectedMood);
     return songs.where((song) {
-      final titleMatch = song.title.toLowerCase().contains(filterText);
-      final lyricMatch = song.lyrics.toLowerCase().contains(filterText);
-      return titleMatch || lyricMatch;
+      final title = song.title.toLowerCase();
+      final lyric = song.lyrics.toLowerCase();
+      return keywords.any((k) => title.contains(k) || lyric.contains(k));
     }).toList();
   }
 
   List<Playlist> get _filteredPlaylists {
     if (_selectedMood == '🎯 Tất cả') return systemPlaylists;
     
-    final filterText = _selectedMood.split(' ').last.toLowerCase();
+    final keywords = _resolveMoodKeywords(_selectedMood);
     return systemPlaylists.where((p) {
-      final nameMatch = p.name.toLowerCase().contains(filterText);
-      final descMatch = p.description.toLowerCase().contains(filterText);
-      return nameMatch || descMatch;
+      final name = p.name.toLowerCase();
+      final desc = p.description.toLowerCase();
+      return keywords.any((k) => name.contains(k) || desc.contains(k));
     }).toList();
   }
 
@@ -341,7 +354,7 @@ class _HomeScreenState extends State<HomeScreen> {
             CircularProgressIndicator(color: theme.colorScheme.primary),
             const SizedBox(height: 16),
             Text(
-              'Đang tải không gian âm nhạc...',
+              'Đang tải danh sách bài hát...',
               style: TextStyle(
                 color: HomePalette.textSecondary(context),
                 fontWeight: FontWeight.w600,
@@ -475,10 +488,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   if (filteredP.isNotEmpty) ...[
                     HomeSectionHeader(
-                      title: 'Playlists nổi bật',
+                      title: 'Danh sách phát nổi bật',
                       subtitle: 'Chọn một tâm trạng phù hợp để bắt đầu nghe',
                       trailing: Text(
-                        '${filteredP.length} playlist',
+                        '${filteredP.length} danh sách',
                         style: TextStyle(
                           color: HomePalette.textSecondary(context),
                           fontSize: 12,
@@ -496,7 +509,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (recommendedSongs.isNotEmpty) ...[
                     HomeSectionHeader(
                       title: 'Gợi ý dành cho bạn',
-                      subtitle: 'Những bài hát giúp bạn vào mood nhanh hơn',
+                      subtitle: 'Những bài hát giúp bạn thăng hoa cảm xúc',
                       trailing: HomeGhostButton(
                         icon: Icons.refresh,
                         label: 'Làm mới',
@@ -512,12 +525,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 28),
                   ],
                   
-                  // Bảng xếp hạng Hot 5 (replaces All Songs)
+                  // Top 5 Thịnh hành
                   if (trendingList.isNotEmpty) ...[
                     HomeSectionHeader(
-                      title: 'Bảng Xếp Hạng Hot 5',
+                      title: 'Top 5 Thịnh Hành',
                       subtitle: 'Những bài hát đang thịnh hành nhất hệ thống',
-                      trailing: HomeCountBadge(label: 'Trending 🔥'),
+                      trailing: HomeCountBadge(label: 'Thịnh hành 🔥'),
                     ),
                     const SizedBox(height: 14),
                     HomeTrendingChart(
@@ -557,11 +570,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
 
-                  // Album & Playlist Mới (New Releases)
+                  // Album & Tuyển Tập Mới
                   if (systemPlaylists.isNotEmpty) ...[
                     const SizedBox(height: 28),
                     HomeSectionHeader(
-                      title: 'Album & Playlist Mới',
+                      title: 'Album & Tuyển Tập Mới',
                       subtitle: 'Những tuyển tập âm nhạc vừa mới được ra mắt',
                     ),
                     const SizedBox(height: 14),

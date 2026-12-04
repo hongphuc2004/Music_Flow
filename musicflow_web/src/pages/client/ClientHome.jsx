@@ -42,7 +42,7 @@ import {
   RadioRounded as RadioIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientArtistApi, clientPlaylistsApi, clientSongsApi, clientFavoritesApi } from '../../services/client/client.service';
+import { clientArtistApi, clientPlaylistsApi, clientSongsApi, clientFavoritesApi } from '../../services/client.service';
 import { getArtistPath } from '../../utils/shareUtil';
 import ClientQueueDrawer from '../../components/Layout/client/ClientQueueDrawer';
 import { useClientPlayer } from '../../components/Layout/client/ClientPlayerProvider';
@@ -54,11 +54,12 @@ import ClientSongItem from '../../components/Layout/client/ClientSongItem';
 import ClientPlaylistCard from '../../components/Layout/client/ClientPlaylistCard';
 import PlayingEqualizer from '../../components/Layout/client/ClientPlayingEqualizer';
 import { getOptimizedImageUrl } from '../../utils/imageUtil';
-import ShareSongModal from '../../components/common/ui/ShareSongModal';
-import HeartFavoriteButton from '../../components/common/ui/HeartFavoriteButton';
-import ClientAdBannerCard from '../../components/common/ui/ClientAdBannerCard';
+import ShareSongModal from '../../components/common/ui/client/ShareSongModal';
+import HeartFavoriteButton from '../../components/common/ui/client/HeartFavoriteButton';
+import ClientAdBannerCard from '../../components/common/ui/client/ClientAdBannerCard';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';
-import PreviewDurationMarker from '../../components/common/ui/PreviewDurationMarker';
+import PreviewDurationMarker from '../../components/common/ui/client/PreviewDurationMarker';
+import { useLanguage } from '../../context/LanguageContext';
 
 
 
@@ -77,6 +78,7 @@ function formatFollowerCount(count) {
 function ClientHome() {
   const { isLoggedIn } = useClientSession();
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const {
     playSong,
     currentSong,
@@ -454,21 +456,21 @@ function ClientHome() {
   const [activeTabFilter, setActiveTabFilter] = useState('all');
 
   const moodOrbs = useMemo(() => [
-    { id: 'hyper', label: 'Hyper Flow', desc: 'Bùng nổ năng lượng', icon: <BoltIcon />, color: '#ec4899', gradient: 'linear-gradient(135deg, #ec4899, #f43f5e)' },
-    { id: 'abyss', label: 'Deep Abyss', desc: 'Tập trung sâu & Lofi', icon: <WavesIcon />, color: '#06b6d4', gradient: 'linear-gradient(135deg, #06b6d4, #3b82f6)' },
-    { id: 'cosmic', label: 'Cosmic Chill', desc: 'Thư giãn vũ trụ', icon: <MoonIcon />, color: '#6366f1', gradient: 'linear-gradient(135deg, #6366f1, #8b5cf6)' },
-    { id: 'party', label: 'Neon Party', desc: 'EDM & Sôi động', icon: <FireIcon />, color: '#f59e0b', gradient: 'linear-gradient(135deg, #f59e0b, #ef4444)' },
-    { id: 'rain', label: 'Rainy Lo-Fi', desc: 'Lắng đọng cảm xúc', icon: <WaterIcon />, color: '#38bdf8', gradient: 'linear-gradient(135deg, #38bdf8, #818cf8)' },
-  ], []);
+    { id: 'hyper', label: t('home.moods.hyperLabel', 'Năng Lượng Bùng Nổ'), desc: t('home.moods.hyperDesc', 'Sôi động tràn trề'), icon: <BoltIcon />, color: '#ec4899', gradient: 'linear-gradient(135deg, #ec4899, #f43f5e)' },
+    { id: 'abyss', label: t('home.moods.abyssLabel', 'Tập Trung Sâu'), desc: t('home.moods.abyssDesc', 'Thư thái học tập & làm việc'), icon: <WavesIcon />, color: '#06b6d4', gradient: 'linear-gradient(135deg, #06b6d4, #3b82f6)' },
+    { id: 'cosmic', label: t('home.moods.cosmicLabel', 'Thư Giãn Êm Dịu'), desc: t('home.moods.cosmicDesc', 'Nhẹ nhàng sâu lắng'), icon: <MoonIcon />, color: '#6366f1', gradient: 'linear-gradient(135deg, #6366f1, #8b5cf6)' },
+    { id: 'party', label: t('home.moods.partyLabel', 'Sôi Động & Tiệc Tùng'), desc: t('home.moods.partyDesc', 'Giai điệu bùng cháy'), icon: <FireIcon />, color: '#f59e0b', gradient: 'linear-gradient(135deg, #f59e0b, #ef4444)' },
+    { id: 'rain', label: t('home.moods.rainLabel', 'Giai Điệu Ngày Mưa'), desc: t('home.moods.rainDesc', 'Lắng đọng cảm xúc'), icon: <WaterIcon />, color: '#38bdf8', gradient: 'linear-gradient(135deg, #38bdf8, #818cf8)' },
+  ], [t]);
 
   const genreCapsules = useMemo(() => [
-    { id: 'vpop', name: 'V-Pop Điểm Hẹn', color: '#ec4899', icon: '🇻🇳', desc: 'Bản hit Việt mới nhất' },
-    { id: 'usuk', name: 'US-UK Billboard', color: '#6366f1', icon: '🇺🇸', desc: 'Top hits toàn cầu' },
-    { id: 'kpop', name: 'K-Pop Hallyu', color: '#06b6d4', icon: '🇰🇷', desc: 'Giai điệu xu hướng' },
-    { id: 'indie', name: 'Indie & Acoustic', color: '#10b981', icon: '🎸', desc: 'Mộc mạc & Thư thái' },
-    { id: 'rap', name: 'Rap & Hip-Hop', color: '#f59e0b', icon: '🎤', desc: 'Bùng nổ nhịp beat' },
-    { id: 'edm', name: 'EDM Không Gian', color: '#a855f7', icon: '🌌', desc: 'Năng lượng vũ trụ' },
-  ], []);
+    { id: 'vpop', name: t('home.genres.vpopName', 'V-Pop Điểm Hẹn'), color: '#ec4899', icon: '🇻🇳', desc: t('home.genres.vpopDesc', 'Ca khúc Việt mới nhất') },
+    { id: 'usuk', name: t('home.genres.usukName', 'US-UK Billboard'), color: '#6366f1', icon: '🇺🇸', desc: t('home.genres.usukDesc', 'Thịnh hành quốc tế') },
+    { id: 'kpop', name: t('home.genres.kpopName', 'K-Pop Hallyu'), color: '#06b6d4', icon: '🇰🇷', desc: t('home.genres.kpopDesc', 'Giai điệu xu hướng') },
+    { id: 'indie', name: t('home.genres.indieName', 'Indie & Acoustic'), color: '#10b981', icon: '🎸', desc: t('home.genres.indieDesc', 'Mộc mạc & Thư thái') },
+    { id: 'rap', name: t('home.genres.rapName', 'Rap & Hip-Hop'), color: '#f59e0b', icon: '🎤', desc: t('home.genres.rapDesc', 'Nhịp điệu bùng nổ') },
+    { id: 'edm', name: t('home.genres.edmName', 'EDM Sôi Động'), color: '#a855f7', icon: '⚡', desc: t('home.genres.edmDesc', 'Bùng cháy giai điệu') },
+  ], [t]);
 
   const handleMoodSelect = (mood) => {
     setSelectedMood(mood.id);
@@ -479,7 +481,7 @@ function ClientHome() {
   const restTopSongs = useMemo(() => topSongs.slice(3, 10), [topSongs]);
 
   return (
-    <ClientLayout title="Trang chủ">
+    <ClientLayout title={t('nav.home', 'Trang chủ')}>
       {error && <Alert severity="error" sx={{ mb: 2.5, borderRadius: 3 }}>{error}</Alert>}
 
       <Stack spacing={4} sx={{ width: '100%', pb: 4 }}>
@@ -497,14 +499,14 @@ function ClientHome() {
           }}
         >
           {[
-            { id: 'all', label: '✨ Tất Cả Dòng Chảy' },
-            { id: 'lyrics', label: '🎙️ Live Lyrics Karaoke' },
-            { id: 'tracks', label: '🎧 Âm Nhạc Hot' },
-            { id: 'mood', label: '⚡ Trạm Cảm Xúc' },
-            { id: 'podium', label: '🏆 Bục Vinh Quang' },
-            { id: 'genres', label: '📻 Sóng Thể Loại' },
-            { id: 'artists', label: '🪐 Hành Tinh Nghệ Sĩ' },
-            { id: 'playlists', label: '📻 Tuyển Tập Đặc Tuyển' },
+            { id: 'all', label: t('home.tabs.all', '✨ Tất Cả') },
+            { id: 'lyrics', label: t('home.tabs.lyrics', '🎙️ Lời Bài Hát Trực Tiếp') },
+            { id: 'tracks', label: t('home.tabs.tracks', '🎧 Bài Hát Nổi Bật') },
+            { id: 'mood', label: t('home.tabs.mood', '⚡ Tâm Trạng & Cảm Xúc') },
+            { id: 'podium', label: t('home.tabs.podium', '🏆 Bảng Xếp Hạng') },
+            { id: 'genres', label: t('home.tabs.genres', '📻 Thể Loại Nhạc') },
+            { id: 'artists', label: t('home.tabs.artists', '🎤 Nghệ Sĩ Nổi Bật') },
+            { id: 'playlists', label: t('home.tabs.playlists', '📻 Danh Sách Phát') },
           ].map((tab) => {
             const isTabActive = activeTabFilter === tab.id;
             return (
@@ -716,7 +718,7 @@ function ClientHome() {
                           transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                         }}
                       >
-                        {isPlaying ? 'Tạm Dừng' : 'Tiếp Tục'}
+                        {isPlaying ? t('home.pause', 'Tạm Dừng') : t('home.resume', 'Tiếp Tục')}
                       </Button>
                     ) : (
                       <Button
@@ -741,7 +743,7 @@ function ClientHome() {
                           transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                         }}
                       >
-                        Kích Hoạt Dòng Chảy
+                        Phát Ngay
                       </Button>
                     )}
 
@@ -894,7 +896,7 @@ function ClientHome() {
                     <Stack direction="row" spacing={1} alignItems="center">
                       <MicIcon sx={{ fontSize: 18, color: '#00e5ff' }} />
                       <Typography sx={{ fontSize: 11.5, fontWeight: 850, textTransform: 'uppercase', letterSpacing: 1, color: '#00e5ff' }}>
-                        {hasSyncedLyrics ? 'Lời Bài Hát Trực Tiếp' : 'Lời Bài Hát'}
+                        {hasSyncedLyrics ? t('home.liveLyrics', 'Lời Bài Hát Trực Tiếp') : t('home.lyrics', 'Lời Bài Hát')}
                       </Typography>
                     </Stack>
 
@@ -1083,10 +1085,10 @@ function ClientHome() {
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
               <Box>
                 <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-                  Trạm Năng Lượng Cảm Xúc (Mood Reactor)
+                  {t('home.moodMelodies', 'Giai Điệu Theo Cảm Xúc')}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
-                  Chạm vào một viên ngọc năng lượng để kích hoạt bầu không khí âm nhạc tương ứng
+                  {t('home.moodSubtitle', 'Lựa chọn cảm xúc để lắng nghe danh sách phát phù hợp nhất với tâm trạng của bạn')}
                 </Typography>
               </Box>
               <Button
@@ -1095,7 +1097,7 @@ function ClientHome() {
                 endIcon={<ArrowIcon />}
                 sx={{ color: '#8c85ff', fontWeight: 800, textTransform: 'none' }}
               >
-                Mở AI DJ Studio
+                {t('home.exploreAiDj', 'Khám Phá Cùng AI DJ')}
               </Button>
             </Stack>
 
@@ -1160,7 +1162,7 @@ function ClientHome() {
         {(activeTabFilter === 'all' || activeTabFilter === 'tracks') && quickListenSongs.length > 0 && (
           <Box>
             <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em', mb: 2 }}>
-              Dòng Chảy Đang Nghe (Quick Flow)
+              {t('home.continueListening', 'Tiếp Tục Lắng Nghe')}
             </Typography>
             <Grid container spacing={2}>
               {quickListenSongs.map((song, idx) => {
@@ -1294,10 +1296,10 @@ function ClientHome() {
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
               <Box>
                 <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-                  Đấu Trường Bảng Xếp Hạng (Sonic Podium)
+                  Top 3 Thịnh Hành Tuần Này
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
-                  3 Quán Quân chiếm lĩnh dòng chảy âm nhạc tuần này
+                  Những ca khúc dẫn đầu bảng xếp hạng âm nhạc hiện tại
                 </Typography>
               </Box>
               <Button
@@ -1473,10 +1475,10 @@ function ClientHome() {
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
               <Box>
                 <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-                  Trạm Sóng Thể Loại (Sonic Genre Capsules)
+                  Khám Phá Thể Loại Âm Nhạc
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
-                  Khám phá những vùng không gian âm nhạc theo phong cách riêng
+                  Khám phá các giai điệu yêu thích theo từng phong cách và thể loại
                 </Typography>
               </Box>
               <Button
@@ -1530,10 +1532,10 @@ function ClientHome() {
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
               <Box>
                 <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-                  Hành Tinh Nghệ Sĩ (Artist Constellation)
+                  Nghệ Sĩ Nổi Bật
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
-                  Những ngôi sao định hình dòng chảy âm nhạc
+                  Những gương mặt định hình xu hướng âm nhạc
                 </Typography>
               </Box>
               {topArtists.length > 6 && (
@@ -1542,7 +1544,7 @@ function ClientHome() {
                   onClick={() => setIsArtistsExpanded((prev) => !prev)}
                   sx={{ color: '#8c85ff', fontWeight: 800, textTransform: 'none' }}
                 >
-                  {isArtistsExpanded ? 'Thu gọn' : 'Xem tất cả'}
+                  {isArtistsExpanded ? t('home.collapse', 'Thu gọn') : t('home.seeAll', 'Xem tất cả')}
                 </Button>
               )}
             </Stack>
@@ -1644,7 +1646,7 @@ function ClientHome() {
                   onClick={() => setIsPlaylistsExpanded((prev) => !prev)}
                   sx={{ color: '#8c85ff', fontWeight: 800, textTransform: 'none' }}
                 >
-                  {isPlaylistsExpanded ? 'Thu gọn' : 'Xem tất cả'}
+                  {isPlaylistsExpanded ? t('home.collapse', 'Thu gọn') : t('home.seeAll', 'Xem tất cả')}
                 </Button>
               )}
             </Stack>

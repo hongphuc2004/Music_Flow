@@ -235,6 +235,8 @@ export const AssistantProvider = ({ children }) => {
 
         // Refresh conversation history list
         loadConversations(scope);
+
+        return res.data.data;
       }
     } catch (err) {
       console.error('Failed to send message to assistant:', err);

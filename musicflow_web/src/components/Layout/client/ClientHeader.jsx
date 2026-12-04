@@ -50,13 +50,15 @@ import useClientSession from '../../../hooks/useClientSession';
 import { logout } from '../../../services/api';
 import { useClientPlayer, useClientPlayerActions } from './ClientPlayerProvider';
 import ClientSongMoreMenu from './ClientSongMoreMenu';
-import { clientSongsApi, clientNotificationsApi } from '../../../services/client/client.service';
+import { clientSongsApi, clientNotificationsApi } from '../../../services/client.service';
 import { getOptimizedImageUrl } from '../../../utils/imageUtil';
 import { getArtistPath } from '../../../utils/shareUtil';
 import useVoiceRecognition from '../../../hooks/useVoiceRecognition';
 import NotificationBellButton from '../../../components/common/ui/NotificationBellButton';
 import NotificationPanel from '../../../components/common/ui/NotificationPanel';
 import PremiumBadge from '../../../components/common/ui/PremiumBadge';
+import LanguageSelectButton from '../../../components/common/ui/LanguageSelectButton';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const SEARCH_HISTORY_STORAGE_KEY = 'musicflow_search_history';
 const MAX_SEARCH_HISTORY = 5;
@@ -87,6 +89,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
   const navigate = useNavigate();
   const { showToast } = useAppToast();
   const { toggleColorMode, mode } = useContext(ColorModeContext);
+  const { t } = useLanguage();
   const [anchorEl, setAnchorEl] = useState(null);
   const [searchValue, setSearchValue] = useState('');
   const [searchResults, setSearchResults] = useState({ songs: [], artists: [], playlists: [] });
@@ -532,7 +535,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                 <SearchIcon sx={{ color: '#8c85ff', mr: 1, fontSize: 20 }} />
                 <InputBase
                   inputRef={searchInputRef}
-                  placeholder={isVoiceListening ? "Đang lắng nghe bạn nói..." : "Tìm kiếm bài hát, nghệ sĩ, lời bài hát..."}
+                  placeholder={isVoiceListening ? t('header.listening', 'Đang lắng nghe bạn nói...') : t('header.searchPlaceholder', 'Tìm kiếm bài hát, nghệ sĩ, lời bài hát...')}
                   value={searchValue}
                   onChange={(event) => setSearchValue(event.target.value)}
                   onFocus={() => setShowResults(true)}
@@ -556,7 +559,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                     <ClearIcon sx={{ fontSize: 18 }} />
                   </IconButton>
                 )}
-                <Tooltip title={isVoiceListening ? "Đang nghe... Bấm để dừng" : "Tìm kiếm bằng giọng nói"}>
+                <Tooltip title={isVoiceListening ? t('header.voiceStop', 'Đang nghe... Bấm để dừng') : t('header.voiceSearch', 'Tìm kiếm bằng giọng nói')}>
                   <IconButton
                     size="small"
                     onClick={handleToggleVoiceSearch}
@@ -639,7 +642,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                       </Box>
                       <Box sx={{ minWidth: 0, flexGrow: 1 }}>
                         <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary', fontSize: 13 }}>
-                          Đang lắng nghe giọng nói...
+                          {t('header.voiceListening', 'Đang lắng nghe giọng nói...')}
                         </Typography>
                         <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 11.5 }}>
                           {searchValue ? `"${searchValue}"` : "Hãy nói tên bài hát hoặc ca sĩ (ví dụ: 'Bùi Anh Tuấn', 'Hẹn Một Mai')..."}
@@ -654,7 +657,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                       {/* Section 1: Đề xuất cho bạn */}
                       <Box sx={{ px: 2, pt: 0.5, pb: 0.8 }}>
                         <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 12 }}>
-                          Đề xuất cho bạn
+                          {t('header.suggestions', 'Gợi ý kết quả')}
                         </Typography>
                       </Box>
                       <List disablePadding sx={{ pb: 0.5 }}>
@@ -686,7 +689,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                       {/* Section 2: Tìm kiếm gần đây */}
                       <Box sx={{ px: 2, pt: 0.5, pb: 0.8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 12 }}>
-                          Tìm kiếm gần đây
+                          {t('header.recentSearches', 'Tìm kiếm gần đây')}
                         </Typography>
                         {searchHistory.length > 0 && (
                           <Button
@@ -703,7 +706,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                               '&:hover': { color: 'error.main' },
                             }}
                           >
-                            Xóa
+                            {t('header.clearHistory', 'Xóa')}
                           </Button>
                         )}
                       </Box>
@@ -815,7 +818,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                             >
                               <SearchIcon sx={{ fontSize: 18, color: '#8c85ff', mr: 1.5, flexShrink: 0 }} />
                               <Typography variant="body2" sx={{ fontSize: 13.5, fontWeight: 600, color: '#8c85ff' }} noWrap>
-                                Tìm kiếm "{searchValue.trim()}"
+                                {t('header.searchFor', 'Tìm kiếm')} "{searchValue.trim()}"
                               </Typography>
                             </ListItemButton>
                           </List>
@@ -826,14 +829,14 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                           {/* Section 2: Gợi ý kết quả */}
                           <Box sx={{ px: 2, pt: 0.5, pb: 0.8 }}>
                             <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 12 }}>
-                              Gợi ý kết quả
+                              {t('header.suggestions', 'Gợi ý kết quả')}
                             </Typography>
                           </Box>
 
                           {!hasResults ? (
                             <Box sx={{ py: 2.5, px: 2, textAlign: 'center' }}>
                               <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: 13 }}>
-                                Không tìm thấy bài hát, nghệ sĩ hoặc danh sách phát nào phù hợp.
+                                {t('header.noResults', 'Không tìm thấy bài hát, nghệ sĩ hoặc danh sách phát nào phù hợp.')}
                               </Typography>
                             </Box>
                           ) : (
@@ -843,7 +846,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                                 <>
                                   <Box sx={{ px: 2, pt: 0.8, pb: 0.4 }}>
                                     <Typography variant="caption" sx={{ fontWeight: 800, color: 'primary.main', textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11.5 }}>
-                                      Nghệ sĩ ({foundArtists.length})
+                                      {t('header.artists', 'Nghệ sĩ')} ({foundArtists.length})
                                     </Typography>
                                   </Box>
                                   {foundArtists.map((artist) => (
@@ -1058,7 +1061,10 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
           </ClickAwayListener>
         </Box>
         <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mr: 1.5 }}>
-          <Tooltip title={mode === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}>
+          {/* Nút Lựa Chọn Ngôn Ngữ */}
+          <LanguageSelectButton />
+
+          <Tooltip title={mode === 'dark' ? t('header.lightMode', 'Chuyển sang giao diện sáng') : t('header.darkMode', 'Chuyển sang giao diện tối')}>
             <IconButton
               onClick={toggleColorMode}
               sx={{
@@ -1157,7 +1163,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                 {userName}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Music listener
+                {t('header.musicListener', 'Người nghe nhạc')}
               </Typography>
             </Box>
           )}
@@ -1170,13 +1176,13 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
         <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleClose}>
           {isLoggedIn ? (
             [
-              <MenuItem key="profile" onClick={() => { handleClose(); navigate('/profile'); }}>Profile</MenuItem>,
-              <MenuItem key="logout" onClick={handleLogout}>Đăng Xuất</MenuItem>,
+              <MenuItem key="profile" onClick={() => { handleClose(); navigate('/profile'); }}>{t('header.profile', 'Tài khoản cá nhân')}</MenuItem>,
+              <MenuItem key="logout" onClick={handleLogout}>{t('header.logout', 'Đăng Xuất')}</MenuItem>,
             ]
           ) : (
             [
-              <MenuItem key="login" onClick={goToLogin}>Đăng Nhập</MenuItem>,
-              <MenuItem key="register" onClick={goToRegister}>Đăng Ký Tài Khoản</MenuItem>,
+              <MenuItem key="login" onClick={goToLogin}>{t('header.login', 'Đăng Nhập')}</MenuItem>,
+              <MenuItem key="register" onClick={goToRegister}>{t('header.register', 'Đăng Ký Tài Khoản')}</MenuItem>,
               <MenuItem key="artist" onClick={goToArtistLogin}>
                 <MicExternalOnOutlined fontSize="small" sx={{ mr: 1.25 }} />
                 Artist Studio

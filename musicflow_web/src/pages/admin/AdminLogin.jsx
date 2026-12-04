@@ -23,7 +23,7 @@ import {
   LibraryMusicOutlined,
   ShieldOutlined,
 } from '@mui/icons-material';
-import { authApi } from '../../services/admin/admin.service';
+import { authApi } from '../../services/admin.service';
 import { setAccessToken } from '../../services/api';
 
 function AdminLogin() {

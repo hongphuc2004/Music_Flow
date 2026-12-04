@@ -152,13 +152,14 @@ function ClientAuthDialog() {
     switchMode('artist-login');
   };
 
-  const completeAuth = useCallback((data, message) => {
+  const completeAuth = useCallback((data, message, provider = 'local') => {
     const token = data.token;
     const user = data.user;
     const isArtist = data.isArtist || user?.role === 'artist';
     const artist = data.artist || (isArtist ? user : null);
 
     setAccessToken(token);
+    localStorage.setItem('authProvider', provider);
 
     if (isArtist) {
       localStorage.setItem('role', 'artist');
@@ -221,6 +222,7 @@ function ClientAuthDialog() {
               });
               const { token, artist } = res.data;
               setAccessToken(token);
+              localStorage.setItem('authProvider', 'google');
               localStorage.setItem('role', artist.role || 'artist');
               syncArtistSession(artist);
               localStorage.removeItem('userId');
@@ -241,7 +243,7 @@ function ClientAuthDialog() {
                 credential: accessToken,
                 tokenType: 'access_token',
               });
-              completeAuth(res.data, 'Đăng nhập Google thành công.');
+              completeAuth(res.data, 'Đăng nhập Google thành công.', 'google');
             }
           } catch (err) {
             setError(err.response?.data?.error || err.response?.data?.message || 'Đăng nhập Google thất bại.');
@@ -270,6 +272,7 @@ function ClientAuthDialog() {
         const res = await api.post('/artist/login', loginForm);
         const { token, artist } = res.data;
         setAccessToken(token);
+        localStorage.setItem('authProvider', 'local');
         localStorage.setItem('role', artist.role || 'artist');
         syncArtistSession(artist);
         localStorage.removeItem('userId');

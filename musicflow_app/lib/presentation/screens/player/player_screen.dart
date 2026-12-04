@@ -178,6 +178,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   Future<void> _loadLyricsForCurrentSong() async {
+    final targetSongId = _currentSong.id;
     setState(() {
       _isLyricsLoading = true;
       _lyricsError = null;
@@ -188,11 +189,11 @@ class _PlayerScreenState extends State<PlayerScreen>
     });
 
     final result = await LyricsApiService.fetchLrcLyrics(
-      songId: _currentSong.id,
+      songId: targetSongId,
       fallbackLyrics: _currentSong.lyrics,
     );
 
-    if (!mounted) return;
+    if (!mounted || _currentSong.id != targetSongId) return;
 
     if (!result.success) {
       setState(() {

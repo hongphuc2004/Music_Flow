@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useId } from 'react';
-import '../css/HeartFavoriteButton.css';
+import '../../css/HeartFavoriteButton.css';
 
 /**
  * Reusable animated heart button with burst celebration particles
@@ -56,7 +56,7 @@ const HeartFavoriteButton = ({
         pointerEvents: disabled ? 'none' : 'auto',
         ...style,
       }}
-      onClick={handleClick}
+      onClick={(e) => e.stopPropagation()}
     >
       <input
         type="checkbox"
@@ -64,6 +64,7 @@ const HeartFavoriteButton = ({
         id={elementId}
         checked={checked}
         onChange={handleClick}
+        onClick={(e) => e.stopPropagation()}
         disabled={disabled}
         aria-label={title || 'Yêu thích'}
       />

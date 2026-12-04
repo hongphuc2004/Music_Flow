@@ -52,7 +52,7 @@ import {
   LockRounded as LockIcon,
 } from '@mui/icons-material';
 import ArtistLayout from '../../components/Layout/artist/ArtistLayout';
-import { clientPlansApi, clientSubscriptionApi } from '../../services/client/client.service';
+import { clientPlansApi, clientSubscriptionApi } from '../../services/client.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import { syncArtistSession } from '../../utils/artistSession';
 

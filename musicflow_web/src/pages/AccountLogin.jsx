@@ -108,6 +108,7 @@ function AccountLogin() {
           const { token, user, refreshToken } = res.data;
           setAccessToken(token);
           if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
+          localStorage.setItem('authProvider', 'google');
           localStorage.setItem('role', user.role);
           localStorage.setItem('userName', user.name || 'Listener');
           localStorage.setItem('email', user.email || '');
@@ -156,6 +157,7 @@ function AccountLogin() {
             const { token, user, refreshToken } = res.data;
             setAccessToken(token);
             if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
+            localStorage.setItem('authProvider', 'google');
             localStorage.setItem('role', user.role);
             localStorage.setItem('userName', user.name || 'Listener');
             localStorage.setItem('email', user.email || '');
@@ -187,6 +189,7 @@ function AccountLogin() {
       const { token, user, artist, isArtist, refreshToken } = res.data;
       setAccessToken(token);
       if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
+      localStorage.setItem('authProvider', 'local');
       localStorage.setItem('role', user.role);
       if (user.role === 'artist' || isArtist) {
         syncArtistSession(artist || user);

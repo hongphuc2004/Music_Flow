@@ -3,13 +3,6 @@ import {
   Box,
   Paper,
   Typography,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TablePagination,
   IconButton,
   Avatar,
   Chip,
@@ -24,12 +17,11 @@ import {
   Alert,
   Grid,
   Stack,
-  Checkbox,
-  Divider,
   Card,
   CardContent,
   CardMedia,
   Tooltip,
+  Divider,
 } from '@mui/material';
 import {
   Search as SearchIcon,
@@ -43,8 +35,10 @@ import {
   FeaturedPlayListRounded as TopicIcon,
 } from '@mui/icons-material';
 import { Layout } from '../../components/Layout';
-import { topicsApi, songsApi } from '../../services/admin/admin.service';
+import { topicsApi } from '../../services/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
+import SongPickerDialog from '../../components/common/ui/admin/SongPickerDialog';
+import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
 
 function Topics() {
   const { showToast } = useAppToast();
@@ -67,11 +61,7 @@ function Topics() {
   
   // Song picker state
   const [songPickerOpen, setSongPickerOpen] = useState(false);
-  const [songOptions, setSongOptions] = useState([]);
-  const [songOptionsLoading, setSongOptionsLoading] = useState(false);
-  const [songOptionsPage, setSongOptionsPage] = useState(0);
-  const [songOptionsRowsPerPage, setSongOptionsRowsPerPage] = useState(10);
-  const [songOptionsSearch, setSongOptionsSearch] = useState('');
+  const [topicSongs, setTopicSongs] = useState([]);
 
   const fetchTopics = useCallback(async (showSkeleton = true) => {
     try {
@@ -147,7 +137,9 @@ function Topics() {
       setFormLoading(true);
       try {
         const res = await topicsApi.getSongsByTopic(topic._id);
-        const songIds = Array.isArray(res.data.songs) ? res.data.songs.map((s) => s._id) : [];
+        const fetchedSongs = Array.isArray(res.data.songs) ? res.data.songs : [];
+        const songIds = fetchedSongs.map((s) => s._id);
+        setTopicSongs(fetchedSongs);
         setFormData({
           name: topic.name,
           description: topic.description || '',
@@ -156,6 +148,7 @@ function Topics() {
         });
         setAvatarPreview(topic.avatar || '');
       } catch {
+        setTopicSongs([]);
         setFormData({
           name: topic.name,
           description: topic.description || '',
@@ -167,6 +160,7 @@ function Topics() {
         setFormLoading(false);
       }
     } else {
+      setTopicSongs([]);
       setFormData({ name: '', description: '', avatarUrl: '', songs: [] });
       setAvatarPreview('');
     }
@@ -232,81 +226,8 @@ function Topics() {
     }
   };
   
-  const fetchSongOptions = useCallback(async () => {
-    try {
-      setSongOptionsLoading(true);
-      const response = await songsApi.getAll({
-        page: 1,
-        limit: 2000,
-      });
-      let songs = response.data?.songs || [];
-      setSongOptions(songs);
-    } catch (err) {
-      console.error('Failed to fetch song options:', err);
-      setSongOptions([]);
-    } finally {
-      setSongOptionsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (songPickerOpen) {
-      fetchSongOptions();
-    }
-  }, [songPickerOpen, fetchSongOptions]);
-
-  const filteredSongOptions = React.useMemo(() => {
-    const keyword = songOptionsSearch.trim().toLowerCase();
-    if (!keyword) return songOptions;
-    return songOptions.filter((song) => {
-      const title = String(song.title || '').toLowerCase();
-      const artist = String(song.artist || '').toLowerCase();
-      return title.includes(keyword) || artist.includes(keyword);
-    });
-  }, [songOptions, songOptionsSearch]);
-
-  const displayedSongOptions = React.useMemo(() => {
-    const sorted = [...filteredSongOptions].sort((a, b) => {
-      const aSelected = formData.songs.includes(a._id);
-      const bSelected = formData.songs.includes(b._id);
-      if (aSelected && !bSelected) return -1;
-      if (!aSelected && bSelected) return 1;
-      return 0;
-    });
-    const startIndex = songOptionsPage * songOptionsRowsPerPage;
-    return sorted.slice(startIndex, startIndex + songOptionsRowsPerPage);
-  }, [filteredSongOptions, formData.songs, songOptionsPage, songOptionsRowsPerPage]);
-
-  const handleSongSearchChange = (event) => {
-    setSongOptionsSearch(event.target.value);
-    setSongOptionsPage(0);
-  };
-
-  const toggleSongSelection = (song) => {
-    setFormData((prev) => {
-      const exists = prev.songs.includes(song._id);
-      return {
-        ...prev,
-        songs: exists
-          ? prev.songs.filter((id) => id !== song._id)
-          : [...prev.songs, song._id],
-      };
-    });
-  };
-
   const handleOpenSongPicker = () => {
-    setSongOptionsPage(0);
-    setSongOptionsSearch('');
     setSongPickerOpen(true);
-  };
-
-  const handleSongOptionsPageChange = (event, newPage) => {
-    setSongOptionsPage(newPage);
-  };
-
-  const handleSongOptionsRowsChange = (event) => {
-    setSongOptionsRowsPerPage(parseInt(event.target.value, 10));
-    setSongOptionsPage(0);
   };
 
   return (
@@ -567,16 +488,15 @@ function Topics() {
 
             {/* Pagination Controls */}
             {topics.length > 0 && (
-              <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 4 }}>
-                <TablePagination
-                  rowsPerPageOptions={[6, 12, 24]}
-                  component="div"
+              <Box sx={{ mt: 4 }}>
+                <EnhancedPagination
                   count={total}
-                  rowsPerPage={rowsPerPage}
                   page={page}
+                  rowsPerPage={rowsPerPage}
                   onPageChange={handleChangePage}
                   onRowsPerPageChange={handleChangeRowsPerPage}
-                  sx={{ border: 'none' }}
+                  rowsPerPageOptions={[6, 12, 24, 48]}
+                  itemLabel="chủ đề"
                 />
               </Box>
             )}
@@ -667,7 +587,7 @@ function Topics() {
                   <Typography variant="subtitle2" fontWeight={800}>Bài hát thuộc chủ đề</Typography>
                   <Typography variant="caption" color="text.secondary">Quản lý danh sách nhạc trực thuộc chủ đề này.</Typography>
                 </Box>
-                <Chip label={`${formData.songs.length} selected`} size="small" color="primary" sx={{ fontWeight: 700, borderRadius: 1 }} />
+                <Chip label={`Đã chọn ${formData.songs.length} bài hát`} size="small" color="primary" sx={{ fontWeight: 700, borderRadius: 1 }} />
               </Stack>
               <Button 
                 variant="outlined" 
@@ -696,93 +616,15 @@ function Topics() {
       </Dialog>
 
       {/* Song Picker Dialog */}
-      <Dialog
+      <SongPickerDialog
         open={songPickerOpen}
         onClose={() => setSongPickerOpen(false)}
-        fullWidth
-        maxWidth="md"
-        PaperProps={{ sx: { borderRadius: 2.5 } }}
-      >
-        <DialogTitle sx={{ fontWeight: 800 }}>Lựa chọn bài hát trong Topic</DialogTitle>
-        <DialogContent>
-          <TextField
-            fullWidth
-            size="small"
-            placeholder="Tìm kiếm bài hát theo tên bài hoặc nghệ sĩ..."
-            value={songOptionsSearch}
-            onChange={handleSongSearchChange}
-            sx={{ mt: 1.5, mb: 2 }}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon color="primary" />
-                </InputAdornment>
-              ),
-              sx: { borderRadius: 1.5 }
-            }}
-          />
-          <Divider sx={{ mb: 2 }} />
-          
-          {songOptionsLoading ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-              <CircularProgress size={28} />
-            </Box>
-          ) : (
-            <>
-              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow sx={{ bgcolor: 'action.hover' }}>
-                      <TableCell width={80} sx={{ fontWeight: 700 }}>Chọn</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Tên bài hát</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Nghệ sĩ</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {displayedSongOptions.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={3} align="center" sx={{ py: 4 }}>
-                          Không tìm thấy bản nhạc nào.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      displayedSongOptions.map((song) => {
-                        const checked = formData.songs.includes(song._id);
-                        return (
-                          <TableRow key={song._id} hover>
-                            <TableCell>
-                              <Checkbox
-                                checked={checked}
-                                onChange={() => toggleSongSelection(song)}
-                              />
-                            </TableCell>
-                            <TableCell sx={{ fontWeight: 600 }}>{song.title}</TableCell>
-                            <TableCell sx={{ color: 'text.secondary', fontWeight: 500 }}>{song.artist}</TableCell>
-                          </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-              <TablePagination
-                rowsPerPageOptions={[10, 20, 50]}
-                component="div"
-                count={filteredSongOptions.length}
-                rowsPerPage={songOptionsRowsPerPage}
-                page={songOptionsPage}
-                onPageChange={handleSongOptionsPageChange}
-                onRowsPerPageChange={handleSongOptionsRowsChange}
-              />
-            </>
-          )}
-        </DialogContent>
-        <DialogActions sx={{ p: 3 }}>
-          <Button onClick={() => setSongPickerOpen(false)} variant="contained" sx={{ borderRadius: 1.5, fontWeight: 700, px: 3 }}>
-            Xong
-          </Button>
-        </DialogActions>
-      </Dialog>
+        selectedSongIds={formData.songs}
+        initialSelectedSongs={topicSongs}
+        onChangeSelectedIds={(nextIds) =>
+          setFormData((prev) => ({ ...prev, songs: nextIds }))
+        }
+      />
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteDialog.open} onClose={() => setDeleteDialog({ open: false, topic: null })}>

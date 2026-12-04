@@ -387,7 +387,7 @@ class _TrendingSpotlight extends StatelessWidget {
               const Icon(Icons.star_rounded, color: Colors.amber, size: 20),
               const SizedBox(width: 6),
               Text(
-                'Top Spotlight',
+                'Top 3 Dẫn Đầu',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,

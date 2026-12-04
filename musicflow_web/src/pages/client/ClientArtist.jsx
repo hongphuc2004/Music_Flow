@@ -6,6 +6,7 @@ import {
   Box,
   Button,
   CircularProgress,
+  Grid,
   Paper,
   Stack,
   Typography,
@@ -32,11 +33,13 @@ import {
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
 import ClientSongItem from '../../components/Layout/client/ClientSongItem';
-import { clientSongsApi, clientArtistApi } from '../../services/client/client.service';
+import { clientSongsApi, clientArtistApi, clientAlbumsApi, clientMvsApi } from '../../services/client.service';
+import ClientPlaylistCard from '../../components/Layout/client/ClientPlaylistCard';
+import MvPlayerDialog from '../../components/common/ui/client/MvPlayerDialog';
 import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import useAppToast from '../../components/common/js/useAppToast';
-import ShareArtistModal from '../../components/common/ui/ShareArtistModal';
-import LiquidGlassButton from '../../components/common/ui/LiquidGlassButton';
+import ShareArtistModal from '../../components/common/ui/client/ShareArtistModal';
+import LiquidGlassButton from '../../components/common/ui/client/LiquidGlassButton';
 import { toZingArtistSlug, getArtistCollectionPath } from '../../utils/shareUtil';
 
 function formatNumber(num) {
@@ -51,12 +54,15 @@ function ClientArtist() {
   const location = useLocation();
   const { artistId, artistSlug } = useParams();
   const targetArtistKey = artistSlug || artistId;
-  const { playSong } = useClientPlayerActions();
+  const { playSong, pauseSong } = useClientPlayerActions();
   const { currentSong, isPlaying } = useClientPlayer();
   const { showToast } = useAppToast();
 
   const [artistData, setArtistData] = useState(null);
   const [songs, setSongs] = useState([]);
+  const [albums, setAlbums] = useState([]);
+  const [mvs, setMvs] = useState([]);
+  const [activeMv, setActiveMv] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState(0);
@@ -138,6 +144,24 @@ function ClientArtist() {
 
         // Check follow status if logged in
         const effectiveArtistId = resolvedArtist?._id || targetArtistKey;
+        if (effectiveArtistId) {
+          clientAlbumsApi
+            .getAll({ artistId: effectiveArtistId, limit: 24 })
+            .then((res) => {
+              if (isMounted && res?.data?.success) {
+                setAlbums(res.data.data || []);
+              }
+            })
+            .catch(() => {});
+          clientMvsApi
+            .getAll({ artistId: effectiveArtistId, limit: 24 })
+            .then((res) => {
+              if (isMounted && res?.data?.success) {
+                setMvs(res.data.data || []);
+              }
+            })
+            .catch(() => {});
+        }
         if (isLoggedIn && effectiveArtistId) {
           clientArtistApi
             .getFollowStatus(effectiveArtistId)
@@ -304,6 +328,139 @@ function ClientArtist() {
       severity: 'info',
     });
   };
+
+  const handlePlayAlbum = async (album) => {
+    try {
+      const res = await clientAlbumsApi.getById(album.slug || album._id);
+      const albumSongs = res.data?.data?.songs || [];
+      if (albumSongs.length > 0) {
+        playSong(albumSongs[0], { queue: albumSongs });
+      } else {
+        navigate(`/albums/${album.slug || album._id}`);
+      }
+    } catch {
+      navigate(`/albums/${album.slug || album._id}`);
+    }
+  };
+
+  const renderAlbumGrid = (list) => (
+    <Grid container spacing={2}>
+      {list.map((album) => {
+        const artistNames = (album.artists || []).map((a) => a.name).filter(Boolean).join(', ');
+        return (
+          <Grid
+            size={{ xs: 6, sm: 4, md: 3, lg: 2 }}
+            key={album._id}
+            sx={{ display: 'flex', flexDirection: 'column' }}
+          >
+            <ClientPlaylistCard
+              playlist={{
+                ...album,
+                name: album.title,
+                description: artistNames || artistInfo.name,
+              }}
+              onClick={() => navigate(`/albums/${album.slug || album._id}`)}
+              onPlay={() => handlePlayAlbum(album)}
+            />
+          </Grid>
+        );
+      })}
+    </Grid>
+  );
+
+  const handleOpenMv = (mv) => {
+    pauseSong();
+    setActiveMv(mv);
+    if (mv?._id) {
+      clientMvsApi
+        .incrementView(mv._id)
+        .then((res) => {
+          const nextViews = res?.data?.data?.viewCount;
+          if (typeof nextViews === 'number') {
+            setMvs((prev) => prev.map((item) => (item._id === mv._id ? { ...item, viewCount: nextViews } : item)));
+            setActiveMv((prev) => (prev && prev._id === mv._id ? { ...prev, viewCount: nextViews } : prev));
+          }
+        })
+        .catch(() => {});
+    }
+  };
+
+  const renderMvGrid = (list) => (
+    <Grid container spacing={2.5}>
+      {list.map((mv) => {
+        const thumb = mv.thumbnail || `https://i.ytimg.com/vi/${mv.youtubeId}/hqdefault.jpg`;
+        const artistNames = (mv.artists || []).map((a) => a.name).filter(Boolean).join(', ');
+        return (
+          <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={mv._id}>
+            <Box
+              onClick={() => handleOpenMv(mv)}
+              sx={{
+                cursor: 'pointer',
+                minWidth: 0,
+                '&:hover .mv-thumb': { transform: 'scale(1.05)' },
+                '&:hover .mv-play-btn': { bgcolor: 'primary.main', transform: 'translate(-50%, -50%) scale(1.1)' },
+              }}
+            >
+              <Box
+                sx={{
+                  position: 'relative',
+                  width: '100%',
+                  aspectRatio: '16 / 9',
+                  borderRadius: '14px',
+                  overflow: 'hidden',
+                  mb: 1,
+                  bgcolor: '#000',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                }}
+              >
+                <Box
+                  component="img"
+                  src={thumb}
+                  alt={mv.title}
+                  loading="lazy"
+                  className="mv-thumb"
+                  sx={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    transition: 'transform 0.35s ease',
+                  }}
+                />
+                <Box
+                  className="mv-play-btn"
+                  sx={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    width: 48,
+                    height: 48,
+                    borderRadius: '50%',
+                    bgcolor: 'rgba(15, 23, 42, 0.72)',
+                    backdropFilter: 'blur(4px)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#fff',
+                    transition: 'all 0.25s ease',
+                  }}
+                >
+                  <PlayIcon sx={{ fontSize: 28 }} />
+                </Box>
+              </Box>
+              <Typography variant="body2" fontWeight={800} noWrap title={mv.title}>
+                {mv.title}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+                {artistNames || artistInfo.name} • {formatNumber(mv.viewCount || 0)} lượt xem
+              </Typography>
+            </Box>
+          </Grid>
+        );
+      })}
+    </Grid>
+  );
 
   const handleToggleFollow = async () => {
     if (!isLoggedIn) {
@@ -699,6 +856,8 @@ function ClientArtist() {
             <Tab label={`Bài hát (${songs.length})`} />
             <Tab label="Single & EP" />
             <Tab label="Tuyển tập" />
+            <Tab label={`Album (${albums.length})`} />
+            <Tab label={`MV (${mvs.length})`} />
             <Tab label="Giới thiệu" />
           </Tabs>
         </Box>
@@ -913,6 +1072,62 @@ function ClientArtist() {
                     </Box>
                   ))}
                 </Box>
+              </Box>
+            )}
+
+            {/* ── ALBUM CỦA NGHỆ SĨ ── */}
+            {albums.length > 0 && (
+              <Box sx={{ width: '100%' }}>
+                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.3px', fontSize: { xs: 20, sm: 22 } }}>
+                    Album
+                  </Typography>
+                  {albums.length > 6 && (
+                    <Button
+                      endIcon={<ChevronRightIcon />}
+                      onClick={() => setActiveTab(4)}
+                      sx={{
+                        fontWeight: 800,
+                        fontSize: 13,
+                        textTransform: 'uppercase',
+                        color: 'text.secondary',
+                        letterSpacing: 0.5,
+                        '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
+                      }}
+                    >
+                      TẤT CẢ
+                    </Button>
+                  )}
+                </Stack>
+                {renderAlbumGrid(albums.slice(0, 6))}
+              </Box>
+            )}
+
+            {/* ── MV CỦA NGHỆ SĨ ── */}
+            {mvs.length > 0 && (
+              <Box sx={{ width: '100%' }}>
+                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.3px', fontSize: { xs: 20, sm: 22 } }}>
+                    MV
+                  </Typography>
+                  {mvs.length > 4 && (
+                    <Button
+                      endIcon={<ChevronRightIcon />}
+                      onClick={() => setActiveTab(5)}
+                      sx={{
+                        fontWeight: 800,
+                        fontSize: 13,
+                        textTransform: 'uppercase',
+                        color: 'text.secondary',
+                        letterSpacing: 0.5,
+                        '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
+                      }}
+                    >
+                      TẤT CẢ
+                    </Button>
+                  )}
+                </Stack>
+                {renderMvGrid(mvs.slice(0, 4))}
               </Box>
             )}
 
@@ -1649,9 +1864,45 @@ function ClientArtist() {
         )}
 
         {/* ========================================================================= */}
-        {/* TAB 4: GIỚI THIỆU (Biography / About)                                    */}
+        {/* TAB 4: ALBUM (Artist Albums)                                              */}
         {/* ========================================================================= */}
         {!loading && activeTab === 4 && (
+          <Box sx={{ width: '100%' }}>
+            <Typography variant="h5" fontWeight={800} sx={{ mb: 2.5, fontSize: { xs: 18, sm: 20 } }}>
+              Album Của {artistInfo.name} ({albums.length})
+            </Typography>
+            {albums.length > 0 ? (
+              renderAlbumGrid(albums)
+            ) : (
+              <Typography color="text.secondary" sx={{ py: 6, textAlign: 'center', fontWeight: 600 }}>
+                Nghệ sĩ này chưa có album nào.
+              </Typography>
+            )}
+          </Box>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB 5: MV (Artist Music Videos)                                           */}
+        {/* ========================================================================= */}
+        {!loading && activeTab === 5 && (
+          <Box sx={{ width: '100%' }}>
+            <Typography variant="h5" fontWeight={800} sx={{ mb: 2.5, fontSize: { xs: 18, sm: 20 } }}>
+              MV Của {artistInfo.name} ({mvs.length})
+            </Typography>
+            {mvs.length > 0 ? (
+              renderMvGrid(mvs)
+            ) : (
+              <Typography color="text.secondary" sx={{ py: 6, textAlign: 'center', fontWeight: 600 }}>
+                Nghệ sĩ này chưa có MV nào.
+              </Typography>
+            )}
+          </Box>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB 6: GIỚI THIỆU (Biography / About)                                    */}
+        {/* ========================================================================= */}
+        {!loading && activeTab === 6 && (
           <Paper
             elevation={0}
             sx={{
@@ -1919,6 +2170,14 @@ function ClientArtist() {
           )}
         </DialogContent>
       </Dialog>
+
+      <MvPlayerDialog
+        open={Boolean(activeMv)}
+        mv={activeMv}
+        mvs={mvs}
+        onClose={() => setActiveMv(null)}
+        onSelectMv={handleOpenMv}
+      />
     </ClientLayout>
   );
 }

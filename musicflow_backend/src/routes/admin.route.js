@@ -800,22 +800,44 @@ router.get("/songs", authMiddleware, requireAdmin, async (req, res) => {
 
     let query = {};
     if (search) {
+      const safeSearch = escapeRegex(search);
       const artistMatches = await Artist.find({
-        name: { $regex: search, $options: "i" },
+        name: { $regex: safeSearch, $options: "i" },
       }).select("_id");
       const artistIds = artistMatches.map((artist) => artist._id);
 
-      query = {
-        $or: [
-          { title: { $regex: search, $options: "i" } },
-          ...(artistIds.length > 0 ? [{ artists: { $in: artistIds } }] : []),
-        ],
-      };
+      query.$or = [
+        { title: { $regex: safeSearch, $options: "i" } },
+        ...(artistIds.length > 0 ? [{ artists: { $in: artistIds } }] : []),
+      ];
+    }
+
+    const topicId = String(req.query.topicId || "").trim();
+    if (topicId && mongoose.Types.ObjectId.isValid(topicId)) {
+      query.topicIds = topicId;
+    }
+
+    const artistId = String(req.query.artistId || "").trim();
+    if (artistId && mongoose.Types.ObjectId.isValid(artistId)) {
+      query.artists = artistId;
+    }
+
+    const isPublicParam = String(req.query.isPublic || "").trim().toLowerCase();
+    if (isPublicParam === "true") query.isPublic = true;
+    else if (isPublicParam === "false") query.isPublic = false;
+
+    const isPremiumParam = String(req.query.isPremium || "").trim().toLowerCase();
+    if (isPremiumParam === "true") query.isPremium = true;
+    else if (isPremiumParam === "false") query.isPremium = false;
+
+    const sourceParam = String(req.query.source || "").trim().toLowerCase();
+    if (["admin", "artist", "user", "jamendo"].includes(sourceParam)) {
+      query.source = sourceParam;
     }
 
     const moderationStatus = String(req.query.moderationStatus || "").trim();
     if (moderationStatus) {
-      query["moderation.status"] = new RegExp(`^${moderationStatus}$`, "i");
+      query["moderation.status"] = new RegExp(`^${escapeRegex(moderationStatus)}$`, "i");
     }
 
     const sortBy = String(req.query.sortBy || "createdAt").trim();
@@ -823,6 +845,8 @@ router.get("/songs", authMiddleware, requireAdmin, async (req, res) => {
     let sortOption = { createdAt: -1 };
     if (sortBy === "title") sortOption = { title: sortDirection };
     else if (sortBy === "duration") sortOption = { duration: sortDirection };
+    else if (sortBy === "playCount") sortOption = { playCount: sortDirection };
+    else if (sortBy === "likeCount") sortOption = { likeCount: sortDirection };
     else if (sortBy === "source") sortOption = { source: sortDirection };
     else if (sortBy === "moderation") sortOption = { "moderation.status": sortDirection };
     else if (sortBy === "isPublic") sortOption = { isPublic: sortDirection };

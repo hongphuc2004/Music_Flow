@@ -1,4 +1,4 @@
-import { startTransition } from 'react';
+import { startTransition, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Drawer,
@@ -22,6 +22,7 @@ import {
 import {
   Home as HomeIcon,
   Explore as ExploreIcon,
+  AlbumRounded as AlbumIcon,
   LibraryMusic as LibraryMusicIcon,
   CategoryOutlined as CategoryIcon,
   EqualizerRounded as EqualizerIcon,
@@ -37,31 +38,12 @@ import useAppToast from '../../../components/common/js/useAppToast';
 import useClientSession from '../../../hooks/useClientSession';
 import { preloadRoute } from '../../../utils/routePreload';
 import { logout } from '../../../services/api';
+import { useLanguage } from '../../../context/LanguageContext';
 import ClientSidebarPremiumBanner from './ClientSidebarPremiumBanner';
 import { AccountSwitcherMenu } from './AccountSwitcherMenu';
 
 const drawerWidth = 260;
 const collapsedDrawerWidth = 76;
-
-const menuGroups = [
-  {
-    title: 'KHÁM PHÁ',
-    items: [
-      { text: 'Trang Chủ', icon: <HomeIcon />, path: '/' },
-      { text: 'Khám Phá', icon: <ExploreIcon />, path: '/discover' },
-      { text: 'Thể Loại', icon: <CategoryIcon />, path: '/genres' },
-      { text: 'Bảng Xếp Hạng', icon: <EqualizerIcon />, path: '/rankings' },
-      { text: 'AI Mood Music', icon: <SparklesIcon />, path: '/ai-mood', isAi: true },
-    ],
-  },
-  {
-    title: 'CÁ NHÂN',
-    items: [
-      { text: 'Thư Viện', icon: <LibraryMusicIcon />, path: '/library' },
-      { text: 'Tài Khoản', icon: <PersonIcon />, path: '/profile' },
-    ],
-  },
-];
 
 function ClientSidebar({
   mobileOpen = false,
@@ -73,17 +55,39 @@ function ClientSidebar({
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const { isLoggedIn, userName, userAvatar } = useClientSession();
+
+  const menuGroups = useMemo(() => [
+    {
+      title: t('nav.exploreGroup', 'KHÁM PHÁ'),
+      items: [
+        { text: t('nav.home', 'Trang Chủ'), icon: <HomeIcon sx={{ fontSize: 19 }} />, path: '/', iconBg: '#6c63ff' },
+        { text: t('nav.discover', 'Khám Phá'), icon: <ExploreIcon sx={{ fontSize: 19 }} />, path: '/discover', iconBg: '#0ea5e9' },
+        { text: t('nav.albums', 'Album'), icon: <AlbumIcon sx={{ fontSize: 19 }} />, path: '/albums', iconBg: '#ec4899' },
+        { text: t('nav.genres', 'Thể Loại'), icon: <CategoryIcon sx={{ fontSize: 19 }} />, path: '/genres', iconBg: '#f97316' },
+        { text: t('nav.rankings', 'Bảng Xếp Hạng'), icon: <EqualizerIcon sx={{ fontSize: 19 }} />, path: '/rankings', iconBg: '#10b981' },
+        { text: t('nav.aiMood', 'AI Mood Music'), icon: <SparklesIcon sx={{ fontSize: 19 }} />, path: '/ai-mood', isAi: true, iconBg: 'linear-gradient(135deg, #8b5cf6 0%, #06b6d4 100%)' },
+      ],
+    },
+    {
+      title: t('nav.personalGroup', 'CÁ NHÂN'),
+      items: [
+        { text: t('nav.library', 'Thư Viện'), icon: <LibraryMusicIcon sx={{ fontSize: 19 }} />, path: '/library', iconBg: '#3b82f6' },
+        { text: t('nav.profile', 'Tài Khoản'), icon: <PersonIcon sx={{ fontSize: 19 }} />, path: '/profile', iconBg: '#ef4444' },
+      ],
+    },
+  ], [t]);
 
   const handleNavigate = (path) => {
     const privatePaths = ['/library', '/profile', '/ai-mood', '/favorites'];
     if (!isLoggedIn && privatePaths.includes(path)) {
       showToast({
         severity: 'info',
-        title: 'Cần đăng nhập',
-        message: 'Vui lòng đăng nhập để sử dụng chức năng này.',
+        title: t('auth.loginRequiredTitle', 'Cần đăng nhập'),
+        message: t('auth.loginRequired', 'Vui lòng đăng nhập để sử dụng chức năng này.'),
       });
       onClose();
       return;
@@ -99,8 +103,8 @@ function ClientSidebar({
     onLogoutSuccess();
     showToast({
       severity: 'success',
-      title: 'Thành công!',
-      message: 'Bạn đã đăng xuất khỏi tài khoản.',
+      title: t('auth.logoutSuccessTitle', 'Thành công!'),
+      message: t('auth.logoutSuccess', 'Bạn đã đăng xuất khỏi tài khoản.'),
     });
     navigate('/');
   };
@@ -131,7 +135,7 @@ function ClientSidebar({
           overflow: 'hidden',
         }}
       >
-        <Tooltip title={collapsed && showDesktopToggle ? 'Mở thanh bên' : ''} placement="right" arrow>
+        <Tooltip title={collapsed && showDesktopToggle ? t('nav.openSidebar', 'Mở thanh bên') : ''} placement="right" arrow>
         <Box
           onClick={collapsed && showDesktopToggle ? onToggleDesktop : () => handleNavigate('/')}
 
@@ -222,7 +226,7 @@ function ClientSidebar({
           </Box>
         </Tooltip>
         {!collapsed && showDesktopToggle && (
-          <Tooltip title="Thu gọn thanh bên" placement="right" arrow>
+          <Tooltip title={t('nav.collapseSidebar', 'Thu gọn thanh bên')} placement="right" arrow>
             <IconButton
               size="small"
               onClick={onToggleDesktop}
@@ -269,7 +273,7 @@ function ClientSidebar({
                 const active = location.pathname === item.path;
                 const isAi = item.isAi;
                 return (
-                  <ListItem key={item.text} disablePadding sx={{ mb: 0.5 }}>
+                  <ListItem key={item.text} disablePadding sx={{ mb: 1.1 }}>
                     <Tooltip title={collapsed ? item.text : ''} placement="right" arrow>
                     <ListItemButton
                       onClick={() => handleNavigate(item.path)}
@@ -278,7 +282,8 @@ function ClientSidebar({
                       selected={active}
                       sx={{
                         borderRadius: 2.5,
-                        minHeight: 44,
+                        minHeight: 48,
+                        py: 1.1,
                         position: 'relative',
                         px: collapsed ? 0 : undefined,
                         pl: collapsed ? 0 : (active ? 2.5 : 2),
@@ -308,33 +313,38 @@ function ClientSidebar({
                     >
                       <ListItemIcon
                         sx={{
-                          minWidth: collapsed ? 0 : 34,
+                          minWidth: collapsed ? 0 : 46,
                           justifyContent: 'center',
-                          transition: 'color 0.2s ease',
-                          color: active
-                            ? isAi
-                              ? '#a78bfa'
-                              : (isDark ? '#8c85ff' : '#6c63ff')
-                            : isAi
-                              ? (isDark ? 'rgba(167, 139, 250, 0.75)' : 'rgba(139, 92, 246, 0.7)')
-                              : (isDark ? 'rgba(255, 255, 255, 0.52)' : 'rgba(0, 0, 0, 0.45)'),
-                          ...(isAi && !active && {
-                            animation: 'sparkle 3s ease-in-out infinite',
-                            '@keyframes sparkle': {
-                              '0%, 100%': { opacity: 0.7 },
-                              '50%': { opacity: 1, filter: 'drop-shadow(0 0 4px rgba(167,139,250,0.8))' },
-                            },
-                          }),
                         }}
                       >
-                        {item.icon}
+                        <Box
+                          sx={{
+                            width: 32,
+                            height: 32,
+                            borderRadius: '9px',
+                            background: item.iconBg || '#6c63ff',
+                            color: '#fff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            boxShadow: active
+                              ? '0 4px 12px rgba(108, 99, 255, 0.35)'
+                              : '0 2px 6px rgba(0, 0, 0, 0.2)',
+                            transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                            '.MuiListItemButton-root:hover &': {
+                              transform: 'scale(1.06)',
+                            },
+                          }}
+                        >
+                          {item.icon}
+                        </Box>
                       </ListItemIcon>
                       <ListItemText
                         sx={{ display: collapsed ? 'none' : 'block' }}
                         primary={item.text}
                         primaryTypographyProps={{
                           fontWeight: active ? 800 : 600,
-                          fontSize: 14,
+                          fontSize: 14.5,
                           color: active
                             ? isAi
                               ? (isDark ? '#c4b5fd' : '#7c3aed')
@@ -406,7 +416,7 @@ function ClientSidebar({
               <Box sx={{ minWidth: 0 }}>
                 <Typography variant="body2" sx={{ fontWeight: 800, fontSize: 13 }}>Artist Studio</Typography>
                 <Typography variant="caption" sx={{ opacity: 0.85, display: 'block', fontSize: 9.5 }} noWrap>
-                  Dành cho nghệ sĩ sáng tạo
+                  {t('nav.forArtists', 'Dành cho nghệ sĩ sáng tạo')}
                 </Typography>
               </Box>
             </Stack>
@@ -425,7 +435,7 @@ function ClientSidebar({
             onNavigate={handleNavigate}
           />
         ) : (
-          <Tooltip title={collapsed ? 'Đăng nhập' : ''} placement="right" arrow>
+          <Tooltip title={collapsed ? t('header.login', 'Đăng nhập') : ''} placement="right" arrow>
           <ListItemButton
             onClick={handleLogin}
             sx={{
@@ -446,7 +456,7 @@ function ClientSidebar({
             }}
           >
             <LoginIcon sx={{ fontSize: 18 }} />
-            {!collapsed && <Typography fontWeight={700} variant="body2" sx={{ fontSize: 13.5 }}>Đăng Nhập</Typography>}
+            {!collapsed && <Typography fontWeight={700} variant="body2" sx={{ fontSize: 13.5 }}>{t('header.login', 'Đăng Nhập')}</Typography>}
           </ListItemButton>
           </Tooltip>
         )}

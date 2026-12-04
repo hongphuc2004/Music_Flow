@@ -23,7 +23,7 @@ import {
   HeadphonesRounded as PlayCountIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientPlaylistsApi } from '../../services/client/client.service';
+import { clientPlaylistsApi } from '../../services/client.service';
 import { useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
 

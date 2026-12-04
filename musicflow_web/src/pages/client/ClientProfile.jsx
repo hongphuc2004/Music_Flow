@@ -30,7 +30,7 @@ import {
   StarRounded as StarIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientUserApi, clientSongsApi, clientPlansApi, clientSubscriptionApi } from '../../services/client/client.service';
+import { clientUserApi, clientSongsApi, clientPlansApi, clientSubscriptionApi } from '../../services/client.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import { notifyClientSessionChanged } from '../../hooks/useClientSession';

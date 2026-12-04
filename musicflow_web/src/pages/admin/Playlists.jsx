@@ -9,7 +9,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  TablePagination,
   TableSortLabel,
   IconButton,
   Avatar,
@@ -27,7 +26,6 @@ import {
   InputLabel,
   Select,
   MenuItem,
-  Checkbox,
   Stack,
   Divider,
   Grid,
@@ -41,16 +39,16 @@ import {
   PlaylistPlay as PlaylistIcon,
   Add as AddIcon,
   Edit as EditIcon,
-  CloudUpload as CloudUploadIcon,
   CheckCircleRounded as CheckCircleIcon,
   ImageRounded as ImageIcon,
   PublicRounded as PublicIcon,
   VisibilityOffRounded as PrivateIcon,
 } from '@mui/icons-material';
 import { Layout } from '../../components/Layout';
-import { playlistsApi, songsApi } from '../../services/admin/admin.service';
+import { playlistsApi } from '../../services/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
+import SongPickerDialog from '../../components/common/ui/admin/SongPickerDialog';
 
 const INITIAL_FORM_DATA = {
   name: '',
@@ -81,39 +79,10 @@ function Playlists() {
   const [deleteDialog, setDeleteDialog] = useState({ open: false, playlist: null });
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [songPickerOpen, setSongPickerOpen] = useState(false);
-  const [songOptions, setSongOptions] = useState([]);
-  const [songOptionsLoading, setSongOptionsLoading] = useState(false);
-  const [songOptionsPage, setSongOptionsPage] = useState(0);
-  const [songOptionsRowsPerPage, setSongOptionsRowsPerPage] = useState(10);
-  const [songOptionsSearch, setSongOptionsSearch] = useState('');
   const [formDialog, setFormDialog] = useState({ open: false, mode: 'create', playlist: null });
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [coverImageFile, setCoverImageFile] = useState(null);
   const [saveLoading, setSaveLoading] = useState(false);
-
-  const filteredSongOptions = useMemo(() => {
-    const keyword = songOptionsSearch.trim().toLowerCase();
-    if (!keyword) return songOptions;
-    return songOptions.filter((song) => {
-      const title = String(song.title || '').toLowerCase();
-      const artist = String(song.artist || '').toLowerCase();
-      return title.includes(keyword) || artist.includes(keyword);
-    });
-  }, [songOptions, songOptionsSearch]);
-
-  const displayedSongOptions = useMemo(() => {
-    const selectedSet = new Set(formData.songs);
-    const sorted = [...filteredSongOptions].sort((a, b) => {
-      const aSelected = selectedSet.has(a._id) ? 1 : 0;
-      const bSelected = selectedSet.has(b._id) ? 1 : 0;
-      if (aSelected !== bSelected) return bSelected - aSelected;
-      return String(a.title || '').localeCompare(String(b.title || ''), undefined, {
-        sensitivity: 'base',
-      });
-    });
-    const startIndex = songOptionsPage * songOptionsRowsPerPage;
-    return sorted.slice(startIndex, startIndex + songOptionsRowsPerPage);
-  }, [filteredSongOptions, formData.songs, songOptionsPage, songOptionsRowsPerPage]);
 
   const fetchPlaylists = useCallback(async (showSkeleton = true) => {
     try {
@@ -170,28 +139,6 @@ function Playlists() {
     return [...playlists].sort(comparator);
   }, [playlists, order, orderBy]);
 
-  const fetchSongOptions = useCallback(async () => {
-    try {
-      setSongOptionsLoading(true);
-      const response = await songsApi.getAll({
-        page: 1,
-        limit: 2000,
-      });
-      const songs = response.data?.songs || [];
-      setSongOptions(songs);
-    } catch {
-      setSongOptions([]);
-    } finally {
-      setSongOptionsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (songPickerOpen) {
-      fetchSongOptions();
-    }
-  }, [songPickerOpen, fetchSongOptions]);
-
   // Derived statistics
   const stats = useMemo(() => {
     const totalCount = total;
@@ -244,8 +191,6 @@ function Playlists() {
   const openCreateDialog = () => {
     setFormData(INITIAL_FORM_DATA);
     setCoverImageFile(null);
-    setSongOptionsSearch('');
-    setSongOptionsPage(0);
     setFormDialog({ open: true, mode: 'create', playlist: null });
   };
 
@@ -259,8 +204,6 @@ function Playlists() {
       songs: songs.map((song) => song._id),
     });
     setCoverImageFile(null);
-    setSongOptionsSearch('');
-    setSongOptionsPage(0);
     setFormDialog({ open: true, mode: 'edit', playlist });
   };
 
@@ -271,35 +214,7 @@ function Playlists() {
     setCoverImageFile(null);
   };
 
-  const handleSongSearchChange = (event) => {
-    setSongOptionsSearch(event.target.value);
-    setSongOptionsPage(0);
-  };
-
-  const toggleSongSelection = (song) => {
-    setFormData((prev) => {
-      const exists = prev.songs.includes(song._id);
-      return {
-        ...prev,
-        songs: exists
-          ? prev.songs.filter((id) => id !== song._id)
-          : [...prev.songs, song._id],
-      };
-    });
-  };
-
-  const handleSongOptionsPageChange = (event, newPage) => {
-    setSongOptionsPage(newPage);
-  };
-
-  const handleSongOptionsRowsChange = (event) => {
-    setSongOptionsRowsPerPage(parseInt(event.target.value, 10));
-    setSongOptionsPage(0);
-  };
-
   const handleOpenSongPicker = () => {
-    setSongOptionsPage(0);
-    setSongOptionsSearch('');
     setSongPickerOpen(true);
   };
 
@@ -840,95 +755,15 @@ function Playlists() {
       </Dialog>
 
       {/* Song Picker Dialog */}
-      <Dialog
+      <SongPickerDialog
         open={songPickerOpen}
         onClose={() => setSongPickerOpen(false)}
-        fullWidth
-        maxWidth="md"
-        PaperProps={{ sx: { borderRadius: 2.5 } }}
-      >
-        <DialogTitle sx={{ fontWeight: 800 }}>Lựa chọn bài hát trong Playlist</DialogTitle>
-        <DialogContent>
-          <TextField
-            fullWidth
-            size="small"
-            placeholder="Tìm kiếm bài hát theo tên bài hoặc nghệ sĩ..."
-            value={songOptionsSearch}
-            onChange={handleSongSearchChange}
-            sx={{ mt: 1.5, mb: 2 }}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon color="primary" />
-                </InputAdornment>
-              ),
-              sx: { borderRadius: 1.5 }
-            }}
-          />
-
-          <Divider sx={{ mb: 2 }} />
-
-          {songOptionsLoading ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-              <CircularProgress size={28} />
-            </Box>
-          ) : (
-            <>
-              <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow sx={{ bgcolor: 'action.hover' }}>
-                      <TableCell width={80} sx={{ fontWeight: 700 }}>Chọn</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Tên bài hát</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Nghệ sĩ</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {displayedSongOptions.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={3} align="center" sx={{ py: 4 }}>
-                          Không tìm thấy bài hát nào.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      displayedSongOptions.map((song) => {
-                        const checked = formData.songs.includes(song._id);
-                        return (
-                          <TableRow key={song._id} hover>
-                            <TableCell>
-                              <Checkbox
-                                checked={checked}
-                                onChange={() => toggleSongSelection(song)}
-                              />
-                            </TableCell>
-                            <TableCell sx={{ fontWeight: 600 }}>{song.title}</TableCell>
-                            <TableCell sx={{ color: 'text.secondary', fontWeight: 500 }}>{song.artist}</TableCell>
-                          </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-
-              <TablePagination
-                rowsPerPageOptions={[10, 20, 50]}
-                component="div"
-                count={filteredSongOptions.length}
-                rowsPerPage={songOptionsRowsPerPage}
-                page={songOptionsPage}
-                onPageChange={handleSongOptionsPageChange}
-                onRowsPerPageChange={handleSongOptionsRowsChange}
-              />
-            </>
-          )}
-        </DialogContent>
-        <DialogActions sx={{ p: 3 }}>
-          <Button onClick={() => setSongPickerOpen(false)} variant="contained" sx={{ borderRadius: 1.5, fontWeight: 700, px: 3 }}>
-            Xong
-          </Button>
-        </DialogActions>
-      </Dialog>
+        selectedSongIds={formData.songs}
+        initialSelectedSongs={formDialog.playlist?.songs || []}
+        onChangeSelectedIds={(nextIds) =>
+          setFormData((prev) => ({ ...prev, songs: nextIds }))
+        }
+      />
     </Layout>
   );
 }

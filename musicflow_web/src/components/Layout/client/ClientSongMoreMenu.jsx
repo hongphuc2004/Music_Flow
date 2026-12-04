@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   IconButton,
@@ -25,9 +25,10 @@ import {
   MoreHorizRounded as MoreIcon,
   PlayArrowRounded as PlayIcon,
   EditRounded as EditIcon,
-  FavoriteRounded as FavoriteIcon,
   FavoriteBorderRounded as FavoriteBorderIcon,
   DownloadRounded as DownloadIcon,
+  HeadphonesRounded as HeadphonesIcon,
+  LinkRounded as LinkIcon,
   PersonRounded as ArtistIcon,
   PlaylistAddRounded as PlaylistAddIcon,
   DeleteOutlineRounded as DeleteIcon,
@@ -35,23 +36,49 @@ import {
   CheckCircleRounded as CheckIcon,
   MusicNoteRounded as MusicIcon,
   ShareRounded as ShareIcon,
+  SubtitlesRounded as LyricsIcon,
 } from '@mui/icons-material';
-import { clientFavoritesApi, clientPlaylistsApi, clientSongsApi } from '../../../services/client/client.service';
+import { clientFavoritesApi, clientPlaylistsApi, clientSongsApi } from '../../../services/client.service';
 import { useClientPlayerActions } from './ClientPlayerProvider';
 import useAppToast from '../../../components/common/js/useAppToast';
-import ShareSongModal from '../../common/ui/ShareSongModal';
-import HeartFavoriteButton from '../../common/ui/HeartFavoriteButton';
+import ShareSongModal from '../../common/ui/client/ShareSongModal';
+import HeartFavoriteButton from '../../common/ui/client/HeartFavoriteButton';
 import { getArtistPath } from '../../../utils/shareUtil';
+import { useLanguage } from '../../../context/LanguageContext';
 
+function formatCompact(num) {
+  const n = Number(num) || 0;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return n.toLocaleString('vi-VN');
+}
 
-function ClientSongMoreMenu({ song, buttonSx, onEdit, onRemoveFromPlaylist, onFavoriteChange }) {
+function formatDuration(secs) {
+  if (isNaN(secs) || secs === undefined || secs === null) return '--:--';
+  const m = Math.floor(secs / 60);
+  const s = Math.floor(secs % 60);
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+function ClientSongMoreMenu({
+  song,
+  buttonSx,
+  onEdit,
+  onRemoveFromPlaylist,
+  onFavoriteChange,
+  showFavoriteButton = true,
+  heartHoverOnly = false,
+  showDurationOnRest = false,
+}) {
   const navigate = useNavigate();
   const { playSong } = useClientPlayerActions();
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
 
   const [anchorEl, setAnchorEl] = useState(null);
-  const [favorite, setFavorite] = useState(false);
+  const [favorite, setFavorite] = useState(Boolean(song?.isFavorite));
   const [shareOpen, setShareOpen] = useState(false);
+  const checkedRef = useRef(false);
 
 
   // Add to Playlist Dialog States
@@ -80,18 +107,37 @@ function ClientSongMoreMenu({ song, buttonSx, onEdit, onRemoveFromPlaylist, onFa
     return primaryArtist?._id || primaryArtist?.id || '';
   }, [primaryArtist]);
 
-  const handleOpen = async (event) => {
-    event.stopPropagation();
-    setAnchorEl(event.currentTarget);
+  useEffect(() => {
+    setFavorite(Boolean(song?.isFavorite));
+    checkedRef.current = false;
+  }, [songId, song?.isFavorite]);
 
-    if (!songId || !isLoggedIn) return;
+  useEffect(() => {
+    const onFavSync = (e) => {
+      if (e.detail?.songId === songId && typeof e.detail?.isFavorite === 'boolean') {
+        setFavorite(e.detail.isFavorite);
+        checkedRef.current = true;
+      }
+    };
+    window.addEventListener('musicflow-favorite-changed', onFavSync);
+    return () => window.removeEventListener('musicflow-favorite-changed', onFavSync);
+  }, [songId]);
 
+  const checkFavoriteOnce = async () => {
+    if (checkedRef.current || !songId || !isLoggedIn) return;
+    checkedRef.current = true;
     try {
       const response = await clientFavoritesApi.check(songId);
       setFavorite(Boolean(response.data?.isFavorite));
     } catch {
-      setFavorite(false);
+      // ignore
     }
+  };
+
+  const handleOpen = async (event) => {
+    event.stopPropagation();
+    setAnchorEl(event.currentTarget);
+    await checkFavoriteOnce();
   };
 
   const handleClose = (event) => {
@@ -307,22 +353,126 @@ function ClientSongMoreMenu({ song, buttonSx, onEdit, onRemoveFromPlaylist, onFa
     }
   };
 
-  return (
-    <>
+  const handleViewLyrics = (event) => {
+    event.stopPropagation();
+    handleClose(event);
+    if (songId) {
+      navigate(`/songs/${songId}`);
+    }
+  };
+
+  const handleCopyLink = async (event) => {
+    event.stopPropagation();
+    handleClose(event);
+    const link = `${window.location.origin}/songs/${songId}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      showToast({
+        severity: 'success',
+        title: 'Đã sao chép',
+        message: 'Đã sao chép liên kết bài hát vào clipboard.',
+      });
+    } catch {
+      showToast({
+        severity: 'error',
+        title: 'Không thể sao chép',
+        message: 'Trình duyệt không hỗ trợ sao chép tự động.',
+      });
+    }
+  };
+
+  const actionControls = (
+    <Stack
+      direction="row"
+      alignItems="center"
+      spacing={1.25}
+      data-menu-open={open ? 'true' : 'false'}
+      onMouseEnter={checkFavoriteOnce}
+    >
+      {showFavoriteButton && (
+        <Box
+          className="song-heart-btn"
+          sx={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: favorite ? 1 : heartHoverOnly && !showDurationOnRest ? { xs: 1, md: 0 } : 0.85,
+            transition: 'opacity 0.2s ease',
+            '&:hover': { opacity: 1 },
+          }}
+        >
+          <HeartFavoriteButton
+            checked={favorite}
+            onChange={handleToggleFavorite}
+            size={26}
+            color="#ff4e7c"
+            outlineColor="rgba(148, 163, 184, 0.85)"
+          />
+        </Box>
+      )}
+
       <IconButton
         size="small"
         onClick={handleOpen}
         onKeyDown={(event) => event.stopPropagation()}
         sx={{
-          color: '#0f766e',
-          p: 0.45,
-          '&:hover': { backgroundColor: 'rgba(20, 184, 166, 0.14)' },
+          color: 'text.secondary',
+          p: 0.75,
+          '&:hover': {
+            color: 'primary.main',
+            backgroundColor: 'rgba(108, 99, 255, 0.14)',
+          },
           ...buttonSx,
         }}
         aria-label="More options"
       >
-        <MoreIcon sx={{ fontSize: 22 }} />
+        <MoreIcon sx={{ fontSize: 26 }} />
       </IconButton>
+    </Stack>
+  );
+
+  return (
+    <>
+      {showDurationOnRest ? (
+        <Box
+          onClick={(e) => e.stopPropagation()}
+          sx={{
+            position: 'relative',
+            minWidth: 96,
+            height: 38,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            flexShrink: 0,
+          }}
+        >
+          <Typography
+            variant="body2"
+            className="mf-song-duration"
+            sx={{
+              fontWeight: 700,
+              color: 'text.secondary',
+              pr: 1,
+              display: { xs: 'none', md: 'block' },
+            }}
+          >
+            {formatDuration(song?.duration)}
+          </Typography>
+          <Box
+            className="mf-song-actions"
+            sx={{
+              position: { xs: 'static', md: 'absolute' },
+              right: 0,
+              display: 'flex',
+              alignItems: 'center',
+            }}
+          >
+            {actionControls}
+          </Box>
+        </Box>
+      ) : (
+        actionControls
+      )}
 
       <Menu
         anchorEl={anchorEl}
@@ -334,35 +484,122 @@ function ClientSongMoreMenu({ song, buttonSx, onEdit, onRemoveFromPlaylist, onFa
         PaperProps={{
           sx: {
             borderRadius: 3,
-            minWidth: 200,
-            boxShadow: '0 10px 30px rgba(0,0,0,0.18)',
-            p: 0.5,
+            minWidth: 270,
+            maxWidth: 300,
+            bgcolor: (theme) =>
+              theme.palette.mode === 'dark' ? 'rgba(24, 21, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid',
+            borderColor: 'divider',
+            boxShadow: '0 14px 36px rgba(0,0,0,0.28)',
+            p: 1,
           },
         }}
       >
+        {/* ZingMP3-style Header: Cover + Title + Stats */}
+        <Box sx={{ px: 1, pt: 0.5, pb: 1.25 }}>
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <Avatar
+              variant="rounded"
+              src={song?.imageUrl || undefined}
+              sx={{ width: 42, height: 42, borderRadius: 1.5, bgcolor: 'rgba(108, 99, 255, 0.14)', flexShrink: 0 }}
+            >
+              <MusicIcon fontSize="small" color="primary" />
+            </Avatar>
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography variant="subtitle2" fontWeight={800} noWrap title={song?.title}>
+                {song?.title || 'Bài hát'}
+              </Typography>
+              <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mt: 0.25 }}>
+                <Stack direction="row" spacing={0.4} alignItems="center" sx={{ color: 'text.secondary' }}>
+                  <FavoriteBorderIcon sx={{ fontSize: 13 }} />
+                  <Typography variant="caption" fontWeight={600}>
+                    {formatCompact(song?.likeCount)}
+                  </Typography>
+                </Stack>
+                <Stack direction="row" spacing={0.4} alignItems="center" sx={{ color: 'text.secondary' }}>
+                  <HeadphonesIcon sx={{ fontSize: 13 }} />
+                  <Typography variant="caption" fontWeight={600}>
+                    {formatCompact(song?.playCount)}
+                  </Typography>
+                </Stack>
+              </Stack>
+            </Box>
+          </Stack>
+
+          {/* 2-button Quick Action Bar */}
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: 0.75,
+              mt: 1.5,
+              p: 0.5,
+              borderRadius: 2,
+              bgcolor: (theme) =>
+                theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(108, 99, 255, 0.06)',
+            }}
+          >
+            <Box
+              role="button"
+              tabIndex={0}
+              onClick={handleViewLyrics}
+              sx={{
+                py: 1,
+                px: 1,
+                borderRadius: 1.5,
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 0.4,
+                transition: 'background-color 0.2s ease',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            >
+              <LyricsIcon sx={{ fontSize: 18, color: 'primary.main' }} />
+              <Typography variant="caption" fontWeight={700} noWrap>
+                {t('songMenu.lyrics', 'Lời bài hát')}
+              </Typography>
+            </Box>
+            <Box
+              role="button"
+              tabIndex={0}
+              onClick={handleDownload}
+              sx={{
+                py: 1,
+                px: 1,
+                borderRadius: 1.5,
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 0.4,
+                transition: 'background-color 0.2s ease',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            >
+              <DownloadIcon sx={{ fontSize: 18, color: '#10b981' }} />
+              <Typography variant="caption" fontWeight={700} noWrap>
+                {t('songMenu.download', 'Tải xuống')}
+              </Typography>
+            </Box>
+          </Box>
+        </Box>
+
         <MenuItem onClick={handlePlay} sx={{ borderRadius: 2, py: 1 }}>
-          <ListItemIcon><PlayIcon fontSize="small" sx={{ color: '#6c63ff' }} /></ListItemIcon>
-          <ListItemText primary="Phát ngay" primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
+          <ListItemIcon><PlayIcon fontSize="small" sx={{ color: 'primary.main' }} /></ListItemIcon>
+          <ListItemText primary={t('songMenu.playNow', 'Phát ngay')} primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
         </MenuItem>
 
         <MenuItem onClick={handleOpenPlaylistModal} sx={{ borderRadius: 2, py: 1 }}>
-          <ListItemIcon><PlaylistAddIcon fontSize="small" sx={{ color: '#00bcd4' }} /></ListItemIcon>
-          <ListItemText primary="Thêm vào playlist..." primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
+          <ListItemIcon><PlaylistAddIcon fontSize="small" sx={{ color: 'secondary.main' }} /></ListItemIcon>
+          <ListItemText primary={t('songMenu.addToPlaylist', 'Thêm vào playlist')} primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
         </MenuItem>
 
-        <MenuItem onClick={handleToggleFavorite} sx={{ borderRadius: 2, py: 1 }}>
-          <ListItemIcon sx={{ minWidth: 32 }}>
-            <HeartFavoriteButton
-              checked={favorite}
-              size={24}
-              color="#ff4e7c"
-              outlineColor="rgba(255, 255, 255, 0.6)"
-            />
-          </ListItemIcon>
-          <ListItemText
-            primary={favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích'}
-            primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }}
-          />
+        <MenuItem onClick={handleCopyLink} sx={{ borderRadius: 2, py: 1 }}>
+          <ListItemIcon><LinkIcon fontSize="small" sx={{ color: 'text.secondary' }} /></ListItemIcon>
+          <ListItemText primary={t('songMenu.copyLink', 'Sao chép link')} primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
         </MenuItem>
 
         <MenuItem
@@ -373,27 +610,21 @@ function ClientSongMoreMenu({ song, buttonSx, onEdit, onRemoveFromPlaylist, onFa
           }}
           sx={{ borderRadius: 2, py: 1 }}
         >
-          <ListItemIcon><ShareIcon fontSize="small" sx={{ color: '#6366f1' }} /></ListItemIcon>
-          <ListItemText primary="Chia sẻ bài hát" primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
-        </MenuItem>
-
-        <MenuItem onClick={handleDownload} sx={{ borderRadius: 2, py: 1 }}>
-
-          <ListItemIcon><DownloadIcon fontSize="small" sx={{ color: '#10b981' }} /></ListItemIcon>
-          <ListItemText primary="Tải bài hát" primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
+          <ListItemIcon><ShareIcon fontSize="small" sx={{ color: 'primary.main' }} /></ListItemIcon>
+          <ListItemText primary={t('songMenu.share', 'Chia sẻ')} primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
         </MenuItem>
 
         {primaryArtistId && (
           <MenuItem onClick={handleViewArtist} sx={{ borderRadius: 2, py: 1 }}>
             <ListItemIcon><ArtistIcon fontSize="small" sx={{ color: '#8b5cf6' }} /></ListItemIcon>
-            <ListItemText primary="Xem nghệ sĩ" primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
+            <ListItemText primary={t('songMenu.viewArtist', 'Xem nghệ sĩ')} primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
           </MenuItem>
         )}
 
         {onEdit && (
           <MenuItem onClick={handleEdit} sx={{ borderRadius: 2, py: 1 }}>
             <ListItemIcon><EditIcon fontSize="small" sx={{ color: '#f59e0b' }} /></ListItemIcon>
-            <ListItemText primary="Chỉnh sửa bài hát" primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
+            <ListItemText primary={t('songMenu.editSong', 'Chỉnh sửa bài hát')} primaryTypographyProps={{ fontWeight: 600, fontSize: 13.5 }} />
           </MenuItem>
         )}
 
@@ -402,7 +633,7 @@ function ClientSongMoreMenu({ song, buttonSx, onEdit, onRemoveFromPlaylist, onFa
             <Divider sx={{ my: 0.5 }} />
             <MenuItem onClick={handleRemoveFromPlaylistClick} sx={{ borderRadius: 2, py: 1, color: '#ef4444' }}>
               <ListItemIcon><DeleteIcon fontSize="small" sx={{ color: '#ef4444' }} /></ListItemIcon>
-              <ListItemText primary="Xóa khỏi playlist" primaryTypographyProps={{ fontWeight: 700, fontSize: 13.5, color: '#ef4444' }} />
+              <ListItemText primary={t('songMenu.removeFromPlaylist', 'Xóa khỏi playlist')} primaryTypographyProps={{ fontWeight: 700, fontSize: 13.5, color: '#ef4444' }} />
             </MenuItem>
           </>
         )}

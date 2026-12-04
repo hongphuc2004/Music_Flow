@@ -25,7 +25,6 @@ import {
   TableCell,
   TableContainer,
   TableHead,
-  TablePagination,
   TableRow,
   TextField,
   Typography,
@@ -36,10 +35,12 @@ import {
   Autocomplete,
   Slide,
   FormControlLabel,
+  MenuItem,
 } from '@mui/material';
 import {
   Add as AddIcon,
   CloudUpload as CloudUploadIcon,
+  MusicVideoRounded as MvIcon,
   Delete as DeleteIcon,
   Edit as EditIcon,
   MusicNoteRounded as MusicNoteIcon,
@@ -59,6 +60,7 @@ import {
 import ArtistLayout from '../../components/Layout/artist/ArtistLayout';
 import ArtistLyricsDialog from './ArtistLyricsDialog';
 import api from '../../services/api';
+import { artistApi } from '../../services/artist.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import FileUploader from '../../components/common/ui/FileUploader';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';
@@ -161,7 +163,46 @@ function ArtistSong() {
   useEffect(() => {
     fetchSongs();
     fetchAllArtists();
+    const artistId = localStorage.getItem('artistId');
+    if (artistId) {
+      artistApi.getMyMvs(artistId).then((res) => {
+        if (res?.data?.success) setMvs(res.data.data || []);
+      }).catch(() => {});
+    }
   }, []);
+
+  const [mvs, setMvs] = useState([]);
+  const [mvDialogOpen, setMvDialogOpen] = useState(false);
+  const [mvForm, setMvForm] = useState({ title: '', youtubeUrl: '', songId: '' });
+  const [mvLoading, setMvLoading] = useState(false);
+
+  const handleCreateMv = async (e) => {
+    e.preventDefault();
+    try {
+      setMvLoading(true);
+      const res = await artistApi.createMv(mvForm);
+      if (res?.data?.success && res.data.data) {
+        setMvs((prev) => [res.data.data, ...prev]);
+        setMvDialogOpen(false);
+        setMvForm({ title: '', youtubeUrl: '', songId: '' });
+        showToast({ message: 'Đã thêm MV thành công!', severity: 'success' });
+      }
+    } catch (err) {
+      showToast({ message: err.response?.data?.message || 'Không thể thêm MV.', severity: 'error' });
+    } finally {
+      setMvLoading(false);
+    }
+  };
+
+  const handleDeleteMv = async (mvId) => {
+    try {
+      await artistApi.deleteMv(mvId);
+      setMvs((prev) => prev.filter((item) => item._id !== mvId));
+      showToast({ message: 'Đã xóa MV.', severity: 'info' });
+    } catch (err) {
+      showToast({ message: err.response?.data?.message || 'Không thể xóa MV.', severity: 'error' });
+    }
+  };
 
   const handleSearchChange = (e) => {
     setSearchQuery(e.target.value);
@@ -442,6 +483,28 @@ function ArtistSong() {
                   }}
                 >
                   Làm mới
+                </Button>
+                <Button
+                  variant="outlined"
+                  onClick={() => setMvDialogOpen(true)}
+                  startIcon={<MvIcon />}
+                  sx={{
+                    color: '#fff',
+                    borderColor: 'rgba(255,255,255,0.45)',
+                    borderWidth: 2,
+                    textTransform: 'none',
+                    borderRadius: 4,
+                    px: 2.5,
+                    py: 1.5,
+                    fontWeight: 700,
+                    '&:hover': {
+                      borderColor: '#fff',
+                      borderWidth: 2,
+                      bgcolor: 'rgba(255,255,255,0.12)',
+                    },
+                  }}
+                >
+                  Thêm MV
                 </Button>
                 <Button
                   variant="contained"
@@ -798,6 +861,79 @@ function ArtistSong() {
               rowsPerPageOptions={[10, 25, 50]}
               itemLabel="bài hát"
             />
+          )}
+        </Card>
+
+        {/* 🎬 MV Management Section */}
+        <Card
+          elevation={0}
+          sx={{
+            borderRadius: 4,
+            border: '1px solid',
+            borderColor: 'divider',
+            p: 3,
+          }}
+        >
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <MvIcon color="primary" />
+              <Typography variant="h6" fontWeight={800}>
+                MV của bạn ({mvs.length})
+              </Typography>
+            </Stack>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<AddIcon />}
+              onClick={() => setMvDialogOpen(true)}
+              sx={{ borderRadius: 3, fontWeight: 700, textTransform: 'none' }}
+            >
+              Thêm MV
+            </Button>
+          </Stack>
+
+          {mvs.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              Chưa có MV nào. Bấm &quot;Thêm MV&quot; và dán link YouTube để hiển thị trên trang nghệ sĩ.
+            </Typography>
+          ) : (
+            <Grid container spacing={2}>
+              {mvs.map((mv) => (
+                <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={mv._id}>
+                  <Paper
+                    elevation={0}
+                    sx={{
+                      borderRadius: 3,
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <Box
+                      component="img"
+                      src={mv.thumbnail || `https://i.ytimg.com/vi/${mv.youtubeId}/hqdefault.jpg`}
+                      alt={mv.title}
+                      sx={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', display: 'block' }}
+                    />
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ p: 1.5, gap: 1 }}>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="subtitle2" fontWeight={800} noWrap>
+                          {mv.title}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {(mv.viewCount || 0).toLocaleString('vi-VN')} lượt xem
+                        </Typography>
+                      </Box>
+                      <Tooltip title="Xóa MV">
+                        <IconButton size="small" color="error" onClick={() => handleDeleteMv(mv._id)}>
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
+                  </Paper>
+                </Grid>
+              ))}
+            </Grid>
           )}
         </Card>
       </Stack>
@@ -1253,6 +1389,61 @@ function ArtistSong() {
         onClose={() => setLyricsDialog({ open: false, song: null })}
         onUpdated={() => fetchSongs(true)}
       />
+
+      {/* 🎬 Add MV Dialog */}
+      <Dialog
+        open={mvDialogOpen}
+        onClose={() => !mvLoading && setMvDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 3 } }}
+      >
+        <form onSubmit={handleCreateMv}>
+          <DialogTitle sx={{ fontWeight: 800 }}>Thêm MV (YouTube)</DialogTitle>
+          <DialogContent>
+            <Stack spacing={2.5} sx={{ mt: 1 }}>
+              <TextField
+                label="Tên MV"
+                required
+                fullWidth
+                value={mvForm.title}
+                onChange={(e) => setMvForm((prev) => ({ ...prev, title: e.target.value }))}
+                placeholder="VD: Chìm Sâu (Official MV)"
+              />
+              <TextField
+                label="Link hoặc ID YouTube"
+                required
+                fullWidth
+                value={mvForm.youtubeUrl}
+                onChange={(e) => setMvForm((prev) => ({ ...prev, youtubeUrl: e.target.value }))}
+                placeholder="https://www.youtube.com/watch?v=... hoặc https://youtu.be/..."
+              />
+              <TextField
+                select
+                label="Gắn với bài hát (tùy chọn)"
+                fullWidth
+                value={mvForm.songId}
+                onChange={(e) => setMvForm((prev) => ({ ...prev, songId: e.target.value }))}
+              >
+                <MenuItem value="">Không gắn bài hát</MenuItem>
+                {songs.map((s) => (
+                  <MenuItem key={s._id} value={s._id}>
+                    {s.title}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ p: 2.5 }}>
+            <Button onClick={() => setMvDialogOpen(false)} disabled={mvLoading}>
+              Hủy
+            </Button>
+            <Button type="submit" variant="contained" disabled={mvLoading}>
+              {mvLoading ? <CircularProgress size={20} color="inherit" /> : 'Lưu MV'}
+            </Button>
+          </DialogActions>
+        </form>
+      </Dialog>
     </ArtistLayout>
   );
 }

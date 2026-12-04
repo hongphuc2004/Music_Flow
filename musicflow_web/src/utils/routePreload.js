@@ -37,6 +37,8 @@ const routeLoaders = {
   '/artists/:artistId': () => import('../pages/client/ClientArtist'),
   '/collections/:collectionId': () => import('../pages/client/ClientCollection'),
   '/playlists/:playlistId': () => import('../pages/client/ClientPlaylist'),
+  '/albums': () => import('../pages/client/ClientAlbums'),
+  '/albums/:albumId': () => import('../pages/client/ClientAlbumDetail'),
   '/songs/:songId': () => import('../pages/client/ClientSongDetail'),
   '/:artistSlug/:songSlug': () => import('../pages/client/ClientSongDetail'),
 
@@ -54,6 +56,8 @@ const routeLoaders = {
   '/client/artists/:artistId': () => import('../pages/client/ClientArtist'),
   '/client/collections/:collectionId': () => import('../pages/client/ClientCollection'),
   '/client/playlists/:playlistId': () => import('../pages/client/ClientPlaylist'),
+  '/client/albums': () => import('../pages/client/ClientAlbums'),
+  '/client/albums/:albumId': () => import('../pages/client/ClientAlbumDetail'),
   '/client/songs/:songId': () => import('../pages/client/ClientSongDetail'),
 };
 

@@ -12,7 +12,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  TablePagination,
   IconButton,
   Chip,
   TextField,
@@ -47,8 +46,9 @@ import {
   CalendarMonthRounded as CalendarIcon,
 } from '@mui/icons-material';
 import { Layout } from '../../components/Layout';
-import { adminPremiumApi } from '../../services/admin/admin.service';
+import { adminPremiumApi } from '../../services/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
+import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
 
 const emptyPlanForm = {
   name: '',
@@ -670,17 +670,16 @@ function Premium() {
                       </Table>
                     </TableContainer>
 
-                    <TablePagination
-                      component="div"
+                    <EnhancedPagination
                       count={txTotal}
                       page={txPage}
-                      onPageChange={(e, newPage) => setTxPage(newPage)}
                       rowsPerPage={txRowsPerPage}
+                      onPageChange={(e, newPage) => setTxPage(newPage)}
                       onRowsPerPageChange={(e) => {
                         setTxRowsPerPage(parseInt(e.target.value, 10));
                         setTxPage(0);
                       }}
-                      labelRowsPerPage="Số dòng mỗi trang:"
+                      itemLabel="giao dịch"
                     />
                   </Stack>
                 )}
@@ -794,17 +793,16 @@ function Premium() {
                       </Table>
                     </TableContainer>
 
-                    <TablePagination
-                      component="div"
+                    <EnhancedPagination
                       count={subTotal}
                       page={subPage}
-                      onPageChange={(e, newPage) => setSubPage(newPage)}
                       rowsPerPage={subRowsPerPage}
+                      onPageChange={(e, newPage) => setSubPage(newPage)}
                       onRowsPerPageChange={(e) => {
                         setSubRowsPerPage(parseInt(e.target.value, 10));
                         setSubPage(0);
                       }}
-                      labelRowsPerPage="Số dòng mỗi trang:"
+                      itemLabel="thuê bao"
                     />
                   </Stack>
                 )}

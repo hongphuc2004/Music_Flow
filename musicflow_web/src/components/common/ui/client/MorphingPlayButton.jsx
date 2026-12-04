@@ -1,5 +1,5 @@
 import { useEffect, useRef, useId } from 'react';
-import '../css/MorphingPlayButton.css';
+import '../../css/MorphingPlayButton.css';
 
 const PLAY_POLYGONS = [
   [[13, 8], [22.5, 13.6], [22.5, 26.4], [13, 32]],

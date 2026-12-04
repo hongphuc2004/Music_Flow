@@ -1154,14 +1154,8 @@ const issuePlaybackTicket = async (songId, quality, token) => {
     }
   }
 
-  // Kiểm tra quyền truy cập nếu bài hát thuộc danh mục Premium
-  if (song.isPremium && !hasPremiumAccess(user)) {
-    const err = new Error("Bài hát này chỉ dành riêng cho thành viên Premium.");
-    err.status = 403;
-    err.code = "PREMIUM_REQUIRED";
-    throw err;
-  }
-
+  // Cho phép phát bản Standard (45s preview phía client nếu là bài Premium chưa nâng cấp);
+  // chỉ chặn chất lượng HQ 320kbps nếu chưa đủ gói Plus/Premium.
   const isHQEligible = user && canAccessHQQuality(user);
 
   // Nếu người dùng yêu cầu chất lượng cao (HQ 320kbps)

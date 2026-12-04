@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Box,
   IconButton,
@@ -49,6 +50,7 @@ import { PaperPlaneSendButton } from './PaperPlaneSendButton';
 import FormattedBotContent from './FormattedBotContent';
 
 export default function AssistantHost() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const {
@@ -100,23 +102,37 @@ export default function AssistantHost() {
     toggleAutoTTS,
   } = useAssistantTTS();
 
+  const pendingUserPromptRef = useRef(false);
+  const pendingVoicePromptRef = useRef(false);
+  const isVoicePromptRef = useRef(false);
   const lastSpokenMessageIdRef = useRef(null);
 
-  // Auto-speak new assistant messages when autoTTS is enabled
+  // Auto-speak new assistant messages ONLY when user actively sent a prompt via VOICE
   useEffect(() => {
-    if (!autoTTS || messages.length === 0) return;
+    if (messages.length === 0) return;
     const lastMsg = messages[messages.length - 1];
-    if (
-      lastMsg &&
-      lastMsg.role === 'assistant' &&
-      lastMsg._id !== lastSpokenMessageIdRef.current &&
-      !lastMsg._id.startsWith('temp-')
-    ) {
+    if (!lastMsg || lastMsg.role !== 'assistant' || lastMsg._id.startsWith('temp-')) {
+      return;
+    }
+
+    if (!pendingUserPromptRef.current) {
+      lastSpokenMessageIdRef.current = lastMsg._id;
+      return;
+    }
+
+    const wasVoice = pendingVoicePromptRef.current;
+    pendingUserPromptRef.current = false;
+    pendingVoicePromptRef.current = false;
+
+    // Chỉ tự động phát giọng đọc khi yêu cầu của người dùng được gửi bằng Giọng nói (Voice)
+    if (wasVoice && autoTTS && lastMsg._id !== lastSpokenMessageIdRef.current) {
       lastSpokenMessageIdRef.current = lastMsg._id;
       const clean = lastMsg.content?.replace(/!\[.*?\]\(https:\/\/.*?\)/g, '').trim();
       if (clean) {
         speakTTS(clean, lastMsg._id);
       }
+    } else {
+      lastSpokenMessageIdRef.current = lastMsg._id;
     }
   }, [messages, autoTTS, speakTTS]);
 
@@ -153,6 +169,7 @@ export default function AssistantHost() {
       silenceTimeoutMs: 1400,
       onResult: (text) => {
         setInputText(text);
+        isVoicePromptRef.current = true;
       },
       onEnd: (cleanedText, rawText) => {
         if (wasPlayingRef.current) {
@@ -162,6 +179,7 @@ export default function AssistantHost() {
         const text = cleanedText || rawText || '';
         if (text) {
           setInputText(text);
+          isVoicePromptRef.current = true;
         }
       },
       onError: (err) => {
@@ -423,10 +441,28 @@ export default function AssistantHost() {
 
   if (!userRole) return null; // Only show for logged in users
 
-  const handleSend = () => {
-    if (!inputText.trim()) return;
-    sendMessage(inputText.trim());
+  const handleSend = async (overrideText, isVoiceOverride = false) => {
+    const text = (typeof overrideText === 'string' ? overrideText : inputText).trim();
+    if (!text) return;
+
+    const isVoice = isVoiceOverride || isVoicePromptRef.current;
+    isVoicePromptRef.current = false;
+    pendingUserPromptRef.current = true;
+    pendingVoicePromptRef.current = isVoice;
     setInputText('');
+
+    const data = await sendMessage(text);
+    if (data && isVoice && autoTTS) {
+      const assistantMsg = data.message || (data.messages && data.messages.find((m) => m.role === 'model' || m.role === 'assistant'));
+      const textToSpeak = data.assistantMessage || assistantMsg?.content || '';
+      const msgId = assistantMsg?._id || 'assistant-latest';
+      if (textToSpeak) {
+        lastSpokenMessageIdRef.current = msgId;
+        pendingUserPromptRef.current = false;
+        pendingVoicePromptRef.current = false;
+        speakTTS(textToSpeak, msgId);
+      }
+    }
   };
 
   const handleKeyPress = (e) => {
@@ -463,17 +499,17 @@ export default function AssistantHost() {
       ];
     }
     return [
-      { label: '🌧️ Nhạc buồn lofi', text: 'Gợi ý playlist nhạc buồn lofi tâm trạng' },
-      { label: '☕ Nhạc chill thư giãn', text: 'Bật cho mình một bài hát chill nhẹ nhàng' },
-      { label: '🔥 Nhạc thịnh hành', text: 'Gợi ý cho mình các bài hát đang thịnh hành' },
-      { label: '❤️ Bài hát yêu thích', text: 'Mở trang danh sách bài hát yêu thích' },
+      { label: t('assistant.prompts.sadLofiLabel'), text: t('assistant.prompts.sadLofiText') },
+      { label: t('assistant.prompts.chillLabel'), text: t('assistant.prompts.chillText') },
+      { label: t('assistant.prompts.trendingLabel'), text: t('assistant.prompts.trendingText') },
+      { label: t('assistant.prompts.favoritesLabel'), text: t('assistant.prompts.favoritesText') },
     ];
   };
 
   return (
     <Box sx={{ position: 'fixed', zIndex: 9999 }}>
       {/* LAUNCHER BUTTON - Lucian UX/UI Prompt #215 with Draggable Mobility & Collision Avoidance */}
-      <Tooltip title={isOpen ? "Đóng trợ lý AI (Esc, Kéo để di chuyển)" : "Trợ lý AI MusicFlow (Bấm để trò chuyện, Kéo để di chuyển)"} placement="left">
+      <Tooltip title={isOpen ? t('assistant.tooltipClose') : t('assistant.tooltipOpen')} placement="left">
         <Box
           sx={{
             position: 'fixed',
@@ -775,24 +811,24 @@ export default function AssistantHost() {
             />
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Typography variant="subtitle1" fontWeight={800} noWrap>
-                Trợ lý MusicFlow
+                {t('assistant.title')}
               </Typography>
               <Typography variant="caption" color="text.secondary" noWrap>
-                {isLoading ? 'Đang xử lý...' : 'Trực tuyến'}
+                {isLoading ? t('assistant.processing') : t('assistant.online')}
               </Typography>
             </Box>
 
             {/* Toolbar Actions */}
             <Stack direction="row" spacing={0.5}>
               {showHistory ? (
-                <Tooltip title="Quay lại">
+                <Tooltip title={t('assistant.back')}>
                   <IconButton size="small" onClick={() => setShowHistory(false)}>
                     <BackIcon />
                   </IconButton>
                 </Tooltip>
               ) : (
                 <>
-                  <Tooltip title={autoTTS ? "Giọng đọc AI: ĐANG BẬT (Bấm để tắt)" : "Giọng đọc AI: ĐANG TẮT (Bấm để bật)"}>
+                  <Tooltip title={autoTTS ? "Tự động phản hồi bằng giọng nói khi dùng Voice: BẬT" : "Tự động phản hồi bằng giọng nói: TẮT"}>
                     <IconButton
                       size="small"
                       onClick={toggleAutoTTS}
@@ -939,10 +975,10 @@ export default function AssistantHost() {
                     <SparklesIcon sx={{ fontSize: 48, color: 'primary.main', opacity: 0.8 }} />
                     <Box>
                       <Typography variant="subtitle1" fontWeight={800} gutterBottom>
-                        Mình có thể giúp gì cho bạn?
+                        {t('assistant.welcomeTitle')}
                       </Typography>
                       <Typography variant="body2" color="text.secondary">
-                        Hỏi mình về thông tin âm nhạc, yêu cầu phát bài hát, hoặc tạo danh sách nhạc theo tâm trạng nhé.
+                        {t('assistant.welcomeSubtitle')}
                       </Typography>
                     </Box>
                   </Stack>
@@ -1130,8 +1166,8 @@ export default function AssistantHost() {
 
                             {/* TTS Voice Speaker Button */}
                             {isAssistant && cleanContent && (
-                              <Stack direction="row" spacing={0.6} alignItems="center" sx={{ mt: 0.8 }}>
-                                <Tooltip title={speakingMessageId === msg._id ? "Dừng đọc" : "Nghe giọng đọc tiếng Việt"}>
+                              <Stack direction="row" spacing={0.8} alignItems="center" sx={{ mt: 0.8 }}>
+                                <Tooltip title={speakingMessageId === msg._id ? "Tắt giọng nói AI (Dừng đọc)" : "Nghe giọng đọc tiếng Việt"}>
                                   <IconButton
                                     size="small"
                                     onClick={() => {
@@ -1143,31 +1179,46 @@ export default function AssistantHost() {
                                     }}
                                     sx={{
                                       p: 0.45,
-                                      color: speakingMessageId === msg._id ? '#00e5ff' : 'text.secondary',
-                                      bgcolor: speakingMessageId === msg._id ? 'rgba(0, 229, 255, 0.16)' : 'rgba(255, 255, 255, 0.05)',
-                                      border: speakingMessageId === msg._id ? '1px solid rgba(0, 229, 255, 0.45)' : '1px solid transparent',
+                                      color: speakingMessageId === msg._id ? '#ff5252' : 'text.secondary',
+                                      bgcolor: speakingMessageId === msg._id ? 'rgba(255, 82, 82, 0.18)' : 'rgba(255, 255, 255, 0.05)',
+                                      border: speakingMessageId === msg._id ? '1px solid rgba(255, 82, 82, 0.45)' : '1px solid transparent',
                                       transition: 'all 0.2s ease',
                                       '&:hover': {
-                                        color: '#00e5ff',
-                                        bgcolor: 'rgba(0, 229, 255, 0.22)',
+                                        color: speakingMessageId === msg._id ? '#ff7878' : '#00e5ff',
+                                        bgcolor: speakingMessageId === msg._id ? 'rgba(255, 82, 82, 0.28)' : 'rgba(0, 229, 255, 0.22)',
                                       },
                                     }}
                                   >
-                                    <VolumeUpIcon
-                                      sx={{
-                                        fontSize: 15,
-                                        animation: speakingMessageId === msg._id ? 'pulseTTS 1.2s infinite ease-in-out' : 'none',
-                                        '@keyframes pulseTTS': {
-                                          '0%, 100%': { transform: 'scale(1)' },
-                                          '50%': { transform: 'scale(1.25)' },
-                                        },
-                                      }}
-                                    />
+                                    {speakingMessageId === msg._id ? (
+                                      <VolumeOffIcon
+                                        sx={{
+                                          fontSize: 15,
+                                          animation: 'pulseTTS 1.2s infinite ease-in-out',
+                                          '@keyframes pulseTTS': {
+                                            '0%, 100%': { transform: 'scale(1)' },
+                                            '50%': { transform: 'scale(1.25)' },
+                                          },
+                                        }}
+                                      />
+                                    ) : (
+                                      <VolumeUpIcon sx={{ fontSize: 15 }} />
+                                    )}
                                   </IconButton>
                                 </Tooltip>
                                 {speakingMessageId === msg._id && (
-                                  <Typography variant="caption" sx={{ fontSize: 11, color: '#00e5ff', fontWeight: 700 }}>
-                                    Đang phát giọng nói...
+                                  <Typography
+                                    variant="caption"
+                                    onClick={stopTTS}
+                                    sx={{
+                                      fontSize: 11,
+                                      color: '#00e5ff',
+                                      fontWeight: 700,
+                                      cursor: 'pointer',
+                                      userSelect: 'none',
+                                      '&:hover': { color: '#ff5252', textDecoration: 'underline' },
+                                    }}
+                                  >
+                                    Đang phát giọng nói (nhấn để tắt)...
                                   </Typography>
                                 )}
                               </Stack>
@@ -1233,7 +1284,7 @@ export default function AssistantHost() {
               {messages.length === 0 && (
                 <Box sx={{ mb: 2 }}>
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1, fontWeight: 700 }}>
-                    Gợi ý nhanh:
+                    {t('assistant.quickSuggestions')}
                   </Typography>
                   <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ gap: 1 }}>
                     {getQuickPrompts().map((prompt, idx) => (
@@ -1241,7 +1292,10 @@ export default function AssistantHost() {
                         key={idx}
                         variant="outlined"
                         size="small"
-                        onClick={() => sendMessage(prompt.text)}
+                        onClick={() => {
+                          isVoicePromptRef.current = false;
+                          handleSend(prompt.text, false);
+                        }}
                         sx={{
                           borderRadius: 4,
                           textTransform: 'none',
@@ -1293,7 +1347,7 @@ export default function AssistantHost() {
                     }}
                   />
                   <Typography variant="caption" sx={{ color: 'text.primary', fontWeight: 600, flexGrow: 1 }} noWrap>
-                    {inputText ? `"${inputText}"` : 'Đang lắng nghe câu hỏi của bạn...'}
+                    {inputText ? `"${inputText}"` : t('assistant.listeningQuestion')}
                   </Typography>
                   <Button
                     size="small"
@@ -1301,7 +1355,7 @@ export default function AssistantHost() {
                     onClick={stopVoiceListening}
                     sx={{ minWidth: 0, p: 0, fontSize: 11, fontWeight: 700, textTransform: 'none' }}
                   >
-                    Xong
+                    {t('assistant.done')}
                   </Button>
                 </Box>
               )}
@@ -1311,9 +1365,12 @@ export default function AssistantHost() {
                 fullWidth
                 size="small"
                 className={isInputShaking ? 'u005-shake' : ''}
-                placeholder={isVoiceListening ? "Đang lắng nghe bạn nói..." : "Nhắn tin cho trợ lý..."}
+                placeholder={isVoiceListening ? t('assistant.listeningPlaceholder') : t('assistant.inputPlaceholder')}
                 value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
+                onChange={(e) => {
+                  setInputText(e.target.value);
+                  isVoicePromptRef.current = false;
+                }}
                 onKeyDown={handleKeyPress}
                 disabled={isLoading}
                 slotProps={{

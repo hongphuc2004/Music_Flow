@@ -1,0 +1,202 @@
+import {
+  Box,
+  Chip,
+  Dialog,
+  DialogContent,
+  Grid,
+  IconButton,
+  Stack,
+  Typography,
+} from '@mui/material';
+import {
+  CloseRounded as CloseIcon,
+  MusicVideoRounded as MvIcon,
+  PlayArrowRounded as PlayIcon,
+  VisibilityRounded as ViewIcon,
+} from '@mui/icons-material';
+import { useLanguage } from '../../../../context/LanguageContext';
+
+function MvPlayerDialog({ open, mv, mvs = [], onClose, onSelectMv }) {
+  const { t } = useLanguage();
+  if (!mv) return null;
+
+  const thumbnailOf = (item) =>
+    item.thumbnail || `https://i.ytimg.com/vi/${item.youtubeId}/hqdefault.jpg`;
+
+  const artistNames = (mv.artists || []).map((a) => a.name).filter(Boolean).join(', ');
+  const otherMvs = mvs.filter((item) => item._id !== mv._id);
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth="lg"
+      fullWidth
+      PaperProps={{
+        sx: {
+          borderRadius: '20px',
+          bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#0f0e17' : 'background.paper'),
+          border: '1px solid',
+          borderColor: 'divider',
+          overflow: 'hidden',
+        },
+      }}
+    >
+      <Box
+        sx={{
+          px: 2.5,
+          py: 1.5,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+        }}
+      >
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+          <MvIcon color="primary" />
+          <Typography variant="subtitle1" fontWeight={800} noWrap>
+            {mv.title}
+          </Typography>
+        </Stack>
+        <IconButton aria-label={t('mv.close', 'Đóng MV')} onClick={onClose} size="small">
+          <CloseIcon />
+        </IconButton>
+      </Box>
+
+      <DialogContent sx={{ p: { xs: 2, md: 3 } }}>
+        <Grid container spacing={3}>
+          <Grid size={{ xs: 12, md: otherMvs.length > 0 ? 8 : 12 }}>
+            <Box
+              sx={{
+                position: 'relative',
+                width: '100%',
+                aspectRatio: '16 / 9',
+                borderRadius: '14px',
+                overflow: 'hidden',
+                bgcolor: '#000',
+                boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
+              }}
+            >
+              <Box
+                component="iframe"
+                src={`https://www.youtube-nocookie.com/embed/${mv.youtubeId}?autoplay=1&rel=0`}
+                title={mv.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                sx={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  border: 0,
+                }}
+              />
+            </Box>
+
+            <Stack spacing={1} sx={{ mt: 2 }}>
+              <Typography variant="h6" fontWeight={800}>
+                {mv.title}
+              </Typography>
+              <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+                {artistNames && (
+                  <Chip label={artistNames} size="small" color="primary" variant="outlined" />
+                )}
+                <Stack direction="row" spacing={0.5} alignItems="center">
+                  <ViewIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+                  <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                    {(mv.viewCount || 0).toLocaleString('vi-VN')} {t('mv.views', 'lượt xem')}
+                  </Typography>
+                </Stack>
+                <Typography
+                  component="a"
+                  href={`https://www.youtube.com/watch?v=${mv.youtubeId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  variant="caption"
+                  sx={{ color: 'primary.main', fontWeight: 700, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
+                >
+                  {t('mv.openYoutube', 'Mở trên YouTube ↗')}
+                </Typography>
+              </Stack>
+            </Stack>
+          </Grid>
+
+          {otherMvs.length > 0 && (
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Typography variant="subtitle2" fontWeight={800} sx={{ mb: 1.5 }}>
+                {t('mv.otherMvs', 'MV khác')} ({otherMvs.length})
+              </Typography>
+              <Stack spacing={1.25} sx={{ maxHeight: 420, overflowY: 'auto', pr: 0.5 }}>
+                {otherMvs.map((item) => (
+                  <Box
+                    key={item._id}
+                    onClick={() => onSelectMv(item)}
+                    sx={{
+                      display: 'flex',
+                      gap: 1.25,
+                      p: 1,
+                      borderRadius: '12px',
+                      cursor: 'pointer',
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      transition: 'all 0.2s ease',
+                      '&:hover': {
+                        borderColor: 'primary.main',
+                        bgcolor: 'action.hover',
+                      },
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        position: 'relative',
+                        width: 112,
+                        aspectRatio: '16 / 9',
+                        borderRadius: '8px',
+                        overflow: 'hidden',
+                        flexShrink: 0,
+                        bgcolor: '#000',
+                      }}
+                    >
+                      <Box
+                        component="img"
+                        src={thumbnailOf(item)}
+                        alt={item.title}
+                        sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          inset: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          bgcolor: 'rgba(0,0,0,0.28)',
+                        }}
+                      >
+                        <PlayIcon sx={{ color: '#fff', fontSize: 24 }} />
+                      </Box>
+                    </Box>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Typography variant="body2" fontWeight={700} noWrap title={item.title}>
+                        {item.title}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+                        {(item.artists || []).map((a) => a.name).filter(Boolean).join(', ')}
+                      </Typography>
+                      <Typography variant="caption" color="text.disabled">
+                        {(item.viewCount || 0).toLocaleString('vi-VN')} {t('mv.views', 'lượt xem')}
+                      </Typography>
+                    </Box>
+                  </Box>
+                ))}
+              </Stack>
+            </Grid>
+          )}
+        </Grid>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default MvPlayerDialog;

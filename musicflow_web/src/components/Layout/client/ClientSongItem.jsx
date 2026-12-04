@@ -28,13 +28,14 @@ const ClientSongItem = ({
   moreMenuButtonSx = undefined,
   onFavoriteChange = undefined,
   index = null,
-  showDuration = false,
+  showDuration = true,
   sx = {},
 }) => {
   const hasImage = song.imageUrl && song.imageUrl.trim() !== '' && !song.imageUrl.includes('tgdfbp3zivuqoxqxpltj');
 
   return (
     <Box
+      className="mf-song-row"
       onClick={onPlay}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -80,6 +81,9 @@ const ClientSongItem = ({
         },
         '&:hover .song-row-num': {
           display: 'none',
+        },
+        '&:hover .song-heart-btn, &:focus-within .song-heart-btn': {
+          opacity: 1,
         },
         ...sx,
       }}
@@ -214,26 +218,27 @@ const ClientSongItem = ({
         </Typography>
       </Box>
 
-      {/* Optional Duration */}
-      {showDuration && (
-        <Box sx={{ width: 80, textAlign: 'right', pr: 2, flexShrink: 0 }}>
-          <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.secondary' }}>
-            {formatDuration(song.duration)}
-          </Typography>
-        </Box>
-      )}
-
-      {/* Action area */}
-      {showActions && (
-        <Box onClick={(e) => e.stopPropagation()} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      {/* Duration / Hover Action Area */}
+      {showActions ? (
+        <Box onClick={(e) => e.stopPropagation()} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
           {actions}
           <ClientSongMoreMenu
             song={song}
             onEdit={onEdit}
             buttonSx={moreMenuButtonSx}
             onFavoriteChange={onFavoriteChange}
+            heartHoverOnly={!showDuration}
+            showDurationOnRest={showDuration}
           />
         </Box>
+      ) : (
+        showDuration && (
+          <Box sx={{ width: 80, textAlign: 'right', pr: 2, flexShrink: 0 }}>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.secondary' }}>
+              {formatDuration(song.duration)}
+            </Typography>
+          </Box>
+        )
       )}
     </Box>
   );

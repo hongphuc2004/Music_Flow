@@ -41,9 +41,9 @@ import {
   SubdirectoryArrowRightRounded as ReplyThreadIcon,
 } from '@mui/icons-material';
 import { useClientPlayer } from './ClientPlayerProvider';
-import { clientCommentsApi } from '../../../services/client/client.service';
+import { clientCommentsApi } from '../../../services/client.service';
 import useAppToast from '../../../components/common/js/useAppToast';
-import SongCommentReactions from '../../../components/common/ui/SongCommentReactions';
+import SongCommentReactions from '../../../components/common/ui/client/SongCommentReactions';
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '';

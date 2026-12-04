@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Box, Typography, Button, IconButton, Chip } from '@mui/material';
 import WorkspacePremiumRoundedIcon from '@mui/icons-material/WorkspacePremiumRounded';
 import CampaignRoundedIcon from '@mui/icons-material/CampaignRounded';
@@ -6,8 +7,8 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import GraphicEqRoundedIcon from '@mui/icons-material/GraphicEqRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import { useNavigate } from 'react-router-dom';
-import { useClientPlayer } from '../../Layout/client/ClientPlayerProvider';
-import { clientAdsApi } from '../../../services/client/client.service';
+import { useClientPlayer } from '../../../Layout/client/ClientPlayerProvider';
+import { clientAdsApi } from '../../../../services/client.service';
 
 /**
  * Banner quảng cáo dịch vụ / chiến dịch động phong cách Zing MP3 / Spotify.
@@ -15,6 +16,7 @@ import { clientAdsApi } from '../../../services/client/client.service';
  * Tự động ẩn hoàn toàn đối với tài khoản PLUS / PREMIUM.
  */
 function ClientAdBannerCard({ sx = {} }) {
+  const { t } = useTranslation();
   const [dismissed, setDismissed] = useState(false);
   const [currentBanner, setCurrentBanner] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -103,10 +105,9 @@ function ClientAdBannerCard({ sx = {} }) {
 
   // Dữ liệu hiển thị (từ Banner động hoặc Fallback House Ad)
   const displayTitle =
-    currentBanner?.title || 'Nghe nhạc liền mạch không quảng cáo & Mở khóa âm thanh 320kbps';
+    currentBanner?.title || t('adBanner.defaultTitle');
   const displayDescription =
-    currentBanner?.description ||
-    'Trải nghiệm chất lượng âm thanh phòng thu Studio HQ và tận hưởng danh sách bài hát trọn vẹn.';
+    currentBanner?.description || t('adBanner.defaultDesc');
   const displayImage = currentBanner?.imageUrl || '';
   const isExternalUrl =
     currentBanner?.targetUrl?.startsWith('http://') ||
@@ -188,7 +189,7 @@ function ClientAdBannerCard({ sx = {} }) {
         <Box sx={{ minWidth: 0, flexGrow: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.4 }}>
             <Chip
-              label={currentBanner ? 'TÀI TRỢ' : 'GÓI PLUS'}
+              label={currentBanner ? t('adBanner.sponsored') : t('adBanner.plusPlan')}
               size="small"
               sx={{
                 bgcolor: currentBanner ? 'rgba(255, 179, 0, 0.18)' : 'rgba(0, 188, 212, 0.2)',
@@ -201,7 +202,7 @@ function ClientAdBannerCard({ sx = {} }) {
             />
             {!currentBanner && (
               <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.6)', fontWeight: 600 }}>
-                Chỉ 20.000đ / tháng
+                {t('adBanner.pricePerMonth')}
               </Typography>
             )}
           </Box>
@@ -255,7 +256,7 @@ function ClientAdBannerCard({ sx = {} }) {
             },
           }}
         >
-          {currentBanner ? 'Khám phá ngay' : 'Nâng cấp ngay'}
+          {currentBanner ? t('adBanner.exploreNow') : t('adBanner.upgradeNow')}
         </Button>
 
         <IconButton

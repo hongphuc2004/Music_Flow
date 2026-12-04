@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Alert,
   Avatar,
@@ -47,7 +48,7 @@ import {
   HowToRegRounded as FollowingIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientFavoritesApi, clientPlaylistsApi, clientSongsApi, clientAssistantApi, clientArtistApi } from '../../services/client/client.service';
+import { clientFavoritesApi, clientPlaylistsApi, clientSongsApi, clientAssistantApi, clientArtistApi } from '../../services/client.service';
 import FileUploader from '../../components/common/ui/FileUploader';
 import { useClientPlayer } from '../../components/Layout/client/ClientPlayerProvider';
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
@@ -55,12 +56,13 @@ import useAppToast from '../../components/common/js/useAppToast';
 import useClientSession from '../../hooks/useClientSession';
 import ClientSongItem from '../../components/Layout/client/ClientSongItem';
 import ClientPlaylistCard from '../../components/Layout/client/ClientPlaylistCard';
-import HeartFavoriteButton from '../../components/common/ui/HeartFavoriteButton';
+import HeartFavoriteButton from '../../components/common/ui/client/HeartFavoriteButton';
 import { getArtistPath } from '../../utils/shareUtil';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function ClientLibrary() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { playSong, currentSong, isPlaying } = useClientPlayer();
   const { showToast, updateToast } = useAppToast();
@@ -735,7 +737,7 @@ function ClientLibrary() {
   }, [playlists]);
 
   return (
-    <ClientLayout title="Thư viện của bạn">
+    <ClientLayout title={t('library.title')}>
       {error && <Alert severity="error" sx={{ mb: 3, borderRadius: '14px' }}>{error}</Alert>}
 
       <style>{`
@@ -874,7 +876,7 @@ function ClientLibrary() {
       <Grid container spacing={2.5} sx={{ mb: 5 }}>
         {[
           {
-            title: 'Danh sách phát',
+            title: t('nav.playlists'),
             count: playlists.length,
             icon: <PlaylistIcon sx={{ fontSize: 28, color: '#6c63ff' }} />,
             glow: 'rgba(108, 99, 255, 0.4)',
@@ -883,7 +885,7 @@ function ClientLibrary() {
             onClick: () => setActiveTab(0),
           },
           {
-            title: 'Yêu thích',
+            title: t('nav.favorites'),
             count: favoriteSongs.length,
             icon: <FavoriteIcon sx={{ fontSize: 28, color: '#ff4e7c' }} />,
             glow: 'rgba(255, 78, 124, 0.4)',
@@ -892,7 +894,7 @@ function ClientLibrary() {
             onClick: () => setActiveTab(1),
           },
           {
-            title: 'Đang theo dõi',
+            title: t('library.followingArtists'),
             count: followingArtists.filter((a) => a.isFollowing !== false).length,
             icon: <FollowingIcon sx={{ fontSize: 28, color: '#10b981' }} />,
             glow: 'rgba(16, 185, 129, 0.4)',
@@ -901,7 +903,7 @@ function ClientLibrary() {
             onClick: () => setActiveTab(4),
           },
           {
-            title: 'Tải lên',
+            title: t('library.myUploads'),
             count: uploads.length,
             icon: <UploadIcon sx={{ fontSize: 28, color: '#a855f7' }} />,
             glow: 'rgba(168, 85, 247, 0.4)',
@@ -910,7 +912,7 @@ function ClientLibrary() {
             onClick: () => setActiveTab(2),
           },
           {
-            title: 'Đã tải xuống',
+            title: t('common.download'),
             count: downloadedSongs.length,
             icon: <DownloadIcon sx={{ fontSize: 28, color: '#06b6d4' }} />,
             glow: 'rgba(6, 182, 212, 0.4)',
@@ -1016,11 +1018,11 @@ function ClientLibrary() {
           }}
         >
           {[
-            { label: 'Danh sách phát', value: 0 },
-            { label: 'Yêu thích', value: 1 },
-            { label: 'Đang theo dõi', value: 4 },
-            { label: 'Tải lên', value: 2 },
-            { label: 'Tải xuống', value: 3 },
+            { label: t('nav.playlists'), value: 0 },
+            { label: t('nav.favorites'), value: 1 },
+            { label: t('library.followingArtists'), value: 4 },
+            { label: t('library.myUploads'), value: 2 },
+            { label: t('common.download'), value: 3 },
           ].map((tab) => {
             const isSelected = activeTab === tab.value;
             return (
@@ -1063,7 +1065,7 @@ function ClientLibrary() {
           {/* Glass Search bar (48px height) */}
           <TextField
             size="small"
-            placeholder="Tìm kiếm..."
+            placeholder={t('common.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             InputProps={{

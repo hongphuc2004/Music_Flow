@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Box,
   Stack,
@@ -41,12 +42,25 @@ export default function EnhancedPagination({
   onPageChange = () => {},
   onRowsPerPageChange = () => {},
   rowsPerPageOptions = [10, 25, 50, 100],
-  itemLabel = 'mục',
+  itemLabel,
   showQuickJump = true,
   showFirstLast = true,
   siblingCount = 1,
   sx = {},
 }) {
+  const { t } = useTranslation();
+  const labelMap = {
+    'bài hát': t('pagination.songs'),
+    'tài khoản': t('pagination.accounts'),
+    'quảng cáo': t('pagination.ads'),
+    'playlist': t('pagination.playlists'),
+    'chủ đề': t('pagination.topics'),
+    'giao dịch': t('pagination.transactions'),
+    'thuê bao': t('pagination.subscriptions'),
+    'mục': t('pagination.item'),
+  };
+  const normalizedKey = typeof itemLabel === 'string' ? itemLabel.trim().toLowerCase() : '';
+  const label = (normalizedKey && labelMap[normalizedKey]) || itemLabel || t('pagination.item');
   const [jumpPage, setJumpPage] = useState('');
 
   const totalPages = Math.max(1, Math.ceil(count / rowsPerPage));
@@ -99,15 +113,15 @@ export default function EnhancedPagination({
           }}
         >
           <Typography variant="body2" sx={{ fontSize: '0.82rem', color: 'rgba(255, 255, 255, 0.7)' }}>
-            Hiển thị{' '}
+            {t('pagination.showing')}{' '}
             <Typography component="span" sx={{ fontWeight: 800, color: '#00e5ff', fontSize: '0.84rem' }}>
               {fromItem} – {toItem}
             </Typography>{' '}
-            trên{' '}
+            {t('pagination.of')}{' '}
             <Typography component="span" sx={{ fontWeight: 800, color: '#fff', fontSize: '0.84rem' }}>
               {count.toLocaleString()}
             </Typography>{' '}
-            {itemLabel}
+            {label}
           </Typography>
         </Box>
       </Stack>
@@ -214,7 +228,7 @@ export default function EnhancedPagination({
         >
           {rowsPerPageOptions.map((opt) => (
             <MenuItem key={opt} value={opt} sx={{ fontSize: '0.8rem' }}>
-              {opt} dòng / trang
+              {opt} {t('pagination.rowsPerPage')}
             </MenuItem>
           ))}
         </Select>
@@ -236,7 +250,7 @@ export default function EnhancedPagination({
             }}
           >
             <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.65)', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
-              Đến:
+              {t('pagination.goTo')}
             </Typography>
             <TextField
               size="small"
@@ -267,7 +281,7 @@ export default function EnhancedPagination({
                 },
               }}
             />
-            <Tooltip title={`Nhảy nhanh tới trang 1 - ${totalPages}`} arrow>
+            <Tooltip title={t('pagination.quickJumpTooltip', { totalPages })} arrow>
               <span>
                 <IconButton
                   size="small"

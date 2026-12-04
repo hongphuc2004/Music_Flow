@@ -21,6 +21,8 @@ if (!process.env.GEMINI_API_KEY || !process.env.JWT_SECRET) {
 
 const uploadRoute = require("./routes/upload.route");
 const songRoute = require("./routes/song.route");
+const albumRoute = require("./routes/album.route");
+const mvRoute = require("./routes/mv.route");
 const authRoute = require("./routes/auth.route");
 const topicRoute = require("./routes/topic.route");
 const playlistRoute = require("./routes/playlist.route");
@@ -209,6 +211,8 @@ app.get("/share/songs/:id", async (req, res) => {
 // routes
 app.use("/api/upload", uploadRoute);
 app.use("/api/songs", songRoute);
+app.use("/api/albums", albumRoute);
+app.use("/api/mvs", mvRoute);
 app.use("/api/auth", authRoute);
 app.use("/api/topics", topicRoute);
 app.use("/api/playlists", playlistRoute);

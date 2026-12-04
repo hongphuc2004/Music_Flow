@@ -144,6 +144,19 @@ function ArtistProfileDialog({
                 onChange={(event) => onAvatarFileChange(event.target.files?.[0] || null)}
               />
             </Button>
+            <TextField
+              label="Hoặc dán link ảnh đại diện (URL)"
+              value={form.avatarUrl || ''}
+              onChange={(event) => {
+                if (avatarFile) onAvatarFileChange(null);
+                onFieldChange('avatarUrl')(event);
+              }}
+              placeholder="https://..."
+              size="small"
+              fullWidth
+              sx={{ mt: 1.5 }}
+              InputProps={{ sx: { borderRadius: 2.5 } }}
+            />
           </Box>
 
           <TextField

@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Box,
   Button,
@@ -37,11 +38,12 @@ import {
   SecurityRounded,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientPlansApi, clientSubscriptionApi, clientUserApi } from '../../services/client/client.service';
+import { clientPlansApi, clientSubscriptionApi, clientUserApi } from '../../services/client.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import { useNavigate } from 'react-router-dom';
 
 function ClientPremium() {
+  const { t } = useTranslation();
   const { showToast } = useAppToast();
   const navigate = useNavigate();
 
@@ -259,7 +261,7 @@ function ClientPremium() {
   };
 
   return (
-    <ClientLayout title="MusicFlow Premium">
+    <ClientLayout title={t('premium.title')}>
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 18 }}>
           <CircularProgress size={38} color="secondary" />
@@ -307,10 +309,10 @@ function ClientPremium() {
                 </Box>
                 <Box>
                   <Typography variant="h6" fontWeight={850}>
-                    Nâng cấp trải nghiệm âm nhạc của bạn
+                    {t('premium.heroTitle')}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" fontWeight={500}>
-                    Mở khóa các đặc quyền tải nhạc, trò chuyện AI DJ không giới hạn chất lượng cao.
+                    {t('premium.heroSubtitle')}
                   </Typography>
                 </Box>
               </Stack>

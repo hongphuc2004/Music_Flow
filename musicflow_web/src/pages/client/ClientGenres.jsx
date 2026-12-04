@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Alert,
   Avatar,
@@ -37,12 +38,13 @@ import {
   RadioRounded as RadioIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientSongsApi, clientTopicsApi, clientPlaylistsApi, clientArtistApi } from '../../services/client/client.service';
+import { clientSongsApi, clientTopicsApi, clientPlaylistsApi, clientArtistApi } from '../../services/client.service';
 import { useClientPlayer } from '../../components/Layout/client/ClientPlayerProvider';
 import useAppToast from '../../components/common/js/useAppToast';
 import { scheduleIdleTask } from '../../utils/scheduleIdleTask';
 import ClientSongItem from '../../components/Layout/client/ClientSongItem';
 import ClientPlaylistCard from '../../components/Layout/client/ClientPlaylistCard';
+import PremiumBadge from '../../components/common/ui/PremiumBadge';
 import { getArtistPath } from '../../utils/shareUtil';
 
 const CAROUSEL_SLIDES = [
@@ -58,8 +60,8 @@ const CAROUSEL_SLIDES = [
   },
   {
     id: 'slide-edm',
-    title: 'EDM Không Gian & Bass Boost',
-    subtitle: 'Năng lượng bùng nổ cùng những giai điệu nhạc điện tử căng tràn sức sống vũ trụ.',
+    title: 'EDM Sôi Động & Bass Boost',
+    subtitle: 'Năng lượng bùng nổ cùng những giai điệu nhạc điện tử sôi động và cuốn hút.',
     image: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=1400&auto=format&fit=crop&q=80',
     gradient: 'linear-gradient(135deg, rgba(245, 158, 11, 0.85) 0%, rgba(239, 68, 68, 0.85) 50%, rgba(168, 85, 247, 0.85) 100%)',
     topicName: 'EDM',
@@ -69,7 +71,7 @@ const CAROUSEL_SLIDES = [
   },
   {
     id: 'slide-lofi',
-    title: 'Cosmic Chill Lofi Station',
+    title: 'Góc Nhỏ Lofi Chill Station',
     subtitle: 'Tập trung học tập và làm việc cùng những thanh âm lofi nhẹ nhàng, thư giãn đầu óc.',
     image: 'https://images.unsplash.com/photo-1518495973542-4542c06a5843?w=1400&auto=format&fit=crop&q=80',
     gradient: 'linear-gradient(135deg, rgba(6, 182, 212, 0.85) 0%, rgba(59, 130, 246, 0.85) 50%, rgba(99, 102, 241, 0.85) 100%)',
@@ -312,11 +314,11 @@ const GENRE_CAPSULES = [
   {
     id: 'edm',
     title: 'EDM Không Gian',
-    name: 'EDM Không Gian',
+    name: 'EDM Sôi Động',
     topicName: 'EDM',
     color: '#a855f7',
-    icon: '🌌',
-    desc: 'Năng lượng vũ trụ',
+    icon: '⚡',
+    desc: 'Giai điệu bùng cháy',
     query: 'EDM',
     image: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=1400&auto=format&fit=crop&q=80',
     gradient: 'linear-gradient(135deg, rgba(168, 85, 247, 0.85) 0%, rgba(236, 72, 153, 0.85) 100%)',
@@ -453,6 +455,7 @@ function getNextHotSongBatch(sourceSongs, usedSongKeys, currentSongs = [], limit
 }
 
 function ClientGenres() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { playSong, currentSong, isPlaying } = useClientPlayer();
   const { showToast } = useAppToast();
@@ -906,7 +909,7 @@ function ClientGenres() {
   }, [relatedArtists]);
 
   return (
-    <ClientLayout title="Chủ đề & Thể loại">
+    <ClientLayout title={t('genres.title')}>
       {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 3 }}>{error}</Alert>}
 
       {selectedTopic === null ? (
@@ -930,10 +933,10 @@ function ClientGenres() {
                 }}
               >
                 <ExploreIcon sx={{ color: '#00bcd4', fontSize: 32 }} />
-                Vũ Trụ Thể Loại & Sóng Âm Nhạc
+                {t('genres.featuredTopics')}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontWeight: 550 }}>
-                Khám phá thế giới âm thanh đa vũ trụ phân loại theo thể loại, quốc gia và tâm trạng.
+                {t('genres.subtitle')}
               </Typography>
             </Box>
 
@@ -945,7 +948,7 @@ function ClientGenres() {
                   onFocus={() => { if (query.trim() && suggestions.length) setShowSuggestions(true); }}
                   onChange={(event) => setQuery(event.target.value)}
                   onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); handleSearch(); } }}
-                  placeholder="Tìm thể loại, bài hát, ca sĩ..."
+                  placeholder={t('genres.searchGenrePlaceholder')}
                   fullWidth
                   InputProps={{
                     startAdornment: <SearchIcon sx={{ color: '#8c85ff', mr: 1, fontSize: 20 }} />,
@@ -1066,7 +1069,7 @@ function ClientGenres() {
           <Box>
             <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2.5 }}>
               <FireIcon sx={{ color: '#ec4899', fontSize: 26 }} />
-              <Typography sx={{ fontWeight: 900, fontSize: { xs: 20, sm: 23 }, letterSpacing: '-0.03em' }}>Trạm Sóng Nổi Bật</Typography>
+              <Typography sx={{ fontWeight: 900, fontSize: { xs: 20, sm: 23 }, letterSpacing: '-0.03em' }}>Thể Loại Nổi Bật</Typography>
             </Stack>
             <Grid container spacing={2.5}>
               {FEATURED_ITEMS.map((item) => (
@@ -1227,7 +1230,7 @@ function ClientGenres() {
               }}
             >
               <Typography sx={{ fontWeight: 900, fontSize: 20, mb: 2.5, letterSpacing: '-0.02em' }}>
-                🪐 Bản Đồ Thể Loại Đa Vũ Trụ ({topics.length} Chủ Đề)
+                Khám Phá Tất Cả Thể Loại ({topics.length} Chủ Đề)
               </Typography>
 
               <Grid container spacing={2}>
@@ -1463,7 +1466,7 @@ function ClientGenres() {
                         <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.35, borderRadius: '9999px', bgcolor: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.4)' }}>
                           <FireIcon sx={{ fontSize: 15, color: '#f59e0b' }} />
                           <Typography sx={{ fontSize: 11, fontWeight: 900, color: '#f59e0b' }}>
-                            #01 SPOTLIGHT THỂ LOẠI
+                            #01 BÀI HÁT TIÊU BIỂU
                           </Typography>
                         </Box>
                         <Chip
@@ -1555,7 +1558,7 @@ function ClientGenres() {
                             <Stack direction="row" spacing={1.25} alignItems="center">
                               <MusicIcon sx={{ color: '#00e5ff', fontSize: 24 }} />
                               <Typography sx={{ fontWeight: 900, fontSize: 20, letterSpacing: '-0.02em' }}>
-                                Dòng Chảy Tác Phẩm Tiêu Biểu
+                                Danh Sách Bài Hát Tiêu Biểu
                               </Typography>
                             </Stack>
                             <Button
@@ -1614,9 +1617,12 @@ function ClientGenres() {
                                       sx={{ width: 44, height: 44, borderRadius: '10px' }}
                                     />
                                     <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                                      <Typography variant="body2" sx={{ fontWeight: 800, color: isCur ? '#00e5ff' : 'inherit' }} noWrap>
-                                        {song.title}
-                                      </Typography>
+                                      <Stack direction="row" alignItems="center" spacing={0.8} sx={{ minWidth: 0 }}>
+                                        <Typography variant="body2" sx={{ fontWeight: 800, color: isCur ? '#00e5ff' : 'inherit', minWidth: 0, flexShrink: 1 }} noWrap>
+                                          {song.title}
+                                        </Typography>
+                                        {Boolean(song.isPremium) && <PremiumBadge sx={{ flexShrink: 0 }} />}
+                                      </Stack>
                                       <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }} noWrap display="block">
                                         {Array.isArray(song.artists) ? song.artists.map(a => a?.name).filter(Boolean).join(', ') : (song.artistText || 'Nhiều nghệ sĩ')}
                                       </Typography>
@@ -1804,7 +1810,7 @@ function ClientGenres() {
                       <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2 }}>
                         <RadioIcon sx={{ color: '#6366f1', fontSize: 24 }} />
                         <Typography sx={{ fontWeight: 900, fontSize: 20, letterSpacing: '-0.02em' }}>
-                          Hành Tinh Nghệ Sĩ Thuộc Thể Loại
+                          Nghệ Sĩ Nổi Bật Thuộc Thể Loại
                         </Typography>
                       </Stack>
                       <Grid container spacing={2}>

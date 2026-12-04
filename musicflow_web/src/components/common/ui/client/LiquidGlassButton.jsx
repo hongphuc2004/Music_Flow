@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import PropTypes from 'prop-types';
-import '../css/LiquidGlassButton.css';
+import '../../css/LiquidGlassButton.css';
 
 export default function LiquidGlassButton({
   isFollowing = false,

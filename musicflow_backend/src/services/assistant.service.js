@@ -1077,7 +1077,18 @@ class AssistantService {
       const matchedArtists = await findMatchedArtists(targetArtist);
 
       if (matchedArtists.length > 0) {
-        const songsList = await findSongsByArtists(matchedArtists, 15);
+        const rawSongs = await findSongsByArtists(matchedArtists, 30);
+        // Deduplicate songs by title to avoid listing the same track multiple times
+        const seenTitles = new Set();
+        const songsList = [];
+        for (const s of rawSongs) {
+          const normTitle = (s.title || "").trim().toLowerCase();
+          if (!seenTitles.has(normTitle)) {
+            seenTitles.add(normTitle);
+            songsList.push(s);
+          }
+          if (songsList.length >= 15) break;
+        }
         const artistNameStr = matchedArtists[0].name;
 
         if (songsList.length > 0) {
@@ -1092,8 +1103,8 @@ class AssistantService {
             songs = [firstSong];
             metadata = { type: "play_song_artist", artistId: matchedArtists[0]._id, songId: firstSong._id, songs: songsList, artist: artistNameStr };
           } else {
-            const titles = songsList.slice(0, 5).map((s, idx) => `${idx + 1}. ${s.title}`).join("\n");
-            assistantText = `Trong thư viện MusicFlow hiện có ${songsList.length} ca khúc của ca sĩ ${artistNameStr}:\n\n${titles}\n\nBạn muốn nghe bài nào trong các bài này? Bạn có thể bảo mình "phát bài đầu tiên" nhé! 🎵`;
+            const titles = songsList.map((s, idx) => `${idx + 1}. ${s.title}`).join("\n");
+            assistantText = `Trong thư viện MusicFlow hiện có ${songsList.length} ca khúc của ca sĩ ${artistNameStr}:\n\n${titles}\n\nBạn muốn nghe bài nào trong các bài này? Bạn có thể bảo mình "phát bài đầu tiên" hoặc nói tên bài nhé! 🎵`;
             clientActions.push({
               type: "SHOW_SEARCH_RESULTS",
               payload: { query: artistNameStr, songs: songsList },

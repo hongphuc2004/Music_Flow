@@ -9,7 +9,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  TablePagination,
   TableSortLabel,
   IconButton,
   Avatar,
@@ -62,7 +61,7 @@ import {
 } from '@mui/icons-material';
 
 import { Layout } from '../../components/Layout';
-import { songsApi, topicsApi, accountsApi } from '../../services/admin/admin.service';
+import { songsApi, topicsApi, accountsApi } from '../../services/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import ArtistLyricsDialog from '../artist/ArtistLyricsDialog';
 import FileUploader from '../../components/common/ui/FileUploader';

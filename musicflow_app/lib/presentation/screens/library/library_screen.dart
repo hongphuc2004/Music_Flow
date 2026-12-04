@@ -331,8 +331,8 @@ class LibraryScreenState extends State<LibraryScreen> {
       _MenuData(
         icon: Icons.playlist_play_rounded,
         color: AppColors.secondary,
-        title: 'Playlists',
-        subtitle: _playlists.isNotEmpty ? '${_playlists.length} playlist' : '0 playlist',
+        title: 'Danh sách phát',
+        subtitle: _playlists.isNotEmpty ? '${_playlists.length} danh sách' : '0 danh sách',
         onTap: _openPlaylists,
       ),
       _MenuData(

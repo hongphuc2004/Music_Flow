@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Alert,
   Avatar,
@@ -30,17 +31,18 @@ import {
   WhatshotRounded as FireIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientSongsApi } from '../../services/client/client.service';
+import { clientSongsApi } from '../../services/client.service';
 import { useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';
 import { getArtistPath } from '../../utils/shareUtil';
 
-const PERIODS = ['Today', 'This Week', 'This Month'];
 const PERIOD_VALUES = ['today', 'week', 'month'];
 
 export default function ClientRankings() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
+  const periods = [t('rankings.today'), t('rankings.thisWeek'), t('rankings.thisMonth')];
   const { playSong } = useClientPlayerActions();
   const [rankedSongsWithTrends, setRankedSongsWithTrends] = useState([]);
   const [trendingArtists, setTrendingArtists] = useState([]);
@@ -103,7 +105,7 @@ export default function ClientRankings() {
 
     setIsReplaying(true);
     // Start from the furthest history
-    let currentStep = PERIODS.length - 1;
+    let currentStep = periods.length - 1;
     setActivePeriod(currentStep);
 
     replayTimer.current = setInterval(() => {
@@ -180,7 +182,7 @@ export default function ClientRankings() {
   };
 
   return (
-    <ClientLayout title="Bảng xếp hạng MusicFlow">
+    <ClientLayout title={t('rankings.title')}>
       {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 3 }}>{error}</Alert>}
 
       {loading ? (
@@ -197,7 +199,7 @@ export default function ClientRankings() {
               {/* ── 1. HERO TOP 3 PODIUM ── */}
               <Box>
                 <Typography variant="h5" sx={{ fontWeight: 900, mb: 3, letterSpacing: '-0.5px' }}>
-                  Top Bảng Xếp Hạng
+                  {t('rankings.topCharts')}
                 </Typography>
 
                 <Grid container spacing={2.5} alignItems="flex-end" sx={{ px: { xs: 0, md: 3 } }}>
@@ -420,7 +422,7 @@ export default function ClientRankings() {
                         },
                       }}
                     >
-                      {PERIODS.map((p) => (
+                      {periods.map((p) => (
                         <Tab key={p} label={p} />
                       ))}
                     </Tabs>
@@ -449,7 +451,7 @@ export default function ClientRankings() {
                         } : {}),
                       }}
                     >
-                      {isReplaying ? 'Dừng phát' : 'Rank Replay'}
+                      {isReplaying ? t('rankings.stopReplay') : t('rankings.rankReplay')}
                     </Button>
 
                     <Button
@@ -469,7 +471,7 @@ export default function ClientRankings() {
                         },
                       }}
                     >
-                      Phát tất cả
+                      {t('rankings.playAll')}
                     </Button>
                   </Stack>
                 </Stack>
@@ -477,7 +479,7 @@ export default function ClientRankings() {
                 {isReplaying && (
                   <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 2, justifyContent: 'center' }}>
                     <Typography variant="caption" sx={{ color: '#7c3aed', fontWeight: 900, letterSpacing: '1px', animation: 'blink 1s infinite' }}>
-                      ● ĐANG PHÁT LẠI LỊCH SỬ BIẾN ĐỘNG BXH... ({PERIODS[activePeriod]})
+                      ● ĐANG PHÁT LẠI LỊCH SỬ BIẾN ĐỘNG BXH... ({periods[activePeriod]})
                     </Typography>
                     <style>{`
                       @keyframes blink {
@@ -499,6 +501,7 @@ export default function ClientRankings() {
                   {remainingSongs.map((song) => (
                     <Paper
                       key={song._id}
+                      className="mf-song-row"
                       variant="outlined"
                       sx={{
                         p: 1.5,
@@ -605,6 +608,7 @@ export default function ClientRankings() {
                         <Box onClick={(e) => e.stopPropagation()}>
                           <ClientSongMoreMenu
                             song={song}
+                            showDurationOnRest
                             buttonSx={{
                               color: 'text.secondary',
                               '&:hover': {
@@ -636,7 +640,7 @@ export default function ClientRankings() {
               <Box>
                 <Typography variant="h6" sx={{ fontWeight: 900, mb: 2, letterSpacing: '-0.3px', display: 'flex', alignItems: 'center', gap: 1 }}>
                   <FireIcon sx={{ color: '#f57c00', fontSize: 20 }} />
-                  Nghệ sĩ thịnh hành
+                  {t('rankings.featuredArtists')}
                 </Typography>
 
                 <Stack spacing={2}>
@@ -700,7 +704,7 @@ export default function ClientRankings() {
               <Box>
                 <Typography variant="h6" sx={{ fontWeight: 900, mb: 2, letterSpacing: '-0.3px', display: 'flex', alignItems: 'center', gap: 1 }}>
                   <SparklesIcon sx={{ color: '#7c3aed', fontSize: 20 }} />
-                  Bài hát mới phát hành
+                  {t('rankings.newReleases')}
                 </Typography>
 
                 <Stack spacing={2}>

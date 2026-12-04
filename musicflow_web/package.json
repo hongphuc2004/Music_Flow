@@ -15,8 +15,10 @@
     "@mui/icons-material": "^7.3.9",
     "@mui/material": "^7.3.9",
     "axios": "^1.13.6",
+    "i18next": "^27.2.9",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-i18next": "^18.0.3",
     "react-router-dom": "^7.13.1"
   },
   "devDependencies": {

@@ -27,10 +27,10 @@ import {
   AutoAwesomeRounded as SparklesIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientSongsApi, clientFavoritesApi } from '../../services/client/client.service';
+import { clientSongsApi, clientFavoritesApi } from '../../services/client.service';
 import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
-import ShareSongModal from '../../components/common/ui/ShareSongModal';
-import HeartFavoriteButton from '../../components/common/ui/HeartFavoriteButton';
+import ShareSongModal from '../../components/common/ui/client/ShareSongModal';
+import HeartFavoriteButton from '../../components/common/ui/client/HeartFavoriteButton';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
 import useAppToast from '../../components/common/js/useAppToast';
@@ -572,7 +572,7 @@ export default function ClientSongDetail() {
                   </Button>
 
                   {/* More Menu */}
-                  <ClientSongMoreMenu song={song} />
+                  <ClientSongMoreMenu song={song} showFavoriteButton={false} />
                 </Stack>
               </Stack>
             </Grid>

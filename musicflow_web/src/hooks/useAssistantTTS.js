@@ -16,8 +16,9 @@ export default function useAssistantTTS() {
   const [speakingMessageId, setSpeakingMessageId] = useState(null);
   const [autoTTS, setAutoTTS] = useState(() => {
     try {
-      const saved = localStorage.getItem('musicflow_assistant_auto_tts');
-      return saved !== null ? saved === 'true' : true; // Mặc định BẬT để AI trò chuyện tự nhiên
+      const saved = localStorage.getItem('musicflow_assistant_auto_tts_enabled');
+      if (saved !== null) return saved === 'true';
+      return true; // Mặc định BẬT: gửi yêu cầu xong AI tự động nói lại bằng voice
     } catch {
       return true;
     }
@@ -55,18 +56,6 @@ export default function useAssistantTTS() {
     };
   }, [duckAudio]);
 
-  const toggleAutoTTS = useCallback(() => {
-    setAutoTTS((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('musicflow_assistant_auto_tts', String(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }, []);
-
   const stop = useCallback(() => {
     if (audioRef.current) {
       audioRef.current.pause();
@@ -76,6 +65,22 @@ export default function useAssistantTTS() {
     setSpeakingMessageId(null);
     duckAudio?.(false);
   }, [duckAudio]);
+
+  const toggleAutoTTS = useCallback(() => {
+    setAutoTTS((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('musicflow_assistant_auto_tts_enabled', String(next));
+        localStorage.setItem('musicflow_assistant_auto_tts', String(next));
+      } catch {
+        // ignore
+      }
+      if (!next) {
+        stop();
+      }
+      return next;
+    });
+  }, [stop]);
 
   const speak = useCallback((text, messageId = null) => {
     if (!text || typeof text !== 'string') return;

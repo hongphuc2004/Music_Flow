@@ -145,7 +145,7 @@ class HomeMoodFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moods = ['🎯 Tất cả', '🌿 Chill', '🔥 Hype', '⚡ Focus', '🎸 Acoustic', '💤 Sleep'];
+    final moods = ['🎯 Tất cả', '🌿 Thư giãn', '🔥 Sôi động', '⚡ Tập trung', '🎸 Mộc mạc', '💤 Ngủ ngon'];
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SizedBox(
@@ -490,7 +490,7 @@ class _HeroCard extends StatelessWidget {
                                 color: HomePalette.textPrimary(context).withValues(alpha: 0.8),
                               ),
                               label: Text(
-                                'Mix gợi ý',
+                                'Trộn bài gợi ý',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: HomePalette.textPrimary(context),
@@ -564,8 +564,8 @@ class HomeQuickActions extends StatelessWidget {
         Expanded(
           child: _QuickActionCard(
             icon: Icons.library_music_rounded,
-            title: 'Playlists',
-            subtitle: '$playlistCount album',
+            title: 'Danh sách phát',
+            subtitle: '$playlistCount tuyển tập',
             color: HomePalette.secondary,
             onTap: playlistCount == 0 ? null : onOpenPlaylists,
           ),
@@ -574,7 +574,7 @@ class HomeQuickActions extends StatelessWidget {
         Expanded(
           child: _QuickActionCard(
             icon: Icons.auto_awesome_motion_rounded,
-            title: 'Mix bộ lọc',
+            title: 'Gợi ý chọn lọc',
             subtitle: '$recommendedCount bài',
             color: const Color(0xFFFF8A5B),
             onTap: recommendedCount == 0 ? null : onPlayRecommended,
@@ -741,7 +741,7 @@ class HomeAiDjBanner extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                'AI DJ CHAT & VOICE',
+                                'TRỢ LÝ AI DJ',
                                 style: TextStyle(
                                   color: isDark ? Colors.white : const Color(0xFF6C63FF),
                                   fontSize: 9,
@@ -756,7 +756,7 @@ class HomeAiDjBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Tạo playlist theo tâm trạng cùng Gemini AI',
+                      'Tạo danh sách phát theo cảm xúc cùng Gemini AI',
                       style: TextStyle(
                         color: isDark ? Colors.white : const Color(0xFF1A202C),
                         fontSize: 16,

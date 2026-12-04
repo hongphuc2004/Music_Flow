@@ -5,7 +5,7 @@ import WorkspacePremiumRoundedIcon from '@mui/icons-material/WorkspacePremiumRou
 import CampaignRoundedIcon from '@mui/icons-material/CampaignRounded';
 import { useNavigate } from 'react-router-dom';
 import { useClientPlayer, useClientPlayerActions } from './ClientPlayerProvider';
-import { clientAdsApi } from '../../../services/client/client.service';
+import { clientAdsApi } from '../../../services/client.service';
 
 /**
  * Overlay thông báo và tương tác Quảng Cáo âm thanh.

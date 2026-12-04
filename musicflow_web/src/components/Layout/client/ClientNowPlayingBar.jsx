@@ -19,16 +19,17 @@ import ShareIcon from '@mui/icons-material/ShareRounded';
 import QueueIcon from '@mui/icons-material/QueueMusicRounded';
 import KaraokeIcon from '@mui/icons-material/MicRounded';
 import { useClientPlayer } from './ClientPlayerProvider';
-import { clientFavoritesApi, clientSongsApi, clientCommentsApi } from '../../../services/client/client.service';
+import { clientFavoritesApi, clientSongsApi, clientCommentsApi } from '../../../services/client.service';
 import useAppToast from '../../../components/common/js/useAppToast';
 import { useNavigate } from 'react-router-dom';
-import ShareSongModal from '../../common/ui/ShareSongModal';
-import HeartFavoriteButton from '../../common/ui/HeartFavoriteButton';
+import ShareSongModal from '../../common/ui/client/ShareSongModal';
+import HeartFavoriteButton from '../../common/ui/client/HeartFavoriteButton';
 import { getOptimizedImageUrl } from '../../../utils/imageUtil';
 import PremiumBadge from '../../common/ui/PremiumBadge';
 import PremiumRequiredDialog from './PremiumRequiredDialog';
-import PreviewDurationMarker from '../../common/ui/PreviewDurationMarker';
-import MorphingPlayButton from '../../common/ui/MorphingPlayButton';
+import PreviewDurationMarker from '../../common/ui/client/PreviewDurationMarker';
+import MorphingPlayButton from '../../common/ui/client/MorphingPlayButton';
+import { useLanguage } from '../../../context/LanguageContext';
 
 
 function formatDuration(seconds) {
@@ -48,6 +49,7 @@ function ClientNowPlayingBar({
   setCommentCount,
 }) {
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
   const [favorite, setFavorite] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [scrubTime, setScrubTime] = useState(null);
@@ -474,7 +476,7 @@ function ClientNowPlayingBar({
         </Stack>
 
         <Stack direction="row" alignItems="center" spacing={1.1} sx={{ display: { xs: 'none', md: 'flex' }, ml: { xs: 0, md: '105px' } }}>
-          <Tooltip title={favorite ? "Bỏ yêu thích" : "Thêm vào yêu thích"} arrow>
+          <Tooltip title={favorite ? t('player.removeFavorite', 'Bỏ yêu thích') : t('player.addFavorite', 'Thêm vào yêu thích')} arrow>
             <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center' }}>
               <HeartFavoriteButton
                 checked={favorite}
@@ -486,7 +488,7 @@ function ClientNowPlayingBar({
             </Box>
           </Tooltip>
 
-          <Tooltip title="Tải bài hát về máy" arrow>
+          <Tooltip title={t('player.download', 'Tải bài hát về máy')} arrow>
             <IconButton
               size="small"
               onClick={handleDownload}
@@ -500,7 +502,7 @@ function ClientNowPlayingBar({
             </IconButton>
           </Tooltip>
 
-          <Tooltip title="Chia sẻ bài hát" arrow>
+          <Tooltip title={t('player.share', 'Chia sẻ bài hát')} arrow>
             <IconButton
               size="small"
               onClick={() => setShareOpen(true)}
@@ -514,7 +516,7 @@ function ClientNowPlayingBar({
             </IconButton>
           </Tooltip>
 
-          <Tooltip title="Bình luận & Thảo luận" arrow>
+          <Tooltip title={t('player.comments', 'Bình luận & Thảo luận')} arrow>
             <IconButton
               size="small"
               onClick={onToggleComments}
@@ -543,7 +545,7 @@ function ClientNowPlayingBar({
           </Tooltip>
 
           {/* Nút mở Danh sách đang phát (Queue) */}
-          <Tooltip title="Danh sách đang phát" arrow>
+          <Tooltip title={t('player.queue', 'Danh sách đang phát')} arrow>
             <IconButton
               size="small"
               onClick={onToggleQueue}
@@ -573,7 +575,7 @@ function ClientNowPlayingBar({
           </Tooltip>
 
           {/* Nút Chế độ Karaoke (Enhanced OOPS) */}
-          <Tooltip title={isKaraokeMode ? "Tắt chế độ Karaoke (Nghe bản gốc)" : "Bật Karaoke (Tách giọng ca sĩ tức thì)"} arrow>
+          <Tooltip title={isKaraokeMode ? t('player.karaokeOff', 'Tắt chế độ Karaoke (Nghe bản gốc)') : t('player.karaokeOn', 'Bật Karaoke (Tách giọng ca sĩ tức thì)')} arrow>
             <IconButton
               size="small"
               onClick={toggleKaraokeMode}
@@ -595,7 +597,7 @@ function ClientNowPlayingBar({
           </Tooltip>
 
           {/* Hi-Res Lossless Quality Selector */}
-          <Tooltip title="Tùy chọn chất lượng âm thanh" arrow>
+          <Tooltip title={t('player.soundQuality', 'Tùy chọn chất lượng âm thanh')} arrow>
             <Button
               size="small"
               onClick={handleQualityMenuOpen}
@@ -650,7 +652,7 @@ function ClientNowPlayingBar({
             spacing={{ xs: 0.5, sm: 1, md: 1.2 }}
             sx={{ mb: 0.8 }}
           >
-            <Tooltip title={shuffle ? "Tắt phát ngẫu nhiên" : "Bật phát ngẫu nhiên"} arrow>
+            <Tooltip title={shuffle ? t('player.shuffleOn', 'Tắt phát ngẫu nhiên') : t('player.shuffleOff', 'Bật phát ngẫu nhiên')} arrow>
               <IconButton
                 size="small"
                 onClick={handleToggleShuffle}
@@ -665,7 +667,7 @@ function ClientNowPlayingBar({
               </IconButton>
             </Tooltip>
 
-            <Tooltip title="Bài trước" arrow>
+            <Tooltip title={t('player.previous', 'Bài trước')} arrow>
               <IconButton
                 size="small"
                 sx={{
@@ -679,7 +681,7 @@ function ClientNowPlayingBar({
               </IconButton>
             </Tooltip>
 
-            <Tooltip title={isPlaying ? "Tạm dừng" : "Phát nhạc"} arrow>
+            <Tooltip title={isPlaying ? t('player.pause', 'Tạm dừng') : t('player.play', 'Phát nhạc')} arrow>
               <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                 <MorphingPlayButton
                   isPlaying={isPlaying}
@@ -692,7 +694,7 @@ function ClientNowPlayingBar({
               </Box>
             </Tooltip>
 
-            <Tooltip title="Bài tiếp theo" arrow>
+            <Tooltip title={t('player.next', 'Bài tiếp theo')} arrow>
               <IconButton
                 size="small"
                 sx={{
@@ -706,7 +708,7 @@ function ClientNowPlayingBar({
               </IconButton>
             </Tooltip>
 
-            <Tooltip title={repeatMode === 'one' ? "Lặp lại 1 bài" : repeatMode === 'all' ? "Lặp lại toàn bộ" : "Bật lặp lại"} arrow>
+            <Tooltip title={repeatMode === 'one' ? t('player.repeatOne', 'Lặp lại một bài') : repeatMode === 'all' ? t('player.repeatAll', 'Lặp lại toàn bộ') : t('player.repeatOff', 'Lặp lại: Tắt')} arrow>
               <IconButton
                 size="small"
                 onClick={handleCycleRepeat}

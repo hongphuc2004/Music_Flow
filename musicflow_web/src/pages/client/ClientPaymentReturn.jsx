@@ -13,7 +13,7 @@ import {
   ErrorOutlineRounded as ErrorIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientSubscriptionApi } from '../../services/client/client.service';
+import { clientSubscriptionApi } from '../../services/client.service';
 import useAppToast from '../../components/common/js/useAppToast';
 
 function ClientPaymentReturn() {

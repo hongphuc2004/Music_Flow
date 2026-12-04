@@ -278,13 +278,15 @@ export const resetPassword = async ({ resetToken, newPassword, confirmPassword }
 };
 
 // Re-export services for backwards compatibility
-export { authApi, statsApi, accountsApi, songsApi, playlistsApi, topicsApi } from './admin/admin.service';
-export { artistApi } from './artist/artist.service';
+export { authApi, statsApi, accountsApi, songsApi, playlistsApi, topicsApi } from './admin.service';
+export { artistApi } from './artist.service';
 export {
   clientAuthApi,
   clientSongsApi,
   clientFavoritesApi,
   clientPlaylistsApi,
+  clientAlbumsApi,
+  clientMvsApi,
   clientTopicsApi,
   clientArtistApi,
   clientAiApi,
@@ -292,7 +294,7 @@ export {
   clientUserApi,
   clientCommentsApi,
   resolveSongStreamUrl
-} from './client/client.service';
+} from './client.service';
 
 export default api;
 

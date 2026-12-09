@@ -11,12 +11,14 @@ import ClientQueueDrawer from './ClientQueueDrawer';
 import ClientAdInterruptionOverlay from './ClientAdInterruptionOverlay';
 import ClientAdPromoModal from '../../common/ui/client/ClientAdPromoModal';
 import { useClientPlayer } from './ClientPlayerProvider';
+import { useLanguage } from '../../../context/LanguageContext';
 import { clientSongsApi } from '../../../services/client.service';
 
 const drawerWidth = 260;
 const collapsedDrawerWidth = 76;
 
 function ClientLayout({ children, title }) {
+  const { t } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(
     () => localStorage.getItem('musicflow-client-sidebar-open') !== 'false'
@@ -33,22 +35,22 @@ function ClientLayout({ children, title }) {
   const currentSong = playerCtx?.currentSong;
 
   const titleByPath = {
-    '/': 'Trang chủ',
-    '/home': 'Trang chủ',
-    '/discover': 'Khám Phá',
-    '/library': 'Thư Viện',
-    '/favorites': 'Yêu Thích',
-    '/genres': 'Chủ Đề & Thể Loại',
-    '/rankings': 'Bảng Xếp Hạng',
-    '/ai-mood': 'AI Mood DJ',
-    '/profile': 'Tài Khoản',
-    '/premium': 'Gói Premium',
-    '/client/home': 'Trang chủ',
-    '/client/discover': 'Khám Phá',
-    '/client/library': 'Thư Viện',
-    '/client/genres': 'Chủ Đề & Thể Loại',
-    '/client/rankings': 'Bảng Xếp Hạng',
-    '/client/profile': 'Tài Khoản',
+    '/': t('nav.home', 'Trang chủ'),
+    '/home': t('nav.home', 'Trang chủ'),
+    '/discover': t('nav.discover', 'Khám Phá'),
+    '/library': t('nav.library', 'Thư Viện'),
+    '/favorites': t('nav.favorites', 'Yêu Thích'),
+    '/genres': t('nav.genres', 'Chủ Đề & Thể Loại'),
+    '/rankings': t('nav.rankings', 'Bảng Xếp Hạng'),
+    '/ai-mood': t('nav.aiMood', 'AI Mood DJ'),
+    '/profile': t('nav.profile', 'Tài Khoản'),
+    '/premium': t('nav.premium', 'Gói Premium'),
+    '/client/home': t('nav.home', 'Trang chủ'),
+    '/client/discover': t('nav.discover', 'Khám Phá'),
+    '/client/library': t('nav.library', 'Thư Viện'),
+    '/client/genres': t('nav.genres', 'Chủ Đề & Thể Loại'),
+    '/client/rankings': t('nav.rankings', 'Bảng Xếp Hạng'),
+    '/client/profile': t('nav.profile', 'Tài Khoản'),
   };
 
   const resolvedTitle = titleByPath[location.pathname] || title || 'MusicFlow';

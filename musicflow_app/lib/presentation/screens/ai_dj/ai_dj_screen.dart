@@ -387,7 +387,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
       builder: (context) => Container(
         padding: const EdgeInsets.all(24),
         decoration: const BoxDecoration(
-          color: Color(0xFF1E1435),
+          color: Color(0xFF1B233D),
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
@@ -405,12 +405,12 @@ class _AiDjScreenState extends State<AiDjScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF8B5CF6).withOpacity(0.18),
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.18),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.smart_toy_rounded,
-                color: Color(0xFF8B5CF6),
+                color: Color(0xFF38BDF8),
                 size: 38,
               ),
             ),
@@ -447,7 +447,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
                   );
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: const Color(0xFF06B6D4),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -666,8 +666,8 @@ class _AiDjScreenState extends State<AiDjScreen> {
               size: 16,
               color: selected ? Colors.white : (isDark ? Colors.white54 : Colors.black45),
             ),
-            selectedColor: AppColors.secondary.withValues(alpha: 0.35),
-            backgroundColor: isDark ? const Color(0xFF1B162E) : Colors.white,
+            selectedColor: const Color(0xFF06B6D4).withValues(alpha: 0.28),
+            backgroundColor: isDark ? const Color(0xFF1B233D) : Colors.white,
             labelStyle: TextStyle(
               color: selected
                   ? (isDark ? Colors.white : AppColors.lightTextPrimary)
@@ -677,7 +677,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
               side: BorderSide(
-                color: selected ? AppColors.secondary : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                color: selected ? const Color(0xFF38BDF8) : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
               ),
             ),
           );
@@ -818,8 +818,13 @@ class _AiDjScreenState extends State<AiDjScreen> {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
           decoration: BoxDecoration(
             color: isUser
-                ? AppColors.primary
-                : (isDark ? const Color(0xFF1B162E) : Colors.white),
+                ? null
+                : (isDark ? const Color(0xFF1B233D) : Colors.white),
+            gradient: isUser
+                ? const LinearGradient(
+                    colors: [Color(0xFF06B6D4), AppColors.primary],
+                  )
+                : null,
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(16),
               topRight: const Radius.circular(16),
@@ -829,11 +834,11 @@ class _AiDjScreenState extends State<AiDjScreen> {
             border: isUser
                 ? null
                 : Border.all(
-                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.28) : AppColors.lightBorder,
                   ),
             boxShadow: [
               BoxShadow(
-                color: (isUser ? AppColors.primary : Colors.black).withValues(alpha: isDark ? 0.25 : 0.06),
+                color: (isUser ? const Color(0xFF06B6D4) : Colors.black).withValues(alpha: isDark ? 0.25 : 0.06),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),
@@ -861,16 +866,16 @@ class _AiDjScreenState extends State<AiDjScreen> {
       margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1B162E) : Colors.white,
+        color: isDark ? const Color(0xFF1B233D) : Colors.white,
         borderRadius: AppRadius.mediumBorder,
         border: Border.all(
           color: isFallback
               ? Colors.amber.withValues(alpha: 0.4)
-              : AppColors.primary.withValues(alpha: 0.35),
+              : const Color(0xFF38BDF8).withValues(alpha: 0.32),
         ),
         boxShadow: [
           BoxShadow(
-            color: (isFallback ? Colors.amber : AppColors.primary).withValues(alpha: isDark ? 0.15 : 0.08),
+            color: (isFallback ? Colors.amber : const Color(0xFF06B6D4)).withValues(alpha: isDark ? 0.16 : 0.08),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -883,7 +888,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
             children: [
               Icon(
                 Icons.auto_awesome_rounded,
-                color: isFallback ? Colors.amber : AppColors.primary,
+                color: isFallback ? Colors.amber : const Color(0xFF38BDF8),
                 size: 20,
               ),
               const SizedBox(width: 8),
@@ -901,7 +906,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
                 height: 32,
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [AppColors.primary, AppColors.secondary],
+                    colors: [Color(0xFF06B6D4), AppColors.primary],
                   ),
                   shape: BoxShape.circle,
                 ),
@@ -983,7 +988,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
                       child: Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(30),
-                          boxShadow: _isLoading ? null : AppShadows.neonGlow(AppColors.primary),
+                          boxShadow: _isLoading ? null : AppShadows.neonGlow(const Color(0xFF06B6D4)),
                         ),
                         child: TextField(
                           controller: _promptController,
@@ -995,12 +1000,12 @@ class _AiDjScreenState extends State<AiDjScreen> {
                               color: isDark ? AppColors.darkTextSecondary.withValues(alpha: 0.6) : AppColors.lightTextSecondary.withValues(alpha: 0.6),
                             ),
                             filled: true,
-                            fillColor: isDark ? const Color(0xFF1B162E) : Colors.white,
+                            fillColor: isDark ? const Color(0xFF1B233D) : Colors.white,
                             contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(30),
                               borderSide: BorderSide(
-                                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                                color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.3) : AppColors.lightBorder,
                               ),
                             ),
                             disabledBorder: OutlineInputBorder(
@@ -1012,7 +1017,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(30),
                               borderSide: const BorderSide(
-                                color: AppColors.primary,
+                                color: Color(0xFF22D3EE),
                                 width: 1.5,
                               ),
                             ),
@@ -1022,7 +1027,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
                                 IconButton(
                                   icon: const Icon(
                                     Icons.mic_rounded,
-                                    color: AppColors.secondary,
+                                    color: Color(0xFF38BDF8),
                                   ),
                                   tooltip: 'Trợ lý giọng nói AI',
                                   onPressed: _isLoading ? null : _openVoiceAiDjModal,
@@ -1031,7 +1036,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
                                 IconButton(
                                   icon: Icon(
                                     _isLoading ? Icons.hourglass_empty_rounded : Icons.send_rounded,
-                                    color: _isLoading ? AppColors.darkTextSecondary : AppColors.primary,
+                                    color: _isLoading ? AppColors.darkTextSecondary : const Color(0xFF06B6D4),
                                   ),
                                   onPressed: _isLoading ? null : _fetchAiPlaylist,
                                 ),

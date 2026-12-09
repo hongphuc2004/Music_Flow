@@ -8,8 +8,10 @@ import {
 } from '@mui/icons-material';
 import { useClientPlayer } from './ClientPlayerProvider';
 import PremiumBadge from '../../common/ui/PremiumBadge';
+import { useLanguage } from '../../../context/LanguageContext';
 
 function ClientQueueDrawer({ open, onClose, fallbackQueue = [] }) {
+  const { t } = useLanguage();
   const { currentSong, queue, isPlaying, playSong } = useClientPlayer();
 
   const displayQueue = Array.isArray(queue) && queue.length > 0 ? queue : (Array.isArray(fallbackQueue) ? fallbackQueue : []);
@@ -55,7 +57,7 @@ function ClientQueueDrawer({ open, onClose, fallbackQueue = [] }) {
           <Stack direction="row" spacing={1} alignItems="center">
             <QueueMusicIcon sx={{ color: '#14b8a6' }} />
             <Typography variant="h6" fontWeight={700} color="#fff">
-              Danh sách phát ({displayQueue.length})
+              {t('queue.title', { defaultValue: 'Danh sách phát ({{count}})', count: displayQueue.length })}
             </Typography>
           </Stack>
           <IconButton onClick={onClose} sx={{ color: 'rgba(255, 255, 255, 0.6)' }}>
@@ -81,7 +83,7 @@ function ClientQueueDrawer({ open, onClose, fallbackQueue = [] }) {
         {displayQueue.length === 0 ? (
           <Box sx={{ textAlign: 'center', py: 8, px: 2 }}>
             <Typography variant="body2" sx={{ color: 'rgba(255, 255, 255, 0.45)' }}>
-              Danh sách phát trống. Hãy chọn một bài hát để bắt đầu!
+              {t('queue.empty', 'Danh sách phát trống. Hãy chọn một bài hát để bắt đầu!')}
             </Typography>
           </Box>
         ) : (
@@ -206,7 +208,7 @@ function ClientQueueDrawer({ open, onClose, fallbackQueue = [] }) {
                   >
                     {Array.isArray(song.artists)
                       ? song.artists.map((artist) => artist?.name).filter(Boolean).join(', ')
-                      : song.artistText || 'Unknown artist'}
+                      : song.artistText || t('queue.unknownArtist', 'Nghệ sĩ không rõ')}
                   </Typography>
                 </Box>
 

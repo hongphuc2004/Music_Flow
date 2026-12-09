@@ -15,8 +15,10 @@ import {
 import ClientLayout from '../../components/Layout/client/ClientLayout';
 import { clientSubscriptionApi } from '../../services/client.service';
 import useAppToast from '../../components/common/js/useAppToast';
+import { useLanguage } from '../../context/LanguageContext';
 
 function ClientPaymentReturn() {
+  const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useAppToast();
@@ -44,8 +46,8 @@ function ClientPaymentReturn() {
           setSuccess(true);
           const isArtist = Boolean(response.data.data?.artist || localStorage.getItem('role') === 'artist');
           setMessage(isArtist 
-            ? 'Tài khoản của bạn đã được nâng cấp lên Artist Studio Pro thành công!' 
-            : 'Tài khoản của bạn đã được nâng cấp lên gói Premium thành công!');
+            ? t('paymentReturn.artistSuccessMessage', 'Tài khoản của bạn đã được nâng cấp lên Artist Studio Pro thành công!')
+            : t('paymentReturn.userSuccessMessage', 'Tài khoản của bạn đã được nâng cấp lên gói Premium thành công!'));
           setTransaction(response.data.data?.transaction);
           
           if (response.data.data?.artist) {
@@ -55,27 +57,29 @@ function ClientPaymentReturn() {
 
           showToast({
             severity: 'success',
-            title: 'Thanh toán thành công',
-            message: isArtist ? 'Chúc mừng bạn đã nâng cấp Artist Studio Pro!' : 'Chúc mừng bạn đã nâng cấp Premium thành công!',
+            title: t('paymentReturn.toastSuccessTitle', 'Thanh toán thành công'),
+            message: isArtist
+              ? t('paymentReturn.artistToastMessage', 'Chúc mừng bạn đã nâng cấp Artist Studio Pro!')
+              : t('paymentReturn.userToastMessage', 'Chúc mừng bạn đã nâng cấp Premium thành công!'),
           });
         } else {
           setSuccess(false);
-          setMessage(response.data?.message || 'Giao dịch thanh toán không thành công hoặc đã bị hủy.');
+          setMessage(response.data?.message || t('paymentReturn.failedOrCancelled', 'Giao dịch thanh toán không thành công hoặc đã bị hủy.'));
         }
       } catch (err) {
         console.error('Verify payment error:', err);
         setSuccess(false);
-        setMessage(err.response?.data?.message || 'Lỗi xác minh giao dịch từ máy chủ.');
+        setMessage(err.response?.data?.message || t('paymentReturn.verifyError', 'Lỗi xác minh giao dịch từ máy chủ.'));
       } finally {
         setLoading(false);
       }
     };
 
     verifyPayment();
-  }, [location.search, showToast]);
+  }, [location.search, showToast, t]);
 
   return (
-    <ClientLayout title="Kết quả thanh toán">
+    <ClientLayout title={t('paymentReturn.title', 'Kết quả thanh toán')}>
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
         <Paper
           elevation={0}
@@ -104,7 +108,7 @@ function ClientPaymentReturn() {
             <Stack spacing={3} alignItems="center" sx={{ py: 6 }}>
               <CircularProgress size={44} color="secondary" />
               <Typography variant="body1" fontWeight={600} color="text.secondary">
-                Đang xác thực thông tin giao dịch an toàn...
+                {t('paymentReturn.verifying', 'Đang xác thực thông tin giao dịch an toàn...')}
               </Typography>
             </Stack>
           ) : (
@@ -141,7 +145,7 @@ function ClientPaymentReturn() {
 
               <Stack spacing={1}>
                 <Typography variant="h5" fontWeight={900}>
-                  {success ? 'Thanh toán thành công!' : 'Thanh toán không thành công'}
+                  {success ? t('paymentReturn.successTitle', 'Thanh toán thành công!') : t('paymentReturn.failedTitle', 'Thanh toán không thành công')}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" fontWeight={500} sx={{ px: 2 }}>
                   {message}
@@ -161,19 +165,19 @@ function ClientPaymentReturn() {
                 >
                   <Stack spacing={1}>
                     <Stack direction="row" justifyContent="space-between">
-                      <Typography variant="caption" color="text.secondary" fontWeight={600}>Mã giao dịch:</Typography>
+                      <Typography variant="caption" color="text.secondary" fontWeight={600}>{t('paymentReturn.transactionCode', 'Mã giao dịch:')}</Typography>
                       <Typography variant="body2" fontWeight={750}>{transaction.transactionRef}</Typography>
                     </Stack>
                     <Stack direction="row" justifyContent="space-between">
-                      <Typography variant="caption" color="text.secondary" fontWeight={600}>Gói đăng ký:</Typography>
+                      <Typography variant="caption" color="text.secondary" fontWeight={600}>{t('paymentReturn.planLabel', 'Gói đăng ký:')}</Typography>
                       <Typography variant="body2" fontWeight={750}>{transaction.plan?.name || 'Premium'}</Typography>
                     </Stack>
                     <Stack direction="row" justifyContent="space-between">
-                      <Typography variant="caption" color="text.secondary" fontWeight={600}>Số tiền thanh toán:</Typography>
+                      <Typography variant="caption" color="text.secondary" fontWeight={600}>{t('paymentReturn.amountLabel', 'Số tiền thanh toán:')}</Typography>
                       <Typography variant="body2" fontWeight={850} color="#6c63ff">{(transaction.amount || 0).toLocaleString('vi-VN')} đ</Typography>
                     </Stack>
                     <Stack direction="row" justifyContent="space-between">
-                      <Typography variant="caption" color="text.secondary" fontWeight={600}>Phương thức:</Typography>
+                      <Typography variant="caption" color="text.secondary" fontWeight={600}>{t('paymentReturn.methodLabel', 'Phương thức:')}</Typography>
                       <Typography variant="body2" fontWeight={750}>VNPay Sandbox</Typography>
                     </Stack>
                   </Stack>
@@ -187,7 +191,7 @@ function ClientPaymentReturn() {
                   onClick={() => navigate(localStorage.getItem('role') === 'artist' ? '/artist/dashboard' : '/')}
                   sx={{ py: 1.2, borderRadius: 3, fontWeight: 700, textTransform: 'none', borderColor: 'divider', color: 'text.secondary' }}
                 >
-                  {localStorage.getItem('role') === 'artist' ? 'Về Studio' : 'Về trang chủ'}
+                  {localStorage.getItem('role') === 'artist' ? t('paymentReturn.backToStudio', 'Về Studio') : t('paymentReturn.backToHome', 'Về trang chủ')}
                 </Button>
                 <Button
                   variant="contained"
@@ -207,7 +211,7 @@ function ClientPaymentReturn() {
                       : '0 4px 14px rgba(108, 99, 255, 0.2)',
                   }}
                 >
-                  {localStorage.getItem('role') === 'artist' ? 'Xem gói Pro' : 'Xem Profile'}
+                  {localStorage.getItem('role') === 'artist' ? t('paymentReturn.viewProPlan', 'Xem gói Pro') : t('paymentReturn.viewProfile', 'Xem Profile')}
                 </Button>
               </Stack>
             </Stack>

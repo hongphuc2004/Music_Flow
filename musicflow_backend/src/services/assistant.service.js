@@ -8,6 +8,11 @@ const AssistantMessage = require("../models/assistant-message.model");
 const MoodPlaylist = require("../models/mood-playlist.model");
 const User = require("../models/user.model");
 const { normalizeText, unique, escapeRegex, extractPromptTerms } = require("../utils/string.util");
+const {
+  buildExternalMusicSearchLinks,
+  findExternalMusicLinks,
+} = require("./externalMusicSearch.service");
+const { executeAssistantToolCalls } = require("./assistantToolCalls.util");
 
 const promptBuilder = require("../ai/promptBuilder.service");
 const aiIntent = require("./aiIntent.service");
@@ -17,6 +22,29 @@ const DEFAULT_PLAYLIST_SONGS = 15;
 const MAX_PLAYLIST_SONGS_LIMIT = 50;
 
 const MOOD_TOPIC_MAP = promptBuilder.getMoodTopicMap();
+
+function buildExternalSongNotFoundMessage(title, artist, links, noun = "bài") {
+  const artistText = artist ? ` của ${artist}` : "";
+  const directPlatforms = [...new Set(
+    links.filter((link) => link.isDirectMatch).map((link) => link.platformName)
+  )];
+  const searchPlatforms = [...new Set(
+    links.filter((link) => !link.isDirectMatch).map((link) => link.platformName)
+  )];
+
+  if (directPlatforms.length) {
+    const directText = directPlatforms.join(" và ");
+    const searchText = searchPlatforms.length
+      ? ` Với ${searchPlatforms.join(" và ")}, mình chỉ có thể cung cấp link tìm kiếm.`
+      : "";
+    return `Hiện tại MusicFlow chưa có ${noun} "${title}"${artistText} trong hệ thống. Mình tìm thấy kết quả khớp tên bài trên ${directText}; liên kết bên dưới sẽ mở trực tiếp kết quả đó.${searchText} 🎵`;
+  }
+
+  const platformText = searchPlatforms.length
+    ? searchPlatforms.join(" và ")
+    : "các nền tảng nhạc khác";
+  return `Hiện tại MusicFlow chưa có ${noun} "${title}"${artistText} trong hệ thống. Mình chưa xác minh được link bài cụ thể; bạn có thể tìm trên ${platformText} qua các liên kết bên dưới. 🎵`;
+}
 
 function isPlaylistIntent(prompt = "") {
   const text = normalizeText(prompt);
@@ -486,12 +514,12 @@ function extractSongTitleFromPrompt(prompt = "") {
   return null;
 }
 
-async function findSongByTitle(titleQuery) {
-  if (!titleQuery || titleQuery.length < 2) return null;
+async function findSongsByTitle(titleQuery, { exactOnly = false } = {}) {
+  if (!titleQuery || titleQuery.length < 2) return [];
 
   const normalized = normalizeText(titleQuery);
   const terms = normalized.split(" ").filter((w) => w.length >= 2);
-  if (!terms.length) return null;
+  if (!terms.length) return [];
 
   const songs = await Song.find({ isPublic: true })
     .populate("artists", "name avatar")
@@ -503,6 +531,7 @@ async function findSongByTitle(titleQuery) {
       const titleNorm = normalizeText(song.title || "");
       let score = 0;
       if (titleNorm === normalized) score += 100;
+      else if (exactOnly) return { song, score: 0 };
       else if (titleNorm.includes(normalized)) score += 60;
       else {
         const overlap = terms.filter((t) => titleNorm.includes(t)).length;
@@ -514,10 +543,70 @@ async function findSongByTitle(titleQuery) {
       }
       return { song, score };
     })
-    .filter((x) => x.score >= 10)
+    .filter((x) => exactOnly ? x.score >= 100 : x.score >= 10)
     .sort((a, b) => b.score - a.score);
 
-  return scored[0]?.song || null;
+  return scored.map((item) => item.song);
+}
+
+async function findSongByTitle(titleQuery, options = {}) {
+  const songs = await findSongsByTitle(titleQuery, options);
+  return songs?.[0] || null;
+}
+
+function splitSongTitleAndArtist(title, artist = null) {
+  const cleanTitle = String(title || "").trim();
+  if (artist || !cleanTitle) {
+    return { title: cleanTitle, artist: artist || null };
+  }
+
+  const match = cleanTitle.match(/^(.+?)\s+(?:của|cua|by)\s+(.+)$/i);
+  return match
+    ? { title: match[1].trim(), artist: match[2].trim() }
+    : { title: cleanTitle, artist: null };
+}
+
+function songMatchesArtist(song, requestedArtist) {
+  const requested = normalizeText(requestedArtist || "");
+  if (!requested) return true;
+
+  return artistNames(song).some((name) => {
+    const candidate = normalizeText(name);
+    return candidate === requested ||
+      candidate.startsWith(`${requested} `) ||
+      candidate.endsWith(` ${requested}`) ||
+      candidate.includes(` ${requested} `);
+  });
+}
+
+function buildSongDisambiguationResult(title, candidates) {
+  const visibleCandidates = candidates.slice(0, 5);
+  const choices = visibleCandidates.map((song, index) => {
+    const artists = artistNames(song).join(", ") || "chưa rõ nghệ sĩ";
+    const duration = Number(song.duration) > 0
+      ? ` · ${Math.round(Number(song.duration) / 60)} phút`
+      : "";
+    return `${index + 1}. ${artists}${duration}`;
+  }).join("\n");
+  const moreText = candidates.length > visibleCandidates.length
+    ? `\n\nMình chỉ hiển thị ${visibleCandidates.length} trong ${candidates.length} lựa chọn.`
+    : "";
+
+  return {
+    assistantText: `Mình tìm thấy nhiều bài cùng tên "${title}" trong MusicFlow. Bạn muốn bản nào?\n${choices}\n\nTrả lời "bài 1", "bài 2" hoặc tên nghệ sĩ nhé.${moreText}`,
+    clientActions: [{
+      type: "SHOW_SEARCH_RESULTS",
+      payload: { query: title, songs: visibleCandidates },
+    }],
+    playlist: null,
+    songs: visibleCandidates,
+    metadata: {
+      type: "song_disambiguation",
+      query: title,
+      songs: visibleCandidates,
+      candidateCount: candidates.length,
+    },
+  };
 }
 
 function pickRandomSong(songs = []) {
@@ -883,6 +972,91 @@ function getToolsForRole(actorRole) {
 
 // --- CORE SERVICE IMPLEMENTATION ---
 class AssistantService {
+  async executeSpecificSongSearch({
+    title,
+    artist = null,
+    cleanPrompt,
+    actorRole,
+    actorId,
+    conversationId,
+    action = "search",
+    mode = "chat",
+  }) {
+    const searchService = require("./search.service");
+    const parsedQuery = splitSongTitleAndArtist(title, artist);
+    const targetTitle = parsedQuery.title;
+    const requestedArtist = parsedQuery.artist;
+    let candidates = await findSongsByTitle(targetTitle, { exactOnly: true });
+
+    if (candidates.length === 0) {
+      const searchRes = await searchService.searchSongs({
+        query: targetTitle,
+        limit: 10,
+      });
+      const searchCandidates = searchRes?.songs || [];
+      const normalizedTarget = normalizeText(targetTitle);
+
+      candidates = searchCandidates.filter((song) => {
+        return aiIntent.isExactSongTitleMatch(song.title || "", normalizedTarget);
+      });
+    }
+
+    if (requestedArtist) {
+      candidates = candidates.filter((song) => songMatchesArtist(song, requestedArtist));
+    }
+
+    if (candidates.length > 1) {
+      return buildSongDisambiguationResult(targetTitle, candidates);
+    }
+
+    const targetSong = candidates[0] || null;
+    const artistStr = targetSong ? artistNames(targetSong).join(", ") : "";
+
+    if (targetSong) {
+      if (action === "play") {
+        const assistantText = `Được rồi, mình đang bật bài "${targetSong.title}"${artistStr ? ` của ${artistStr}` : ""} cho bạn nghe nhé! 🎵`;
+        return {
+          assistantText,
+          clientActions: [{
+            type: "PLAY_SONG",
+            payload: { songId: targetSong._id, song: targetSong, songs: [targetSong] },
+          }],
+          playlist: null,
+          songs: [targetSong],
+          metadata: { type: "play_song", songId: targetSong._id, song: targetSong },
+        };
+      }
+
+      const assistantText = `Mình đã tìm thấy bài "${targetSong.title}"${artistStr ? ` của ${artistStr}` : ""} trong thư viện MusicFlow. Bạn có thể phát bài này ngay nhé! 🎵`;
+      return {
+        assistantText,
+        clientActions: [{
+          type: "SHOW_SEARCH_RESULTS",
+          payload: { query: targetTitle, songs: [targetSong] },
+        }],
+        playlist: null,
+        songs: [targetSong],
+        metadata: { type: "search_song", songId: targetSong._id, song: targetSong, query: targetTitle },
+      };
+    }
+
+    const externalLinks = await findExternalMusicLinks(targetTitle, requestedArtist || "");
+    const assistantText = mode === "voice"
+      ? `Hiện tại mình chưa tìm thấy bài "${targetTitle}"${requestedArtist ? ` của ${requestedArtist}` : ""} trong hệ thống MusicFlow. 🎵`
+      : buildExternalSongNotFoundMessage(targetTitle, requestedArtist, externalLinks);
+    return {
+      assistantText,
+      clientActions: [],
+      playlist: null,
+      songs: [],
+      metadata: {
+        type: "search_song_failed",
+        query: targetTitle,
+        externalLinks,
+      },
+    };
+  }
+
   /**
    * Centralized structured music action executor.
    * Handles 8 intents, executes database search, formats natural responses,
@@ -910,9 +1084,9 @@ class AssistantService {
     const aiIntent = require("./aiIntent.service");
 
     let intent = intentData.intent || params.intent || aiIntent.INTENTS.RECOMMEND_SONG;
-    const action = intentData.action || params.action || "search";
+    let action = intentData.action || params.action || "search";
     const songTitle = intentData.songTitle || params.songTitle || null;
-    const artist = intentData.artist || intentData.artistName || params.artist || params.artistName || null;
+    let artist = intentData.artist || intentData.artistName || params.artist || params.artistName || null;
     let genre = intentData.genre || params.genre || null;
     const mood = intentData.mood || params.mood || null;
     const query = intentData.query || params.query || cleanPrompt;
@@ -921,6 +1095,38 @@ class AssistantService {
     const isLyrics = intentData.isLyrics ?? params.isLyrics ?? false;
     const lyricsSnippet = intentData.lyricsSnippet || params.lyricsSnippet || null;
     const count = intentData.count || params.count || null;
+
+    const explicitArtistQuery = aiIntent.extractExplicitArtistQuery(cleanPrompt);
+    if (explicitArtistQuery) {
+      intent = aiIntent.INTENTS.SEARCH_ARTIST;
+      artist = explicitArtistQuery;
+      action = /\b(phat|bat|mo|play)\b/i.test(normalizeText(cleanPrompt)) ? "play" : "search";
+    }
+
+    // A specific existence query must never become a broad genre search.
+    // This guard also validates Gemini tool arguments, because the model may
+    // confuse a song title with a country/genre keyword.
+    const specificExistenceTitle = aiIntent.extractSpecificSongExistenceTitle(cleanPrompt);
+    if (specificExistenceTitle) {
+      const specificAction = intent === aiIntent.INTENTS.PLAY_MUSIC || action === "play"
+        ? "play"
+        : "search";
+      intent = aiIntent.INTENTS.SEARCH_SONG;
+      const specificTitle = specificExistenceTitle;
+      return this.executeSpecificSongSearch({
+        title: specificTitle,
+        artist,
+        cleanPrompt,
+        actorRole,
+        actorId,
+        conversationId,
+        action: specificAction,
+        mode,
+        userTier,
+        activeModelName,
+        recentContext,
+      });
+    }
 
     // Proactive Genre Resolution: If genre is not provided or if songTitle/query actually refers to a genre, resolve it
     if (!genre) {
@@ -1065,8 +1271,14 @@ class AssistantService {
         }
         return { assistantText, clientActions, playlist, songs, metadata };
       } else {
-        assistantText = `Hiện tại trong thư viện MusicFlow chưa có ca khúc nào thuộc thể loại ${targetGenre}. Bạn có thể thử các thể loại phổ biến khác như Nhạc Hoa (C-Pop), V-Pop, Lofi, EDM hay Nhạc Âu Mỹ (US-UK) nhé! 🎵`;
-        metadata = { type: "search_genre_empty", genre: targetGenre };
+        assistantText = mode === "voice"
+          ? `Hiện tại trong thư viện MusicFlow chưa có ca khúc nào thuộc thể loại ${targetGenre}. Bạn có thể thử V-Pop, Lofi, EDM hoặc US-UK thay thế. 🎵`
+          : `Hiện tại trong thư viện MusicFlow chưa có ca khúc nào thuộc thể loại ${targetGenre}. Mình chưa xác minh được kết quả có trên nền tảng khác hay không; bạn có thể thử tra cứu trên YouTube Music hoặc Spotify qua các liên kết bên dưới, hoặc khám phá V-Pop, Lofi, EDM và US-UK trên hệ thống. 🎵`;
+        metadata = {
+          type: "search_genre_empty",
+          genre: targetGenre,
+          externalLinks: buildExternalMusicSearchLinks(targetGenre),
+        };
         return { assistantText, clientActions, playlist, songs, metadata };
       }
     }
@@ -1115,24 +1327,49 @@ class AssistantService {
           return { assistantText, clientActions, playlist, songs, metadata };
         } else {
           assistantText = `Ca sĩ ${artistNameStr} đã có thông tin trên MusicFlow nhưng hiện tại chưa có bài hát nào được tải lên. Bạn có thể thử tìm kiếm một nghệ sĩ khác nhé! 🎵`;
-          metadata = { type: "artist_no_songs", artistId: matchedArtists[0]._id, artist: artistNameStr };
+          metadata = {
+            type: "artist_no_songs",
+            artistId: matchedArtists[0]._id,
+            artist: artistNameStr,
+            externalLinks: buildExternalMusicSearchLinks("", artistNameStr),
+          };
           return { assistantText, clientActions, playlist, songs, metadata };
         }
       } else {
         // Artist not in database: do NOT invent, report clearly and recommend available top artists
         const sampleArtists = await Artist.find({}).limit(3).select("name").lean();
         const sampleStr = sampleArtists.map(a => a.name).join(", ");
-        assistantText = `Hiện tại trong thư viện MusicFlow chưa có bài hát nào của ca sĩ ${targetArtist}. Bạn có thể khám phá các nghệ sĩ nổi bật khác đang có trên hệ thống như ${sampleStr}, hoặc cho mình biết thể loại nhạc bạn muốn nghe nhé! 🎵`;
-        metadata = { type: "artist_not_found", query: targetArtist };
+        assistantText = mode === "voice"
+          ? `Hiện tại trong thư viện MusicFlow chưa có bài hát nào của ca sĩ ${targetArtist}.${sampleStr ? ` Bạn có thể thử các nghệ sĩ đang có trên hệ thống như ${sampleStr}.` : ""} 🎵`
+          : `Hiện tại trong thư viện MusicFlow chưa có bài hát nào của ca sĩ ${targetArtist}. Mình chưa xác minh được kết quả có trên nền tảng khác hay không; bạn có thể thử tra cứu trên YouTube Music hoặc Spotify qua các liên kết bên dưới${sampleStr ? `, hoặc khám phá các nghệ sĩ đang có trên hệ thống như ${sampleStr}` : ""}. 🎵`;
+        metadata = {
+          type: "artist_not_found",
+          query: targetArtist,
+          externalLinks: buildExternalMusicSearchLinks("", targetArtist),
+        };
         return { assistantText, clientActions, playlist, songs, metadata };
       }
     }
 
     // 4. PLAY_MUSIC (Specific song title or direct command)
     if (intent === aiIntent.INTENTS.PLAY_MUSIC) {
-      const targetTitle = songTitle || cleanSearchQuery(cleanPrompt) || cleanPrompt;
-      let targetSong = await findSongByTitle(targetTitle);
-      if (!targetSong) {
+      const parsedQuery = splitSongTitleAndArtist(songTitle || cleanSearchQuery(cleanPrompt) || cleanPrompt, artist);
+      const targetTitle = parsedQuery.title;
+      const requestedArtist = parsedQuery.artist;
+      let exactMatches = await findSongsByTitle(targetTitle, { exactOnly: true });
+      if (requestedArtist) {
+        exactMatches = exactMatches.filter((song) => songMatchesArtist(song, requestedArtist));
+      }
+
+      if (exactMatches.length > 1) {
+        return buildSongDisambiguationResult(targetTitle, exactMatches);
+      }
+
+      let targetSong = exactMatches[0] || null;
+      if (!targetSong && !requestedArtist) {
+        targetSong = await findSongByTitle(targetTitle);
+      }
+      if (!targetSong && !requestedArtist) {
         const searchRes = await searchService.searchSongs({ query: targetTitle, limit: 1 });
         targetSong = searchRes?.songs?.[0];
       }
@@ -1148,8 +1385,15 @@ class AssistantService {
         metadata = { type: "play_song", songId: targetSong._id, song: targetSong };
         return { assistantText, clientActions, playlist, songs, metadata };
       } else {
-        assistantText = `Hiện tại mình chưa tìm thấy bài hát "${targetTitle}" trong hệ thống MusicFlow. Bạn có thể kiểm tra lại tên bài hoặc gửi thêm tên ca sĩ để mình tìm giúp nhé! 🎵`;
-        metadata = { type: "play_song_failed", query: targetTitle };
+        const externalLinks = await findExternalMusicLinks(targetTitle, requestedArtist || "");
+        assistantText = mode === "voice"
+          ? `Hiện tại mình chưa tìm thấy bài hát "${targetTitle}"${requestedArtist ? ` của ${requestedArtist}` : ""} trong hệ thống MusicFlow. 🎵`
+          : buildExternalSongNotFoundMessage(targetTitle, requestedArtist, externalLinks, "bài hát");
+        metadata = {
+          type: "play_song_failed",
+          query: targetTitle,
+          externalLinks,
+        };
         return { assistantText, clientActions, playlist, songs, metadata };
       }
     }
@@ -1246,7 +1490,11 @@ class AssistantService {
         metadata = { type: "play_song_by_lyrics", songId: foundSong._id, song: foundSong, query: snippet };
       } else {
         assistantText = `Hiện tại trong thư viện MusicFlow chưa có bài hát nào chứa đoạn lời "${snippet}". Bạn có thể thử một đoạn lời khác hoặc chia sẻ thêm tên ca sĩ để mình tìm giúp bạn nhé! 🎵`;
-        metadata = { type: "search_lyrics_failed", query: snippet };
+        metadata = {
+          type: "search_lyrics_failed",
+          query: snippet,
+          externalLinks: buildExternalMusicSearchLinks(snippet, artist),
+        };
       }
       return { assistantText, clientActions, playlist, songs, metadata };
     }
@@ -1265,8 +1513,15 @@ class AssistantService {
       songs = songsList;
       metadata = { type: "search_music", query: songTitle || query, songs: songsList, count: songsList.length };
     } else {
-      assistantText = `Hiện tại trong thư viện MusicFlow chưa tìm thấy bài hát nào phù hợp với yêu cầu "${songTitle || query}". Bạn có thể thử tìm theo tên ca sĩ khác hoặc thể loại nhạc nhé! 🎵`;
-      metadata = { type: "search_music_failed", query: songTitle || query };
+      const externalQuery = songTitle || query || cleanPrompt;
+      assistantText = mode === "voice"
+        ? `Hiện tại trong thư viện MusicFlow chưa tìm thấy bài hát nào phù hợp với yêu cầu "${externalQuery}". 🎵`
+        : `Hiện tại trong thư viện MusicFlow chưa tìm thấy bài hát nào phù hợp với yêu cầu "${externalQuery}". Mình chưa xác minh được kết quả có trên nền tảng khác hay không; bạn có thể thử tra cứu trên YouTube Music hoặc Spotify qua các liên kết bên dưới. 🎵`;
+      metadata = {
+        type: "search_music_failed",
+        query: externalQuery,
+        externalLinks: buildExternalMusicSearchLinks(externalQuery, artist),
+      };
     }
 
     return { assistantText, clientActions, playlist, songs, metadata };
@@ -1296,7 +1551,7 @@ class AssistantService {
     if (actorRole === "admin") {
       // Admin: Bypass toàn bộ quota nội bộ của MusicFlow và không áp dụng user lock 15s
     } else if (actorRole === "artist") {
-      // Artist: Áp dụng lock và kiểm tra Artist Quota (30 requests / 24h)
+      // Artist: Áp dụng lock và kiểm tra Artist Quota (Free: 5, Pro: 20)
       aiQuotaService.acquireLock(actorId, actorRole);
       try {
         await aiQuotaService.checkArtistQuota(actorId);
@@ -1305,7 +1560,7 @@ class AssistantService {
         throw err;
       }
     } else {
-      // User: Áp dụng lock và kiểm tra User Quota theo gói cước (Free: 5, GO: 10, PLUS: 15, PREMIUM: 20)
+      // User: Áp dụng lock và kiểm tra User Quota theo gói cước (Free: 3, PLUS: 20, PREMIUM: 50)
       aiQuotaService.acquireLock(actorId, actorRole);
       try {
         await aiQuotaService.checkQuota(actorId, actorRole);
@@ -1333,11 +1588,13 @@ class AssistantService {
         });
       }
 
-      // 2. Fetch recent messages & extract context memory
-      const recentMessages = await AssistantMessage.find({ conversationId: conversation._id })
-        .sort({ createdAt: 1, _id: 1 })
-        .limit(30)
-        .lean();
+      // 2. Fetch latest 30 messages (chronological order) & extract context memory
+      const recentMessages = (
+        await AssistantMessage.find({ conversationId: conversation._id })
+          .sort({ createdAt: -1, _id: -1 })
+          .limit(30)
+          .lean()
+      ).reverse();
 
       const recentContext = extractRecentContextFromHistory(recentMessages);
 
@@ -1413,209 +1670,221 @@ class AssistantService {
 
               // Check if Gemini invoked any tool
               if (functionCalls && functionCalls.length > 0) {
-                const call = functionCalls[0];
-                const { name, args } = call;
+                const combinedToolResult = await executeAssistantToolCalls(
+                  functionCalls,
+                  async (call) => {
+                    let toolText = "";
+                    const toolActions = [];
+                    let toolPlaylist = null;
+                    let toolSongs = [];
+                    let toolMetadata = {};
+                    const { name, args = {} } = call;
 
-                if (name === "generate_image") {
-                  const normalizedPrompt = normalizeText(cleanPrompt);
-                  const hasExplicitImageKeyword = /(anh|hinh|image|picture|photo|artwork|pic|ve|draw|tranh|bua)/i.test(normalizedPrompt);
-                  const hasPlaylistKeyword = /(playlist|danh sach|nhac|bai hat|goi y|de xuat)/i.test(normalizedPrompt);
+                    if (name === "generate_image") {
+                      const normalizedPrompt = normalizeText(cleanPrompt);
+                      const hasExplicitImageKeyword = /(anh|hinh|image|picture|photo|artwork|pic|ve|draw|tranh|bua)/i.test(normalizedPrompt);
+                      const hasPlaylistKeyword = /(playlist|danh sach|nhac|bai hat|goi y|de xuat)/i.test(normalizedPrompt);
 
-                  if (hasPlaylistKeyword && !hasExplicitImageKeyword) {
-                    if (actorRole === "artist") {
-                      assistantText = "Tính năng tạo danh sách phát (AI DJ) chỉ dành riêng cho tài khoản người nghe. Với vai trò Nghệ sĩ, bạn có thể yêu cầu mình phân tích số liệu bài hát, gợi ý ý tưởng sáng tác, hoặc tra cứu thông tin trong Studio nhé! 🎨";
-                      metadata = { type: "artist_forbidden_ai_dj" };
-                    } else {
-                      const resObj = await this.generatePlaylistInternal({
-                        prompt: cleanPrompt,
-                        count: aiIntent.extractRequestedCount(cleanPrompt),
-                        userId: actorId,
+                      if (hasPlaylistKeyword && !hasExplicitImageKeyword) {
+                        if (actorRole === "artist") {
+                          toolText = "Tính năng tạo danh sách phát (AI DJ) chỉ dành riêng cho tài khoản người nghe. Với vai trò Nghệ sĩ, bạn có thể yêu cầu mình phân tích số liệu bài hát, gợi ý ý tưởng sáng tác, hoặc tra cứu thông tin trong Studio nhé! 🎨";
+                          toolMetadata = { type: "artist_forbidden_ai_dj" };
+                        } else {
+                          const resObj = await this.generatePlaylistInternal({
+                            prompt: cleanPrompt,
+                            count: aiIntent.extractRequestedCount(cleanPrompt),
+                            userId: actorId,
+                            conversationId: conversation._id,
+                            activeModelName: modelName,
+                            userTier,
+                          });
+                          toolPlaylist = resObj.playlist;
+                          toolSongs = resObj.songs;
+                          toolText = resObj.assistantText;
+                          toolActions.push({
+                            type: "LOAD_PLAYLIST",
+                            payload: { playlistId: toolPlaylist._id, playlist: toolPlaylist, songs: toolSongs },
+                          });
+                          toolMetadata = {
+                            type: "create_mood_playlist",
+                            playlistId: toolPlaylist._id,
+                            matchStatus: resObj.matchStatus,
+                            songs: toolSongs,
+                          };
+                        }
+                      } else {
+                        const imageService = require("./imageGenerator.service");
+                        const imgRes = await imageService.generateImage({
+                          prompt: args.prompt || cleanPrompt,
+                          title: args.title || "Tác phẩm AI",
+                        });
+
+                        toolText = "🎨 Mình đã sáng tạo xong bức ảnh AI cho bạn dựa trên mô tả của bạn:";
+                        toolActions.push({
+                          type: "SHOW_IMAGE",
+                          payload: { imageUrl: imgRes.imageUrl, prompt: cleanPrompt, title: imgRes.title },
+                        });
+                        toolMetadata = { type: "generate_image", imageUrl: imgRes.imageUrl, prompt: cleanPrompt, title: imgRes.title, provider: imgRes.provider, enrichedPrompt: imgRes.enrichedPrompt };
+                      }
+                    } else if (name === "play_song") {
+                      const result = await this.executeMusicAction({
+                        intent: aiIntent.INTENTS.PLAY_MUSIC,
+                        songTitle: args.title,
+                        index: args.index,
+                        cleanPrompt,
+                        recentContext,
+                        actorId,
+                        actorRole,
                         conversationId: conversation._id,
-                        activeModelName: modelName,
                         userTier,
+                        activeModelName: modelName,
+                        mode,
                       });
-                      playlist = resObj.playlist;
-                      songs = resObj.songs;
-                      assistantText = resObj.assistantText;
-                      clientActions.push({
-                        type: "LOAD_PLAYLIST",
-                        payload: { playlistId: playlist._id, playlist, songs },
+                      toolText = result.assistantText;
+                      toolActions.push(...result.clientActions);
+                      toolSongs = result.songs;
+                      toolMetadata = result.metadata;
+                    } else if (name === "search_music" || name === "search_songs_natural") {
+                      const derivedIntent = args.intent || (args.action === "play" ? aiIntent.INTENTS.PLAY_MUSIC : (args.genre ? aiIntent.INTENTS.SEARCH_GENRE : (args.artist ? aiIntent.INTENTS.SEARCH_ARTIST : aiIntent.INTENTS.SEARCH_SONG)));
+                      const result = await this.executeMusicAction({
+                        intent: derivedIntent,
+                        songTitle: args.songTitle || args.title,
+                        artistName: args.artist,
+                        genre: args.genre,
+                        mood: args.mood,
+                        action: args.action,
+                        query: args.query || cleanPrompt,
+                        cleanPrompt,
+                        recentContext,
+                        actorId,
+                        actorRole,
+                        conversationId: conversation._id,
+                        userTier,
+                        activeModelName: modelName,
+                        mode,
                       });
-                      metadata = {
-                        type: "create_mood_playlist",
-                        playlistId: playlist._id,
-                        matchStatus: resObj.matchStatus,
-                        songs: songs,
-                      };
+                      toolText = result.assistantText;
+                      toolActions.push(...result.clientActions);
+                      toolSongs = result.songs;
+                      if (result.playlist) toolPlaylist = result.playlist;
+                      toolMetadata = result.metadata;
+                    } else if (name === "open_route") {
+                      const route = typeof args.route === "string" ? args.route.trim() : "";
+                      const normalizedRoute = route.toLowerCase();
+                      let allowed = Boolean(route.startsWith("/"));
+                      if (normalizedRoute.startsWith("/artist") && actorRole !== "artist") allowed = false;
+                      if (normalizedRoute.startsWith("/admin") && actorRole !== "admin") allowed = false;
+
+                      if (allowed) {
+                        toolText = `Mình đang chuyển hướng bạn sang trang này nhé.`;
+                        toolActions.push({
+                          type: "OPEN_ROUTE",
+                          payload: { route },
+                        });
+                        toolMetadata = { type: "open_route", route };
+                      } else {
+                        toolText = "Xin lỗi, bạn không có quyền truy cập vào màn hình này.";
+                      }
+                    } else if (name === "create_mood_playlist") {
+                      if (actorRole === "artist") {
+                        toolText = "Tính năng tạo danh sách phát (AI DJ) chỉ dành riêng cho tài khoản người nghe. Với vai trò Nghệ sĩ, bạn có thể yêu cầu mình phân tích số liệu bài hát, gợi ý ý tưởng sáng tác, hoặc tra cứu thông tin trong Studio nhé! 🎨";
+                        toolMetadata = { type: "artist_forbidden_ai_dj" };
+                      } else {
+                        const resObj = await this.generatePlaylistInternal({
+                          prompt: cleanPrompt,
+                          mood: args.mood,
+                          artistHint: args.artist,
+                          count: args.count || aiIntent.extractRequestedCount(cleanPrompt),
+                          userId: actorId,
+                          conversationId: conversation._id,
+                          activeModelName: modelName,
+                          userTier,
+                        });
+
+                        toolPlaylist = resObj.playlist;
+                        toolSongs = resObj.songs;
+                        toolText = resObj.assistantText;
+                        toolActions.push({
+                          type: "LOAD_PLAYLIST",
+                          payload: { playlistId: toolPlaylist._id, playlist: toolPlaylist, songs: toolSongs },
+                        });
+                        toolMetadata = {
+                          type: "create_mood_playlist",
+                          playlistId: toolPlaylist._id,
+                          mood: args.mood,
+                          matchStatus: resObj.matchStatus,
+                          songs: toolSongs,
+                        };
+                      }
+                    } else if (name === "get_song_story") {
+                      let songTitle = args.title;
+                      if (!songTitle || songTitle === "bài này" || songTitle === "nó") {
+                        songTitle = recentContext.lastSong?.title || cleanPrompt;
+                      }
+                      const resMeaning = await resolveSongMeaning(songTitle);
+                      toolText = resMeaning.text;
+                      toolMetadata = resMeaning.metadata;
+                      if (resMeaning.song) {
+                        toolSongs = [resMeaning.song];
+                      }
+                    } else if (name === "get_artist_analytics" && actorRole === "artist") {
+                      const artist = await Artist.findById(actorId).lean();
+                      if (artist) {
+                        toolText = `Dưới đây là thống kê của ca sĩ ${artist.name}:\n- Lượt nghe hàng tháng: ${artist.monthlyListeners || 0} người nghe\n- Lượt theo dõi: ${artist.followersCount || 0} người theo dõi.`;
+                        toolActions.push({
+                          type: "SHOW_ARTIST_ANALYTICS",
+                          payload: {
+                            name: artist.name,
+                            monthlyListeners: artist.monthlyListeners || 0,
+                            followersCount: artist.followersCount || 0,
+                          },
+                        });
+                        toolMetadata = { type: "get_artist_analytics", artistId: artist._id };
+                      } else {
+                        toolText = "Không tìm thấy thông tin ca sĩ.";
+                      }
+                    } else if (name === "get_artist_songs" && actorRole === "artist") {
+                      const songsList = await Song.find({ artists: actorId })
+                        .sort({ createdAt: -1 })
+                        .limit(10)
+                        .lean();
+
+                      const titles = songsList.map((s, idx) => `${idx + 1}. ${s.title}`).join("\n");
+                      toolText = songsList.length > 0
+                        ? `Dưới đây là một số bài hát của bạn đã tải lên:\n${titles}`
+                        : "Bạn chưa tải bài hát nào lên.";
+                      toolActions.push({
+                        type: "SHOW_ARTIST_SONGS",
+                        payload: { songs: songsList },
+                      });
+                      toolMetadata = { type: "get_artist_songs", count: songsList.length, songs: songsList };
+                    } else if (name === "search_accounts_admin" && actorRole === "admin") {
+                      const accounts = await User.find({ role: "user" }).limit(10).lean();
+                      const names = accounts.map((u, idx) => `${idx + 1}. ${u.name} (${u.email})`).join("\n");
+                      toolText = `Danh sách người dùng:\n${names}`;
+                      toolActions.push({
+                        type: "SHOW_ADMIN_ACCOUNTS",
+                        payload: { accounts },
+                      });
+                      toolMetadata = { type: "search_accounts", query: args };
+                    } else {
+                      toolText = "Xin lỗi, chức năng này chưa thể thực hiện được hoặc bị từ chối do không đúng vai trò.";
                     }
-                  } else {
-                    const imageService = require("./imageGenerator.service");
-                    const imgRes = await imageService.generateImage({
-                      prompt: args.prompt || cleanPrompt,
-                      title: args.title || "Tác phẩm AI",
-                    });
-
-                    assistantText = "🎨 Mình đã sáng tạo xong bức ảnh AI cho bạn dựa trên mô tả của bạn:";
-                    clientActions.push({
-                      type: "SHOW_IMAGE",
-                      payload: { imageUrl: imgRes.imageUrl, prompt: cleanPrompt, title: imgRes.title },
-                    });
-                    metadata = { type: "generate_image", imageUrl: imgRes.imageUrl, prompt: cleanPrompt, title: imgRes.title, provider: imgRes.provider, enrichedPrompt: imgRes.enrichedPrompt };
-                  }
-                } else if (name === "play_song") {
-                  const result = await this.executeMusicAction({
-                    intent: aiIntent.INTENTS.PLAY_MUSIC,
-                    songTitle: args.title,
-                    index: args.index,
-                    cleanPrompt,
-                    recentContext,
-                    actorId,
-                    actorRole,
-                    conversationId: conversation._id,
-                    userTier,
-                    activeModelName: modelName,
-                    mode,
-                  });
-                  assistantText = result.assistantText;
-                  clientActions.push(...result.clientActions);
-                  songs = result.songs;
-                  metadata = result.metadata;
-                } else if (name === "search_music" || name === "search_songs_natural") {
-                  const derivedIntent = args.intent || (args.action === "play" ? aiIntent.INTENTS.PLAY_MUSIC : (args.genre ? aiIntent.INTENTS.SEARCH_GENRE : (args.artist ? aiIntent.INTENTS.SEARCH_ARTIST : aiIntent.INTENTS.SEARCH_SONG)));
-                  const result = await this.executeMusicAction({
-                    intent: derivedIntent,
-                    songTitle: args.songTitle || args.title,
-                    artistName: args.artist,
-                    genre: args.genre,
-                    mood: args.mood,
-                    action: args.action,
-                    query: args.query || cleanPrompt,
-                    cleanPrompt,
-                    recentContext,
-                    actorId,
-                    actorRole,
-                    conversationId: conversation._id,
-                    userTier,
-                    activeModelName: modelName,
-                    mode,
-                  });
-                  assistantText = result.assistantText;
-                  clientActions.push(...result.clientActions);
-                  songs = result.songs;
-                  if (result.playlist) playlist = result.playlist;
-                  metadata = result.metadata;
-                } else if (name === "open_route") {
-                  let allowed = true;
-                  if (args.route.startsWith("/artist") && actorRole !== "artist") allowed = false;
-                  if (args.route.startsWith("/admin") && actorRole !== "admin") allowed = false;
-
-                  if (allowed) {
-                    assistantText = `Mình đang chuyển hướng bạn sang trang này nhé.`;
-                    clientActions.push({
-                      type: "OPEN_ROUTE",
-                      payload: { route: args.route },
-                    });
-                    metadata = { type: "open_route", route: args.route };
-                  } else {
-                    assistantText = "Xin lỗi, bạn không có quyền truy cập vào màn hình này.";
-                  }
-                } else if (name === "create_mood_playlist") {
-                  if (actorRole === "artist") {
-                    assistantText = "Tính năng tạo danh sách phát (AI DJ) chỉ dành riêng cho tài khoản người nghe. Với vai trò Nghệ sĩ, bạn có thể yêu cầu mình phân tích số liệu bài hát, gợi ý ý tưởng sáng tác, hoặc tra cứu thông tin trong Studio nhé! 🎨";
-                    metadata = { type: "artist_forbidden_ai_dj" };
-                  } else {
-                    const resObj = await this.generatePlaylistInternal({
-                      prompt: cleanPrompt,
-                      mood: args.mood,
-                      artistHint: args.artist,
-                      count: args.count || aiIntent.extractRequestedCount(cleanPrompt),
-                      userId: actorId,
-                      conversationId: conversation._id,
-                      activeModelName: modelName,
-                      userTier,
-                    });
-
-                    playlist = resObj.playlist;
-                    songs = resObj.songs;
-                    assistantText = resObj.assistantText;
-                    clientActions.push({
-                      type: "LOAD_PLAYLIST",
-                      payload: { playlistId: playlist._id, playlist, songs },
-                    });
-                    metadata = {
-                      type: "create_mood_playlist",
-                      playlistId: playlist._id,
-                      mood: args.mood,
-                      matchStatus: resObj.matchStatus,
-                      songs: songs,
+                    return {
+                      toolName: name,
+                      assistantText: toolText,
+                      clientActions: toolActions,
+                      playlist: toolPlaylist,
+                      songs: toolSongs,
+                      metadata: toolMetadata,
                     };
                   }
-                } else if (name === "get_song_story") {
-                  let songTitle = args.title;
-                  if (!songTitle || songTitle === "bài này" || songTitle === "nó") {
-                    songTitle = recentContext.lastSong?.title || cleanPrompt;
-                  }
-                  const resMeaning = await resolveSongMeaning(songTitle);
-                  assistantText = resMeaning.text;
-                  metadata = resMeaning.metadata;
-                  if (resMeaning.song) {
-                    songs = [resMeaning.song];
-                  }
-                } else if (name === "get_artist_analytics" && actorRole === "artist") {
-                  const artist = await Artist.findById(actorId).lean();
-                  if (artist) {
-                    assistantText = `Dưới đây là thống kê của ca sĩ ${artist.name}:\n- Lượt nghe hàng tháng: ${artist.monthlyListeners || 0} người nghe\n- Lượt theo dõi: ${artist.followersCount || 0} người theo dõi.`;
-                    clientActions.push({
-                      type: "SHOW_ARTIST_ANALYTICS",
-                      payload: {
-                        name: artist.name,
-                        monthlyListeners: artist.monthlyListeners || 0,
-                        followersCount: artist.followersCount || 0,
-                      },
-                    });
-                    metadata = { type: "get_artist_analytics", artistId: artist._id };
-                  } else {
-                    assistantText = "Không tìm thấy thông tin ca sĩ.";
-                  }
-                } else if (name === "get_artist_songs" && actorRole === "artist") {
-                  const songsList = await Song.find({ artists: actorId, isPublic: true })
-                    .limit(10)
-                    .lean();
-
-                  const titles = songsList.map((s, idx) => `${idx + 1}. ${s.title}`).join("\n");
-                  assistantText = songsList.length > 0
-                    ? `Dưới đây là một số bài hát của bạn đã tải lên:\n${titles}`
-                    : "Bạn chưa tải bài hát nào lên.";
-                  clientActions.push({
-                    type: "SHOW_ARTIST_SONGS",
-                    payload: { songs: songsList },
-                  });
-                  metadata = { type: "get_artist_songs", count: songsList.length, songs: songsList };
-                } else if (name === "search_accounts_admin" && actorRole === "admin") {
-                  const accounts = await User.find({ role: "user" }).limit(10).lean();
-                  const names = accounts.map((u, idx) => `${idx + 1}. ${u.name} (${u.email})`).join("\n");
-                  assistantText = `Danh sách người dùng:\n${names}`;
-                  clientActions.push({
-                    type: "SHOW_ADMIN_ACCOUNTS",
-                    payload: { accounts },
-                  });
-                  metadata = { type: "search_accounts", query: args };
-                } else if (name === "generate_image") {
-                  const imageService = require("./imageGenerator.service");
-                  const imgRes = await imageService.generateImage({
-                    prompt: args.prompt || cleanPrompt,
-                    title: args.title || "Tác phẩm AI",
-                  });
-
-                  assistantText = "🎨 Mình đã sáng tạo xong bức ảnh AI cho bạn dựa trên mô tả của bạn:";
-                  clientActions.push({
-                    type: "SHOW_IMAGE",
-                    payload: { imageUrl: imgRes.imageUrl, prompt: cleanPrompt, title: imgRes.title },
-                  });
-                  metadata = { type: "generate_image", imageUrl: imgRes.imageUrl, prompt: cleanPrompt, title: imgRes.title, provider: imgRes.provider, enrichedPrompt: imgRes.enrichedPrompt };
-                } else {
-                  assistantText = "Xin lỗi, chức năng này chưa thể thực hiện được hoặc bị từ chối do không đúng vai trò.";
-                }
+                );
+                assistantText = combinedToolResult.assistantText;
+                clientActions = combinedToolResult.clientActions;
+                playlist = combinedToolResult.playlist;
+                songs = combinedToolResult.songs;
+                metadata = combinedToolResult.metadata;
               } else {
                 // Conversational response without tool call
                 assistantText = response.text().trim();
@@ -1715,7 +1984,7 @@ class AssistantService {
           metadata = { type: "generate_image", imageUrl: imgRes.imageUrl, prompt: cleanPrompt, title: imgRes.title, provider: imgRes.provider, enrichedPrompt: imgRes.enrichedPrompt };
         } else {
           // 4.2 Multi-turn & Intent-driven execution via AI Intent Service & Central Action Executor
-          const isSongMeaningReq = /(noi ve gi|y nghia|thong diep|cau chuyen|chua)/i.test(normalizedTarget);
+          const isSongMeaningReq = /(noi ve gi|y nghia|thong diep|cau chuyen)/i.test(normalizedTarget);
           if (isSongMeaningReq) {
             const ctxRef = resolveContextualReference(targetPrompt, recentContext);
             let songTitle = "";

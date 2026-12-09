@@ -12,6 +12,7 @@ const User = require("../models/user.model");
 const Song = require("../models/song.model");
 const Playlist = require("../models/playlist.model");
 const Topic = require("../models/topic.model");
+const Album = require("../models/album.model");
 const authMiddleware = require("../middleware/auth.middleware");
 
 const Artist = require("../models/artist.model");
@@ -78,26 +79,76 @@ const parseArtistNames = (value) =>
 const escapeRegex = (value) =>
   String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const resolveArtistsByNames = async (artistValue) => {
+const findUniqueArtistEmail = async (name) => {
+  const { normalizeText } = require("../utils/string.util");
+  const base = normalizeText(name).replace(/[^a-z0-9]/g, "") || "artist";
+  const primary = `${base}@artist.com`;
+  if (!(await Artist.exists({ email: primary }))) {
+    return primary;
+  }
+  let counter = 2;
+  while (await Artist.exists({ email: `${base}${counter}@artist.com` })) {
+    counter += 1;
+  }
+  return `${base}${counter}@artist.com`;
+};
+
+const resolveArtistsByNames = async (artistValue, { autoCreate = false } = {}) => {
+  const { normalizeText } = require("../utils/string.util");
   const artistNames = parseArtistNames(artistValue);
   if (artistNames.length === 0) {
     return { artistIds: [], missingNames: [] };
   }
 
-  const conditions = artistNames.map((name) => ({
-    name: { $regex: new RegExp(`^${escapeRegex(name)}$`, "i") },
-  }));
+  const existingArtists = await Artist.find().select("_id name").lean();
+  const byNormName = new Map(
+    existingArtists.map((artist) => [normalizeText(artist.name), artist._id])
+  );
 
-  const artists = await Artist.find({ $or: conditions }).select("_id name");
-  const normalizedFoundNames = new Set(
-    artists.map((artist) => String(artist.name || "").trim().toLowerCase())
-  );
-  const missingNames = artistNames.filter(
-    (name) => !normalizedFoundNames.has(name.trim().toLowerCase())
-  );
+  const artistIds = [];
+  const missingNames = [];
+
+  for (const rawName of artistNames) {
+    const normKey = normalizeText(rawName);
+    const foundId = byNormName.get(normKey);
+    if (foundId) {
+      artistIds.push(foundId);
+    } else if (autoCreate) {
+      const { fetchLoivietArtistProfile, fetchZingArtistBio } = require("../utils/songMetadataMatch.util");
+      const [email, profile, zingBio] = await Promise.all([
+        findUniqueArtistEmail(rawName),
+        fetchLoivietArtistProfile(rawName),
+        fetchZingArtistBio(rawName),
+      ]);
+
+      let avatar = "";
+      if (profile?.avatar && isHttpUrl(profile.avatar)) {
+        try {
+          const uploadedAvatar = await cloudinary.uploader.upload(profile.avatar, {
+            folder: cloudinaryFolder("avatars"),
+          });
+          avatar = uploadedAvatar.secure_url || profile.avatar;
+        } catch {
+          avatar = profile.avatar;
+        }
+      }
+
+      const created = await Artist.create({
+        name: rawName.trim(),
+        email,
+        password: process.env.DEFAULT_AUTO_ARTIST_PASSWORD || "123456",
+        avatar,
+        bio: zingBio || profile?.bio || "",
+      });
+      byNormName.set(normKey, created._id);
+      artistIds.push(created._id);
+    } else {
+      missingNames.push(rawName);
+    }
+  }
 
   return {
-    artistIds: artists.map((artist) => artist._id),
+    artistIds: [...new Set(artistIds.map((id) => String(id)))],
     missingNames,
   };
 };
@@ -198,21 +249,90 @@ router.get("/stats/dashboard", authMiddleware, requireAdmin, async (req, res) =>
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .slice(0, 5);
 
-    // Recent songs
-    const recentSongs = await Song.find()
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .select("title artist imageUrl createdAt");
+    // Recent songs + Top songs + Quality + 7d upload trend + Top topics
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setHours(0, 0, 0, 0);
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+
+    const [
+      recentSongsRaw,
+      topSongsRaw,
+      hqCount,
+      uploadTrendAgg,
+      topicAgg,
+    ] = await Promise.all([
+      Song.find()
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .populate("artists", "name")
+        .select("title artists isPublic source audioUrl imageUrl audioMetadata playCount createdAt"),
+      Song.find()
+        .sort({ playCount: -1 })
+        .limit(5)
+        .populate("artists", "name")
+        .select("title artists isPublic source audioUrl imageUrl audioMetadata playCount createdAt"),
+      Song.countDocuments({ "audioMetadata.hasHighQualitySource": true }),
+      Song.aggregate([
+        { $match: { createdAt: { $gte: sevenDaysAgo } } },
+        {
+          $group: {
+            _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+      Song.aggregate([
+        { $unwind: "$topicIds" },
+        { $group: { _id: "$topicIds", count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+        { $limit: 5 },
+        {
+          $lookup: {
+            from: "topics",
+            localField: "_id",
+            foreignField: "_id",
+            as: "topic",
+          },
+        },
+        { $unwind: "$topic" },
+        { $project: { _id: 0, topicId: "$_id", name: "$topic.name", count: 1 } },
+      ]),
+    ]);
+
+    const formatSongRow = (s) => {
+      const obj = s.toObject();
+      obj.artist = (obj.artists || []).map((a) => a.name).filter(Boolean).join(", ");
+      return obj;
+    };
+    const recentSongs = recentSongsRaw.map(formatSongRow);
+    const topSongs = topSongsRaw.map(formatSongRow);
+
+    const trendMap = new Map(uploadTrendAgg.map((d) => [d._id, d.count]));
+    const uploadTrend7d = [];
+    for (let i = 0; i < 7; i += 1) {
+      const d = new Date(sevenDaysAgo);
+      d.setDate(sevenDaysAgo.getDate() + i);
+      const iso = d.toISOString().slice(0, 10);
+      const label = `${d.getDate()}/${d.getMonth() + 1}`;
+      uploadTrend7d.push({ date: iso, label, count: trendMap.get(iso) || 0 });
+    }
 
     res.json({
       stats: {
         totalUsers: totalUsers + totalArtists,
+        totalArtists,
+        totalRegularUsers: totalUsers,
         totalSongs,
         totalPlaylists,
         newUsers: newUsers + newArtists,
+        hqSongs: hqCount,
+        standardSongs: Math.max(0, totalSongs - hqCount),
       },
+      uploadTrend7d,
+      topicBreakdown: topicAgg,
       recentAccounts: allRecentAccounts,
       recentSongs,
+      topSongs,
     });
   } catch (error) {
     res.status(500).json({ message: "Server error" });
@@ -512,15 +632,57 @@ router.patch("/users/:id/role", authMiddleware, requireAdmin, async (req, res) =
 router.get("/users/:id/ai-quota", authMiddleware, requireAdmin, async (req, res) => {
   try {
     const userId = req.params.id;
+    const accountRole = req.query.accountRole || "user";
+    const aiQuotaService = require("../services/aiQuota.service");
+
+    if (accountRole === "artist") {
+      const artist = await Artist.findById(userId)
+        .select("name email role isPro proExpiry customAiLimit bonusAiQuota")
+        .lean();
+      if (!artist) {
+        return res.status(404).json({ success: false, message: "Không tìm thấy nghệ sĩ." });
+      }
+
+      const quotaInfo = await aiQuotaService.checkArtistQuota(userId).catch((err) => {
+        if (err.status !== 403) throw err;
+        if (err.quotaInfo) return err.quotaInfo;
+        const limit = err.limit || (err.isPro ? 70 : 10);
+        return {
+          role: "artist",
+          isPro: Boolean(err.isPro),
+          unlimited: false,
+          tierLimit: err.tierLimit || (err.isPro ? 70 : 10),
+          customAiLimit: err.customAiLimit,
+          bonusAiQuota: err.bonusAiQuota || 0,
+          effectiveLimit: limit,
+          usedToday: limit,
+          used24h: limit,
+          remaining: 0,
+          limit,
+          planLabel: err.isPro ? "Artist Studio Pro" : "Artist Studio (Free)",
+          resetTime: "00:00",
+        };
+      });
+
+      return res.json({
+        success: true,
+        data: { user: artist, ...quotaInfo },
+      });
+    }
+
+    if (!["user", "admin"].includes(accountRole)) {
+      return res.status(400).json({ success: false, message: "Loại tài khoản không hợp lệ." });
+    }
+
     const user = await User.findById(userId).select("name email role isPremium customAiLimit bonusAiQuota").lean();
 
     if (!user) {
       return res.status(404).json({ success: false, message: "Không tìm thấy người dùng." });
     }
 
-    const aiQuotaService = require("../services/aiQuota.service");
-    const quotaInfo = await aiQuotaService.checkQuota(userId).catch(async (err) => {
+    const quotaInfo = await aiQuotaService.checkQuota(userId, user.role).catch(async (err) => {
       if (err.status === 403) {
+        if (err.quotaInfo) return err.quotaInfo;
         let tierLimit = user.isPremium ? 15 : 3;
         const baseLimit = (user.customAiLimit !== null && user.customAiLimit !== undefined && user.customAiLimit >= 0)
           ? Number(user.customAiLimit)
@@ -561,14 +723,18 @@ router.get("/users/:id/ai-quota", authMiddleware, requireAdmin, async (req, res)
 router.put("/users/:id/ai-quota", authMiddleware, requireAdmin, async (req, res) => {
   try {
     const userId = req.params.id;
-    const { customAiLimit, bonusAiQuota } = req.body;
+    const { customAiLimit, bonusAiQuota, accountRole = "user" } = req.body || {};
+
+    if (!["user", "artist"].includes(accountRole)) {
+      return res.status(400).json({ success: false, message: "Không thể cấu hình hạn mức AI cho tài khoản này." });
+    }
 
     const updateFields = {};
     if (customAiLimit === null || customAiLimit === "" || customAiLimit === undefined) {
       updateFields.customAiLimit = null;
     } else {
       const parsedCustom = Number(customAiLimit);
-      if (isNaN(parsedCustom) || parsedCustom < 0) {
+      if (!Number.isInteger(parsedCustom) || parsedCustom < 0) {
         return res.status(400).json({ success: false, message: "Hạn mức cố định phải là số nguyên >= 0." });
       }
       updateFields.customAiLimit = parsedCustom;
@@ -576,24 +742,54 @@ router.put("/users/:id/ai-quota", authMiddleware, requireAdmin, async (req, res)
 
     if (bonusAiQuota !== undefined) {
       const parsedBonus = Number(bonusAiQuota);
-      if (isNaN(parsedBonus) || parsedBonus < 0) {
+      if (!Number.isInteger(parsedBonus) || parsedBonus < 0) {
         return res.status(400).json({ success: false, message: "Số lượt tặng thêm phải là số nguyên >= 0." });
       }
       updateFields.bonusAiQuota = parsedBonus;
     }
 
-    const updatedUser = await User.findByIdAndUpdate(
-      userId,
-      { $set: updateFields },
-      { new: true }
-    ).select("-password");
+    let updatedUser;
+    if (accountRole === "artist") {
+      updatedUser = await Artist.findByIdAndUpdate(
+        userId,
+        { $set: updateFields },
+        { new: true }
+      ).select("-password");
+    } else {
+      const existingUser = await User.findById(userId).select("role");
+      if (existingUser?.role === "admin") {
+        return res.status(400).json({ success: false, message: "Tài khoản Admin không giới hạn lượt AI." });
+      }
+      updatedUser = await User.findByIdAndUpdate(
+        userId,
+        { $set: updateFields },
+        { new: true }
+      ).select("-password");
+    }
 
     if (!updatedUser) {
       return res.status(404).json({ success: false, message: "Không tìm thấy người dùng." });
     }
 
     const aiQuotaService = require("../services/aiQuota.service");
-    const quotaInfo = await aiQuotaService.checkQuota(userId).catch(() => ({ remaining: 0 }));
+    const quotaInfo = accountRole === "artist"
+      ? await aiQuotaService.checkArtistQuota(userId).catch((error) => {
+          if (error.status !== 403) throw error;
+          if (error.quotaInfo) return error.quotaInfo;
+          return {
+            role: "artist",
+            isPro: Boolean(error.isPro),
+            tierLimit: error.tierLimit || (error.isPro ? 70 : 10),
+            customAiLimit: error.customAiLimit,
+            bonusAiQuota: error.bonusAiQuota || 0,
+            effectiveLimit: error.limit,
+            usedToday: error.limit,
+            used24h: error.limit,
+            remaining: 0,
+            limit: error.limit,
+          };
+        })
+      : await aiQuotaService.checkQuota(userId).catch(() => ({ remaining: 0 }));
 
     return res.json({
       success: true,
@@ -618,7 +814,7 @@ router.put("/users/:id/ai-quota", authMiddleware, requireAdmin, async (req, res)
 router.get("/accounts", authMiddleware, requireAdmin, async (req, res) => {
   try {
     // Lấy tất cả user (kể cả admin), gắn role rõ ràng
-    const users = await User.find().select("-password");
+    const users = await User.find().select("-password").populate("premiumPlan", "name");
     const userAccounts = users.map(u => ({ ...u.toObject(), role: u.role || "user" }));
     // Lấy tất cả artist, gắn role là artist
     const artists = await Artist.find().select("-password");
@@ -789,6 +985,62 @@ router.delete("/accounts/:id", authMiddleware, requireAdmin, async (req, res) =>
   }
 });
 
+// ================= ADMIN NOTIFICATIONS =================
+router.get("/notifications", authMiddleware, requireAdmin, async (req, res) => {
+  try {
+    const [flaggedSongs, recentUploads] = await Promise.all([
+      Song.find({ "moderation.status": { $in: ["flagged", "rejected", "pending"] } })
+        .sort({ updatedAt: -1 })
+        .limit(8)
+        .populate("artists", "name")
+        .select("title artists moderation createdAt updatedAt")
+        .lean(),
+      Song.find({ source: { $in: ["artist", "user"] } })
+        .sort({ createdAt: -1 })
+        .limit(6)
+        .populate("artists", "name")
+        .select("title artists source createdAt")
+        .lean(),
+    ]);
+
+    const seen = new Set();
+    const items = [];
+
+    for (const song of flaggedSongs) {
+      const id = `mod_${song._id}`;
+      seen.add(String(song._id));
+      const artistText = (song.artists || []).map((a) => a.name).filter(Boolean).join(", ");
+      const status = song.moderation?.status || "pending";
+      items.push({
+        _id: id,
+        type: "admin_moderation_alert",
+        title: `Kiểm duyệt (${status}): ${song.title}`,
+        content: artistText ? `Nghệ sĩ: ${artistText}` : "Cần kiểm tra nội dung bài hát",
+        createdAt: song.updatedAt || song.createdAt,
+        metadata: { songId: String(song._id), songTitle: song.title },
+      });
+    }
+
+    for (const song of recentUploads) {
+      if (seen.has(String(song._id))) continue;
+      const artistText = (song.artists || []).map((a) => a.name).filter(Boolean).join(", ");
+      items.push({
+        _id: `upload_${song._id}`,
+        type: "system",
+        title: `Bài hát mới (${song.source}): ${song.title}`,
+        content: artistText ? `Nghệ sĩ: ${artistText}` : "Vừa được tải lên hệ thống",
+        createdAt: song.createdAt,
+        metadata: { songId: String(song._id), songTitle: song.title },
+      });
+    }
+
+    items.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    return res.json({ success: true, data: items.slice(0, 12) });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message || "Server error" });
+  }
+});
+
 // ================= SONGS MANAGEMENT =================
 // Get all songs with pagination
 router.get("/songs", authMiddleware, requireAdmin, async (req, res) => {
@@ -879,6 +1131,56 @@ router.get("/songs", authMiddleware, requireAdmin, async (req, res) => {
   }
 });
 
+// Extract ID3 tags + match artist, song title, and cover image
+router.post(
+  "/songs/match-metadata",
+  authMiddleware,
+  requireAdmin,
+  upload.single("audio"),
+  async (req, res) => {
+    const audioFile = req.file || null;
+    const decodeMulterFilename = (name = "") => {
+      const raw = String(name || "");
+      if (!raw) return "";
+      const decoded = Buffer.from(raw, "latin1").toString("utf8");
+      return decoded.includes("\uFFFD") ? raw : decoded;
+    };
+    const originalname =
+      String(req.body?.fileName || "").trim() ||
+      decodeMulterFilename(audioFile?.originalname || "");
+    try {
+      const { extractAudioAndMatchMetadata, findDuplicateSong } = require("../utils/songMetadataMatch.util");
+      const [dbArtists, dbTopics] = await Promise.all([
+        Artist.find().select("_id name").lean(),
+        Topic.find().select("_id name").lean(),
+      ]);
+      const matched = await extractAudioAndMatchMetadata({
+        filePath: audioFile?.path || null,
+        originalname,
+        dbArtists,
+        dbTopics,
+      });
+      const dupCheck = await findDuplicateSong({
+        Song,
+        audioHash: matched.audioHash,
+        title: matched.title,
+        artistIds: matched.matchedArtists.map((a) => a._id),
+        duration: matched.duration,
+        lyrics: matched.lyrics,
+      });
+      return res.json({
+        success: true,
+        ...matched,
+        duplicateWarning: dupCheck.isDuplicate ? dupCheck : null,
+      });
+    } catch (error) {
+      return res.status(500).json({ message: error.message || "Failed to match metadata" });
+    } finally {
+      safeUnlink(audioFile?.path);
+    }
+  }
+);
+
 // Create song (with audio + optional image upload)
 router.post(
   "/songs",
@@ -891,9 +1193,11 @@ router.post(
     async (req, res) => {
       const audioFile = req.files?.audio?.[0] || null;
       const imageFile = req.files?.image?.[0] || null;
-  
+      let audioPublicId = null;
+      let imagePublicId = null;
+
       try {
-        const { title, artist, topicId, lyrics, isPublic, isPremium, imageUrl } = req.body;
+        const { title, artist, topicId, topicName, autoCreateTopic, lyrics, isPublic, isPremium, imageUrl, autoCreateArtists, albumTitle, albumSlug, albumCover, albumSourceUrl, allowDuplicate } = req.body;
 
         if (!title || !artist) {
           return res.status(400).json({
@@ -901,11 +1205,53 @@ router.post(
           });
       }
 
+      if (!audioFile) {
+        return res.status(400).json({
+          message: "Audio file hoặc Audio URL là bắt buộc",
+        });
+      }
+
+      const shouldAutoCreateArtists = autoCreateArtists === "true" || autoCreateArtists === true;
+      const existingArtistLookup = await resolveArtistsByNames(artist, { autoCreate: false });
+      if (!shouldAutoCreateArtists && existingArtistLookup.missingNames.length > 0) {
+        return res.status(400).json({
+          message: `Artist not found: ${existingArtistLookup.missingNames.join(", ")}`,
+        });
+      }
+
+      const { computeFileSha256, findDuplicateSong } = require("../utils/songMetadataMatch.util");
+      const mm = require("music-metadata");
+      const [audioHash, probedMeta] = await Promise.all([
+        computeFileSha256(audioFile.path),
+        mm.parseFile(audioFile.path).catch(() => null),
+      ]);
+      const probedDuration = probedMeta?.format?.duration ? Math.round(probedMeta.format.duration) : null;
+
+      if (allowDuplicate !== "true" && allowDuplicate !== true) {
+        const dup = await findDuplicateSong({
+          Song,
+          audioHash,
+          title,
+          artistIds: existingArtistLookup.artistIds,
+          duration: probedDuration,
+          lyrics: lyrics || "",
+        });
+        if (dup.isDuplicate) {
+          return res.status(409).json({
+            message: dup.message,
+            code: "DUPLICATE_SONG",
+            duplicate: dup,
+          });
+        }
+      }
+
       // Xử lý audio: ưu tiên file, nếu không có thì lấy URL
       let finalAudioUrl = null;
-      let audioPublicId = null;
       let duration = null;
+      let audioMetadata = { format: "mp3", bitrate: null, hasHighQualitySource: false };
       if (audioFile) {
+        const { probeAudioMetadata } = require("../services/song.service");
+        audioMetadata = await probeAudioMetadata(audioFile.path);
         const audioUpload = await cloudinary.uploader.upload(audioFile.path, {
           resource_type: "video",
           folder: cloudinaryFolder("audio"),
@@ -915,35 +1261,34 @@ router.post(
         duration = audioUpload.duration;
       }
 
-      if (!finalAudioUrl) {
-        return res.status(400).json({
-          message: "Audio file hoặc Audio URL là bắt buộc",
-        });
-      }
-
       // Xử lý image: ưu tiên file, nếu không có thì lấy URL hoặc default
       let finalImageUrl = defaultSongImageUrl();
-      let imagePublicId = null;
       if (imageFile) {
         const imageUpload = await cloudinary.uploader.upload(imageFile.path, {
           folder: cloudinaryFolder("images"),
         });
         finalImageUrl = imageUpload.secure_url;
         imagePublicId = imageUpload.public_id;
-        } else if (imageUrl && isHttpUrl(imageUrl)) {
-        const imageUpload = await cloudinary.uploader.upload(imageUrl.trim(), {
-          folder: cloudinaryFolder("images"),
-        });
-        finalImageUrl = imageUpload.secure_url;
-        imagePublicId = imageUpload.public_id;
-        }
-
-        const { artistIds, missingNames } = await resolveArtistsByNames(artist);
-        if (missingNames.length > 0) {
-          return res.status(400).json({
-            message: `Artist not found: ${missingNames.join(", ")}`,
+      } else if (imageUrl && isHttpUrl(imageUrl)) {
+        try {
+          const imageUpload = await cloudinary.uploader.upload(imageUrl.trim(), {
+            folder: cloudinaryFolder("images"),
           });
+          finalImageUrl = imageUpload.secure_url;
+          imagePublicId = imageUpload.public_id;
+        } catch (imgErr) {
+          console.warn("External imageUrl upload failed, falling back to default:", imgErr.message);
         }
+      }
+
+      const { artistIds, missingNames } = shouldAutoCreateArtists
+        ? await resolveArtistsByNames(artist, { autoCreate: true })
+        : existingArtistLookup;
+      if (missingNames.length > 0) {
+        return res.status(400).json({
+          message: `Artist not found: ${missingNames.join(", ")}`,
+        });
+      }
 
         const songData = {
           title,
@@ -954,6 +1299,9 @@ router.post(
           audioUrl: finalAudioUrl,
           audioPublicId,
           duration,
+          fileSize: audioFile?.size || 0,
+          audioHash,
+          audioMetadata,
         imageUrl: finalImageUrl,
         imagePublicId,
           source: "admin",
@@ -962,9 +1310,63 @@ router.post(
 
         if (topicId) {
           songData.topicIds = [topicId];
+        } else if (topicName && String(topicName).trim()) {
+          try {
+            const { normalizeText } = require("../utils/string.util");
+            const cleanTopicName = String(topicName).trim();
+            const normTarget = normalizeText(cleanTopicName);
+            const allTopics = await Topic.find().select("_id name").lean();
+            let matchedTopic = allTopics.find((t) => normalizeText(t.name) === normTarget);
+            if (!matchedTopic && (autoCreateTopic === "true" || autoCreateTopic === true)) {
+              try {
+                matchedTopic = await Topic.create({ name: cleanTopicName });
+              } catch {
+                matchedTopic = await Topic.findOne({ name: new RegExp(`^${escapeRegex(cleanTopicName)}$`, "i") });
+              }
+            }
+            if (matchedTopic?._id) {
+              songData.topicIds = [matchedTopic._id];
+            }
+          } catch (topicErr) {
+            console.warn("Topic auto-match/create skipped:", topicErr.message);
+          }
         }
 
         const song = await Song.create(songData);
+
+        if (albumTitle && String(albumTitle).trim() && albumSlug && String(albumSlug).trim()) {
+          try {
+            const cleanSlug = String(albumSlug).trim();
+            const cleanTitle = String(albumTitle).trim();
+            const existingAlbum = await Album.findOne({ slug: cleanSlug });
+            if (existingAlbum) {
+              await Album.updateOne(
+                { _id: existingAlbum._id },
+                {
+                  $addToSet: {
+                    songs: song._id,
+                    artists: { $each: artistIds },
+                  },
+                  ...(!existingAlbum.coverImage && albumCover
+                    ? { $set: { coverImage: String(albumCover).trim() } }
+                    : {}),
+                }
+              );
+            } else {
+              await Album.create({
+                title: cleanTitle,
+                slug: cleanSlug,
+                artists: artistIds,
+                songs: [song._id],
+                coverImage: String(albumCover || finalImageUrl || "").trim(),
+                sourceUrl: String(albumSourceUrl || "").trim(),
+                isPublic: songData.isPublic,
+              });
+            }
+          } catch (albumErr) {
+            console.warn("Album auto-attach skipped:", albumErr.message);
+          }
+        }
         const populatedSong = await Song.findById(song._id)
           .populate("uploadedBy", "name email")
           .populate("artists", "name")
@@ -992,7 +1394,13 @@ router.post(
           song: serializeAdminSong(populatedSong),
         });
       } catch (error) {
-        res.status(500).json({ message: "Server error" });
+        if (audioPublicId) {
+          cloudinary.uploader.destroy(audioPublicId, { resource_type: "video" }).catch(() => {});
+        }
+        if (imagePublicId) {
+          cloudinary.uploader.destroy(imagePublicId).catch(() => {});
+        }
+        res.status(500).json({ message: error.message || "Server error" });
       } finally {
       safeUnlink(audioFile?.path);
       safeUnlink(imageFile?.path);
@@ -1021,14 +1429,16 @@ router.put(
       }
 
       const wasPublicBefore = Boolean(song.isPublic);
-      const { title, artist, topicId, lyrics, isPublic, isPremium, imageUrl } = req.body;
+      const { title, artist, topicId, lyrics, isPublic, isPremium, imageUrl, autoCreateArtists } = req.body;
 
       if (typeof title !== "undefined") {
         song.title = String(title).trim();
       }
 
       if (typeof artist !== "undefined") {
-        const { artistIds, missingNames } = await resolveArtistsByNames(artist);
+        const { artistIds, missingNames } = await resolveArtistsByNames(artist, {
+          autoCreate: autoCreateArtists === "true" || autoCreateArtists === true,
+        });
         if (missingNames.length > 0) {
           return res.status(400).json({
             message: `Artist not found: ${missingNames.join(", ")}`,
@@ -1054,6 +1464,8 @@ router.put(
       }
 
       if (audioFile) {
+        const { probeAudioMetadata } = require("../services/song.service");
+        const audioMetadata = await probeAudioMetadata(audioFile.path);
         const audioUpload = await cloudinary.uploader.upload(audioFile.path, {
           resource_type: "video",
           folder: cloudinaryFolder("audio"),
@@ -1061,6 +1473,8 @@ router.put(
         song.audioUrl = audioUpload.secure_url;
         song.audioPublicId = audioUpload.public_id;
         song.duration = audioUpload.duration;
+        song.fileSize = audioFile.size || 0;
+        song.audioMetadata = audioMetadata;
       }
 
       if (imageFile) {

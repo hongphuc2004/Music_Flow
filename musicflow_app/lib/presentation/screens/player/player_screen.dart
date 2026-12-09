@@ -1399,11 +1399,13 @@ class _PlayerScreenState extends State<PlayerScreen>
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => Container(
+      builder: (modalContext) {
+        final isDark = Theme.of(modalContext).brightness == Brightness.dark;
+        return Container(
         padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Color(0xFF1E1435),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1B233D) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1412,7 +1414,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: isDark ? Colors.white24 : Colors.black12,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -1420,7 +1422,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF6C63FF).withOpacity(0.2),
+                color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -1435,8 +1437,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ? 'Âm thanh Studio HQ 320kbps'
                   : 'Mở khóa âm thanh Studio HQ 320kbps',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: isDark ? Colors.white : AppColors.lightTextPrimary,
                 fontSize: 18.5,
                 fontWeight: FontWeight.w800,
               ),
@@ -1448,7 +1450,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   : 'Chất lượng 320kbps sắc nét gấp 3 lần chuẩn thông thường, giữ trọn vẹn chi tiết âm thanh phòng thu. Quyền lợi độc quyền của Gói PLUS & PREMIUM.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white.withOpacity(0.7),
+                color: isDark ? Colors.white.withValues(alpha: 0.72) : AppColors.lightTextSecondary,
                 fontSize: 13.5,
                 height: 1.4,
               ),
@@ -1459,7 +1461,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () {
-                    Navigator.pop(context);
+                    Navigator.pop(modalContext);
                     Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const PremiumScreen()),
                     );
@@ -1485,18 +1487,18 @@ class _PlayerScreenState extends State<PlayerScreen>
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Navigator.pop(modalContext),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white12,
+                    backgroundColor: isDark ? Colors.white12 : AppColors.lightBorder,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Đã kích hoạt',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: isDark ? Colors.white : AppColors.lightTextPrimary,
                       fontWeight: FontWeight.w700,
                       fontSize: 15,
                     ),
@@ -1505,18 +1507,19 @@ class _PlayerScreenState extends State<PlayerScreen>
               ),
             const SizedBox(height: 10),
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(modalContext),
               child: Text(
                 'Đóng',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.5),
+                  color: isDark ? Colors.white.withValues(alpha: 0.6) : AppColors.lightTextSecondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
           ],
         ),
-      ),
+      );
+      },
     );
   }
 
@@ -1525,11 +1528,13 @@ class _PlayerScreenState extends State<PlayerScreen>
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => Container(
+      builder: (modalContext) {
+        final isDark = Theme.of(modalContext).brightness == Brightness.dark;
+        return Container(
         padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Color(0xFF1E1435),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1B233D) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1538,7 +1543,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: isDark ? Colors.white24 : Colors.black12,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -1546,7 +1551,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF00BCD4).withOpacity(0.18),
+                color: const Color(0xFF00BCD4).withValues(alpha: 0.18),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -1556,11 +1561,11 @@ class _PlayerScreenState extends State<PlayerScreen>
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Hết dung lượng tải nhạc offline',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white,
+                color: isDark ? Colors.white : AppColors.lightTextPrimary,
                 fontSize: 18.5,
                 fontWeight: FontWeight.w800,
               ),
@@ -1571,7 +1576,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   'Bạn đã sử dụng hết dung lượng tải nhạc offline. Nâng cấp gói để có thêm dung lượng.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white.withOpacity(0.7),
+                color: isDark ? Colors.white.withValues(alpha: 0.72) : AppColors.lightTextSecondary,
                 fontSize: 13.5,
                 height: 1.4,
               ),
@@ -1581,7 +1586,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  Navigator.pop(context);
+                  Navigator.pop(modalContext);
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const PremiumScreen()),
                   );
@@ -1605,18 +1610,19 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
             const SizedBox(height: 10),
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(modalContext),
               child: Text(
                 'Để sau',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.5),
+                  color: isDark ? Colors.white.withValues(alpha: 0.6) : AppColors.lightTextSecondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
           ],
         ),
-      ),
+      );
+      },
     );
   }
 

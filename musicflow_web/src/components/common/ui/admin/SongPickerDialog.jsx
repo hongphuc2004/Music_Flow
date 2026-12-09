@@ -42,14 +42,7 @@ import {
 } from '@mui/icons-material';
 import { songsApi, topicsApi, accountsApi } from '../../../../services/admin.service';
 import EnhancedPagination from '../EnhancedPagination';
-
-const SORT_OPTIONS = [
-  { value: 'createdAt:desc', label: 'Mới nhất' },
-  { value: 'title:asc', label: 'Tên bài hát (A → Z)' },
-  { value: 'title:desc', label: 'Tên bài hát (Z → A)' },
-  { value: 'playCount:desc', label: 'Nghe nhiều nhất' },
-  { value: 'likeCount:desc', label: 'Thích nhiều nhất' },
-];
+import { useLanguage } from '../../../../context/LanguageContext';
 
 const formatDuration = (seconds) => {
   const total = Number(seconds);
@@ -76,8 +69,17 @@ function SongPickerDialog({
   selectedSongIds = [],
   initialSelectedSongs = [],
   onChangeSelectedIds,
-  title = 'Lựa chọn bài hát vào danh sách',
+  title: titleProp,
 }) {
+  const { t } = useLanguage();
+  const title = titleProp ?? t('adminPortal.songPicker.defaultTitle', 'Lựa chọn bài hát vào danh sách');
+  const sortOptions = useMemo(() => [
+    { value: 'createdAt:desc', label: t('adminPortal.songPicker.sortNewest', 'Mới nhất') },
+    { value: 'title:asc', label: t('adminPortal.songPicker.sortTitleAsc', 'Tên bài hát (A → Z)') },
+    { value: 'title:desc', label: t('adminPortal.songPicker.sortTitleDesc', 'Tên bài hát (Z → A)') },
+    { value: 'playCount:desc', label: t('adminPortal.songPicker.sortMostPlayed', 'Nghe nhiều nhất') },
+    { value: 'likeCount:desc', label: t('adminPortal.songPicker.sortMostLiked', 'Thích nhiều nhất') },
+  ], [t]);
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'selected'
   const [songs, setSongs] = useState([]);
   const [totalSongs, setTotalSongs] = useState(0);
@@ -218,14 +220,14 @@ function SongPickerDialog({
   const selectedSongsList = useMemo(() => {
     const keyword = searchInput.trim().toLowerCase();
     return selectedSongIds
-      .map((id) => songCache[id] || { _id: id, title: `Bài hát (${id.slice(-6)})`, artist: '' })
+      .map((id) => songCache[id] || { _id: id, title: t('adminPortal.songPicker.fallbackSongTitle', { suffix: id.slice(-6), defaultValue: 'Bài hát ({{suffix}})' }), artist: '' })
       .filter((song) => {
         if (!keyword) return true;
         const titleMatch = String(song.title || '').toLowerCase().includes(keyword);
         const artistMatch = getArtistText(song).toLowerCase().includes(keyword);
         return titleMatch || artistMatch;
       });
-  }, [selectedSongIds, songCache, searchInput]);
+  }, [selectedSongIds, songCache, searchInput, t]);
 
   const displayedRows = activeTab === 'all' ? songs : selectedSongsList;
 
@@ -335,7 +337,7 @@ function SongPickerDialog({
               {title}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Tìm kiếm, lọc theo chủ đề hoặc nghệ sĩ để thêm bài hát vào danh sách phát
+              {t('adminPortal.songPicker.subtitle', 'Tìm kiếm, lọc theo chủ đề hoặc nghệ sĩ để thêm bài hát vào danh sách phát')}
             </Typography>
           </Box>
         </Stack>
@@ -343,12 +345,12 @@ function SongPickerDialog({
         <Stack direction="row" spacing={1.5} alignItems="center">
           <Chip
             icon={<SelectedIcon sx={{ fontSize: 16 }} />}
-            label={`${selectedSongIds.length} bài đã chọn`}
+            label={t('adminPortal.songPicker.selectedCount', { count: selectedSongIds.length, defaultValue: '{{count}} bài đã chọn' })}
             color="primary"
             size="small"
             sx={{ fontWeight: 700, borderRadius: 1.5 }}
           />
-          <IconButton onClick={onClose} size="small" aria-label="Đóng">
+          <IconButton onClick={onClose} size="small" aria-label={t('adminPortal.songPicker.close', 'Đóng')}>
             <CloseIcon fontSize="small" />
           </IconButton>
         </Stack>
@@ -398,8 +400,8 @@ function SongPickerDialog({
                 },
               }}
             >
-              <Tab value="all" label={`Tất cả bài hát${totalSongs ? ` (${totalSongs})` : ''}`} />
-              <Tab value="selected" label={`Đã chọn (${selectedSongIds.length})`} />
+              <Tab value="all" label={`${t('adminPortal.songPicker.tabAll', 'Tất cả bài hát')}${totalSongs ? ` (${totalSongs})` : ''}`} />
+              <Tab value="selected" label={`${t('adminPortal.songPicker.tabSelected', 'Đã chọn')} (${selectedSongIds.length})`} />
             </Tabs>
 
             {hasActiveFilters && (
@@ -415,7 +417,7 @@ function SongPickerDialog({
                   alignSelf: { xs: 'flex-end', sm: 'center' },
                 }}
               >
-                Xóa bộ lọc
+                {t('adminPortal.songPicker.clearFilters', 'Xóa bộ lọc')}
               </Button>
             )}
           </Stack>
@@ -426,8 +428,8 @@ function SongPickerDialog({
               size="small"
               placeholder={
                 activeTab === 'all'
-                  ? 'Tìm kiếm theo tên bài hát hoặc tên nghệ sĩ...'
-                  : 'Lọc nhanh trong danh sách bài hát đã chọn...'
+                  ? t('adminPortal.songPicker.searchAllPlaceholder', 'Tìm kiếm theo tên bài hát hoặc tên nghệ sĩ...')
+                  : t('adminPortal.songPicker.searchSelectedPlaceholder', 'Lọc nhanh trong danh sách bài hát đã chọn...')
               }
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
@@ -468,10 +470,10 @@ function SongPickerDialog({
                 }}
               >
                 <FormControl size="small" fullWidth>
-                  <InputLabel id="picker-topic-label">Chủ đề</InputLabel>
+                  <InputLabel id="picker-topic-label">{t('adminPortal.songPicker.topicLabel', 'Chủ đề')}</InputLabel>
                   <Select
                     labelId="picker-topic-label"
-                    label="Chủ đề"
+                    label={t('adminPortal.songPicker.topicLabel', 'Chủ đề')}
                     value={topicId}
                     onChange={(e) => {
                       setTopicId(e.target.value);
@@ -479,7 +481,7 @@ function SongPickerDialog({
                     }}
                     sx={{ borderRadius: 2 }}
                   >
-                    <MenuItem value="">Tất cả chủ đề</MenuItem>
+                    <MenuItem value="">{t('adminPortal.songPicker.allTopics', 'Tất cả chủ đề')}</MenuItem>
                     {topics.map((topic) => (
                       <MenuItem key={topic._id} value={topic._id}>
                         {topic.name}
@@ -501,18 +503,18 @@ function SongPickerDialog({
                   renderInput={(params) => (
                     <TextField
                       {...params}
-                      label="Nghệ sĩ"
-                      placeholder="Chọn nghệ sĩ..."
+                      label={t('adminPortal.songPicker.artistLabel', 'Nghệ sĩ')}
+                      placeholder={t('adminPortal.songPicker.artistPlaceholder', 'Chọn nghệ sĩ...')}
                       sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
                     />
                   )}
                 />
 
                 <FormControl size="small" fullWidth>
-                  <InputLabel id="picker-premium-label">Gói bài hát</InputLabel>
+                  <InputLabel id="picker-premium-label">{t('adminPortal.songPicker.tierLabel', 'Gói bài hát')}</InputLabel>
                   <Select
                     labelId="picker-premium-label"
-                    label="Gói bài hát"
+                    label={t('adminPortal.songPicker.tierLabel', 'Gói bài hát')}
                     value={isPremiumFilter}
                     onChange={(e) => {
                       setIsPremiumFilter(e.target.value);
@@ -520,17 +522,17 @@ function SongPickerDialog({
                     }}
                     sx={{ borderRadius: 2 }}
                   >
-                    <MenuItem value="">Tất cả</MenuItem>
-                    <MenuItem value="false">Miễn phí</MenuItem>
+                    <MenuItem value="">{t('adminPortal.songPicker.all', 'Tất cả')}</MenuItem>
+                    <MenuItem value="false">{t('adminPortal.songPicker.free', 'Miễn phí')}</MenuItem>
                     <MenuItem value="true">Premium</MenuItem>
                   </Select>
                 </FormControl>
 
                 <FormControl size="small" fullWidth>
-                  <InputLabel id="picker-public-label">Hiển thị</InputLabel>
+                  <InputLabel id="picker-public-label">{t('adminPortal.songPicker.visibilityLabel', 'Hiển thị')}</InputLabel>
                   <Select
                     labelId="picker-public-label"
-                    label="Hiển thị"
+                    label={t('adminPortal.songPicker.visibilityLabel', 'Hiển thị')}
                     value={isPublicFilter}
                     onChange={(e) => {
                       setIsPublicFilter(e.target.value);
@@ -538,17 +540,17 @@ function SongPickerDialog({
                     }}
                     sx={{ borderRadius: 2 }}
                   >
-                    <MenuItem value="">Tất cả</MenuItem>
-                    <MenuItem value="true">Công khai</MenuItem>
-                    <MenuItem value="false">Riêng tư</MenuItem>
+                    <MenuItem value="">{t('adminPortal.songPicker.all', 'Tất cả')}</MenuItem>
+                    <MenuItem value="true">{t('adminPortal.songPicker.public', 'Công khai')}</MenuItem>
+                    <MenuItem value="false">{t('adminPortal.songPicker.private', 'Riêng tư')}</MenuItem>
                   </Select>
                 </FormControl>
 
                 <FormControl size="small" fullWidth>
-                  <InputLabel id="picker-sort-label">Sắp xếp</InputLabel>
+                  <InputLabel id="picker-sort-label">{t('adminPortal.songPicker.sortLabel', 'Sắp xếp')}</InputLabel>
                   <Select
                     labelId="picker-sort-label"
-                    label="Sắp xếp"
+                    label={t('adminPortal.songPicker.sortLabel', 'Sắp xếp')}
                     value={sortOption}
                     onChange={(e) => {
                       setSortOption(e.target.value);
@@ -556,7 +558,7 @@ function SongPickerDialog({
                     }}
                     sx={{ borderRadius: 2 }}
                   >
-                    {SORT_OPTIONS.map((opt) => (
+                    {sortOptions.map((opt) => (
                       <MenuItem key={opt.value} value={opt.value}>
                         {opt.label}
                       </MenuItem>
@@ -591,7 +593,7 @@ function SongPickerDialog({
                     bgcolor: 'background.paper',
                   }}
                 >
-                  <Tooltip title={allDisplayedSelected ? 'Bỏ chọn trang này' : 'Chọn tất cả trang này'}>
+                  <Tooltip title={allDisplayedSelected ? t('adminPortal.songPicker.deselectPage', 'Bỏ chọn trang này') : t('adminPortal.songPicker.selectPage', 'Chọn tất cả trang này')}>
                     <Checkbox
                       size="small"
                       checked={allDisplayedSelected}
@@ -602,19 +604,19 @@ function SongPickerDialog({
                   </Tooltip>
                 </TableCell>
                 <TableCell sx={{ fontWeight: 700, bgcolor: 'background.paper' }}>
-                  Bài hát
+                  {t('adminPortal.songPicker.colSong', 'Bài hát')}
                 </TableCell>
                 <TableCell sx={{ width: '22%', fontWeight: 700, bgcolor: 'background.paper' }}>
-                  Nghệ sĩ
+                  {t('adminPortal.songPicker.colArtist', 'Nghệ sĩ')}
                 </TableCell>
                 <TableCell sx={{ width: '20%', fontWeight: 700, bgcolor: 'background.paper' }}>
-                  Chủ đề
+                  {t('adminPortal.songPicker.colTopic', 'Chủ đề')}
                 </TableCell>
                 <TableCell
                   align="right"
                   sx={{ width: 170, fontWeight: 700, bgcolor: 'background.paper', pr: 3 }}
                 >
-                  Lượt nghe / Thời lượng
+                  {t('adminPortal.songPicker.colPlaysDuration', 'Lượt nghe / Thời lượng')}
                 </TableCell>
               </TableRow>
             </TableHead>
@@ -626,10 +628,10 @@ function SongPickerDialog({
                       <MusicNoteIcon sx={{ fontSize: 40, color: 'text.disabled' }} />
                       <Typography variant="body2" fontWeight={700} color="text.secondary">
                         {loading
-                          ? 'Đang tải danh sách bài hát...'
+                          ? t('adminPortal.songPicker.loadingSongs', 'Đang tải danh sách bài hát...')
                           : activeTab === 'selected'
-                            ? 'Chưa có bài hát nào được chọn.'
-                            : 'Không tìm thấy bài hát phù hợp với bộ lọc.'}
+                            ? t('adminPortal.songPicker.noSelectedSongs', 'Chưa có bài hát nào được chọn.')
+                            : t('adminPortal.songPicker.noMatchingSongs', 'Không tìm thấy bài hát phù hợp với bộ lọc.')}
                       </Typography>
                       {hasActiveFilters && !loading && (
                         <Button
@@ -637,7 +639,7 @@ function SongPickerDialog({
                           onClick={handleResetFilters}
                           sx={{ textTransform: 'none', fontWeight: 700 }}
                         >
-                          Đặt lại bộ lọc
+                          {t('adminPortal.songPicker.resetFilters', 'Đặt lại bộ lọc')}
                         </Button>
                       )}
                     </Stack>
@@ -690,15 +692,15 @@ function SongPickerDialog({
                           <Box sx={{ minWidth: 0, flex: 1 }}>
                             <Stack direction="row" spacing={0.75} alignItems="center">
                               <Typography variant="body2" fontWeight={700} noWrap>
-                                {song.title || 'Không tiêu đề'}
+                                {song.title || t('adminPortal.songPicker.untitled', 'Không tiêu đề')}
                               </Typography>
                               {song.isPremium && (
-                                <Tooltip title="Bài hát Premium">
+                                <Tooltip title={t('adminPortal.songPicker.premiumSong', 'Bài hát Premium')}>
                                   <PremiumIcon sx={{ fontSize: 15, color: '#ff9800', flexShrink: 0 }} />
                                 </Tooltip>
                               )}
                               {song.isPublic === false && (
-                                <Tooltip title="Đang ở chế độ riêng tư">
+                                <Tooltip title={t('adminPortal.songPicker.privateSong', 'Đang ở chế độ riêng tư')}>
                                   <PrivateIcon sx={{ fontSize: 15, color: 'text.disabled', flexShrink: 0 }} />
                                 </Tooltip>
                               )}
@@ -714,17 +716,17 @@ function SongPickerDialog({
                           fontWeight={500}
                           noWrap
                         >
-                          {artistText || 'Chưa rõ nghệ sĩ'}
+                          {artistText || t('adminPortal.songPicker.unknownArtist', 'Chưa rõ nghệ sĩ')}
                         </Typography>
                       </TableCell>
 
                       <TableCell>
                         {topicList.length > 0 ? (
                           <Stack direction="row" spacing={0.5} sx={{ overflow: 'hidden' }}>
-                            {topicList.slice(0, 2).map((t) => (
+                            {topicList.slice(0, 2).map((topic) => (
                               <Chip
-                                key={t._id || t.name}
-                                label={t.name || 'Chủ đề'}
+                                key={topic._id || topic.name}
+                                label={topic.name || t('adminPortal.songPicker.topicLabel', 'Chủ đề')}
                                 size="small"
                                 variant="outlined"
                                 sx={{ height: 22, fontSize: '0.72rem', borderRadius: 1 }}
@@ -747,7 +749,7 @@ function SongPickerDialog({
 
                       <TableCell align="right" sx={{ pr: 3 }}>
                         <Typography variant="body2" fontWeight={600} color="text.secondary" noWrap>
-                          {Number(song.playCount || 0).toLocaleString()} lượt · {formatDuration(song.duration)}
+                          {Number(song.playCount || 0).toLocaleString()} {t('adminPortal.songPicker.playsUnit', 'lượt')} · {formatDuration(song.duration)}
                         </Typography>
                       </TableCell>
                     </TableRow>
@@ -789,7 +791,7 @@ function SongPickerDialog({
             />
           ) : (
             <Typography variant="body2" color="text.secondary" fontWeight={600}>
-              Đang hiển thị {displayedRows.length} / {selectedSongIds.length} bài hát đã chọn
+              {t('adminPortal.songPicker.showingSelected', { displayed: displayedRows.length, total: selectedSongIds.length, defaultValue: 'Đang hiển thị {{displayed}} / {{total}} bài hát đã chọn' })}
             </Typography>
           )}
         </Box>
@@ -803,7 +805,7 @@ function SongPickerDialog({
               onClick={() => onChangeSelectedIds([])}
               sx={{ textTransform: 'none', fontWeight: 700 }}
             >
-              Bỏ chọn tất cả
+              {t('adminPortal.songPicker.deselectAll', 'Bỏ chọn tất cả')}
             </Button>
           )}
           <Button
@@ -816,7 +818,7 @@ function SongPickerDialog({
               textTransform: 'none',
             }}
           >
-            Xong ({selectedSongIds.length} bài)
+            {t('adminPortal.songPicker.doneWithCount', { count: selectedSongIds.length, defaultValue: 'Xong ({{count}} bài)' })}
           </Button>
         </Stack>
       </DialogActions>

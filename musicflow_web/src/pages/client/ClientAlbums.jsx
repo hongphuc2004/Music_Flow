@@ -136,7 +136,7 @@ function ClientAlbums() {
         setTotal(res.data?.total || 0);
       } catch (err) {
         if (!active) return;
-        setError(err.response?.data?.message || 'Không thể tải danh sách album.');
+        setError(err.response?.data?.message || t('albums.loadError', 'Không thể tải danh sách album.'));
       } finally {
         if (active) setLoading(false);
       }
@@ -146,7 +146,7 @@ function ClientAlbums() {
     return () => {
       active = false;
     };
-  }, [page, query]);
+  }, [page, query, t]);
 
   const featuredAlbum = useMemo(() => {
     if (page !== 1 || query || albums.length === 0) return null;
@@ -439,7 +439,7 @@ function ClientAlbums() {
                       {/* Bottom-right Play FAB */}
                       <IconButton
                         className="album-play-fab"
-                        aria-label={`Phát album ${album.title}`}
+                        aria-label={t('albums.playAlbumAria', { title: album.title, defaultValue: `Phát album ${album.title}` })}
                         onClick={(e) => {
                           e.stopPropagation();
                           handlePlayAlbum(album);

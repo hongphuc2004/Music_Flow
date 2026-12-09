@@ -155,6 +155,9 @@ class AssistantApiService {
         final aiMsgText = resData['assistantMessage']?.toString() ?? '';
         final rawActions = resData['clientActions'] is List ? resData['clientActions'] as List : [];
         final rawPlaylist = resData['playlist'] is Map ? Map<String, dynamic>.from(resData['playlist']) : null;
+        final responseMetadata = resData['metadata'] is Map
+            ? Map<String, dynamic>.from(resData['metadata'])
+            : <String, dynamic>{};
 
         List<Song> parsedSongs = [];
         if (resData['songs'] is List) {
@@ -175,6 +178,7 @@ class AssistantApiService {
           content: aiMsgText.isNotEmpty ? aiMsgText : (rawPlaylist != null ? 'Tôi đã tạo danh sách phát phù hợp cho bạn:' : 'Đã thực hiện xong yêu cầu của bạn.'),
           playlistId: rawPlaylist?['_id']?.toString(),
           metadata: {
+            ...responseMetadata,
             if (rawPlaylist != null) 'playlist': rawPlaylist,
             if (parsedSongs.isNotEmpty) 'songs': resData['songs'] ?? rawPlaylist?['songs'],
           },

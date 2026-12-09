@@ -29,6 +29,7 @@ import { clientPlaylistsApi, clientArtistApi, clientSongsApi } from '../../servi
 import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import useAppToast from '../../components/common/js/useAppToast';
 import { getArtistPath, toZingArtistSlug } from '../../utils/shareUtil';
+import { useLanguage } from '../../context/LanguageContext';
 
 function formatNumber(num) {
   if (!num && num !== 0) return '0';
@@ -38,6 +39,7 @@ function formatNumber(num) {
 }
 
 function ClientPlaylist() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const { playlistId } = useParams();
@@ -115,27 +117,29 @@ function ClientPlaylist() {
           }
 
           let targetSongs = allSongs;
-          let title = `Tuyển Tập ${artist.name || 'Nghệ Sĩ'}`;
-          let desc = `Tuyển tập các ca khúc chọn lọc của ${artist.name || 'nghệ sĩ'}`;
+          const artistLabel = artist.name || t('playlist.artistFallback', 'Nghệ Sĩ');
+          const artistLowerLabel = artist.name || t('playlist.artistLowerFallback', 'nghệ sĩ');
+          let title = t('playlist.collectionTitle', { name: artistLabel, defaultValue: `Tuyển Tập ${artistLabel}` });
+          let desc = t('playlist.collectionDesc', { name: artistLowerLabel, defaultValue: `Tuyển tập các ca khúc chọn lọc của ${artistLowerLabel}` });
 
           if (colType === 'best_songs') {
             const sorted = [...allSongs].sort((a, b) => ((b.playCount || 0) * 1.5 + (b.likeCount || 0) * 2) - ((a.playCount || 0) * 1.5 + (a.likeCount || 0) * 2));
             targetSongs = sorted.slice(0, 10);
-            title = `Những Bài Hát Hay Nhất Của ${artist.name || 'Nghệ Sĩ'}`;
-            desc = `Tuyển tập các ca khúc đỉnh nhất và được yêu thích nhất của ${artist.name || 'nghệ sĩ'}`;
+            title = t('playlist.bestSongsTitle', { name: artistLabel, defaultValue: `Những Bài Hát Hay Nhất Của ${artistLabel}` });
+            desc = t('playlist.bestSongsDesc', { name: artistLowerLabel, defaultValue: `Tuyển tập các ca khúc đỉnh nhất và được yêu thích nhất của ${artistLowerLabel}` });
           } else if (colType === 'top_hits') {
             const sorted = [...allSongs].sort((a, b) => (b.playCount || 0) - (a.playCount || 0));
             targetSongs = sorted.slice(0, 10);
-            title = `Top Hits ${artist.name || 'Nghệ Sĩ'}`;
-            desc = `Tuyển tập các ca khúc có lượt nghe nhiều nhất của ${artist.name || 'nghệ sĩ'}`;
+            title = t('playlist.topHitsTitle', { name: artistLabel, defaultValue: `Top Hits ${artistLabel}` });
+            desc = t('playlist.topHitsDesc', { name: artistLowerLabel, defaultValue: `Tuyển tập các ca khúc có lượt nghe nhiều nhất của ${artistLowerLabel}` });
           } else if (colType === 'recent_releases') {
             const sorted = [...allSongs].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
             targetSongs = sorted.slice(0, 10);
-            title = `Tuyển Tập Ca Khúc Mới Nhất`;
-            desc = `Phát hành gần đây của ${artist.name || 'nghệ sĩ'}`;
+            title = t('playlist.recentTitle', 'Tuyển Tập Ca Khúc Mới Nhất');
+            desc = t('playlist.recentDesc', { name: artistLowerLabel, defaultValue: `Phát hành gần đây của ${artistLowerLabel}` });
           } else {
-            title = `Trọn Bộ Tuyển Tập ${artist.name || 'Nghệ Sĩ'}`;
-            desc = `Toàn bộ ${allSongs.length} tác phẩm của ${artist.name || 'nghệ sĩ'} trên MusicFlow`;
+            title = t('playlist.allSongsTitle', { name: artistLabel, defaultValue: `Trọn Bộ Tuyển Tập ${artistLabel}` });
+            desc = t('playlist.allSongsDesc', { count: allSongs.length, name: artistLowerLabel, defaultValue: `Toàn bộ ${allSongs.length} tác phẩm của ${artistLowerLabel} trên MusicFlow` });
           }
 
           const playlistData = {
@@ -143,7 +147,7 @@ function ClientPlaylist() {
             name: title,
             description: desc,
             coverImage: targetSongs[0]?.imageUrl || artist.avatar || '',
-            createdBy: { name: 'MusicFlow Tuyển Tập' },
+            createdBy: { name: t('playlist.curatedByDefault', 'MusicFlow Tuyển Tập') },
             songs: targetSongs,
             isArtistCollection: true,
             isBestOf: colType === 'best_songs',
@@ -166,7 +170,7 @@ function ClientPlaylist() {
         }
       } catch (err) {
         if (isMounted) {
-          setError(err.response?.data?.message || 'Không thể tải dữ liệu tuyển tập/playlist.');
+          setError(err.response?.data?.message || t('playlist.loadError', 'Không thể tải dữ liệu tuyển tập/playlist.'));
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -192,7 +196,7 @@ function ClientPlaylist() {
             if (!map.has(id)) {
               map.set(id, {
                 _id: id,
-                name: artist.name || 'Nghệ sĩ',
+                name: artist.name || t('playlist.artistFallback', 'Nghệ sĩ'),
                 slug: artist.slug || (artist.name ? toZingArtistSlug(artist.name) : ''),
                 avatar: artist.avatar || '',
                 followers: artist.followersCount || artist.followers || 0,
@@ -203,7 +207,7 @@ function ClientPlaylist() {
       }
     });
     return Array.from(map.values());
-  }, [songs]);
+  }, [songs, t]);
 
   // Fetch follow status for participating artists
   useEffect(() => {
@@ -231,7 +235,7 @@ function ClientPlaylist() {
   const handleToggleFollowArtist = async (artist) => {
     if (!isLoggedIn) {
       showToast({
-        message: 'Vui lòng đăng nhập để quan tâm nghệ sĩ này.',
+        message: t('playlist.loginToFollow', 'Vui lòng đăng nhập để quan tâm nghệ sĩ này.'),
         severity: 'warning',
       });
       openLoginModal();
@@ -252,13 +256,15 @@ function ClientPlaylist() {
           }));
         }
         showToast({
-          message: isNowFollowing ? `Đã quan tâm ${artist.name}` : `Đã bỏ quan tâm ${artist.name}`,
+          message: isNowFollowing
+            ? t('playlist.followedToast', { name: artist.name, defaultValue: `Đã quan tâm ${artist.name}` })
+            : t('playlist.unfollowedToast', { name: artist.name, defaultValue: `Đã bỏ quan tâm ${artist.name}` }),
           severity: 'success',
         });
       }
     } catch {
       showToast({
-        message: 'Không thể cập nhật trạng thái quan tâm. Vui lòng thử lại.',
+        message: t('playlist.followError', 'Không thể cập nhật trạng thái quan tâm. Vui lòng thử lại.'),
         severity: 'error',
       });
     }
@@ -282,18 +288,21 @@ function ClientPlaylist() {
       setSongs((prev) => prev.filter((s) => (s._id || s.id) !== sId));
       showToast({
         severity: 'success',
-        message: `Đã xóa bài hát "${songToRemove.title || 'này'}" khỏi playlist.`,
+        message: t('playlist.removedSongToast', {
+          title: songToRemove.title || t('playlist.thisSong', 'này'),
+          defaultValue: `Đã xóa bài hát "${songToRemove.title || 'này'}" khỏi playlist.`,
+        }),
       });
     } catch (err) {
       showToast({
         severity: 'error',
-        message: err.response?.data?.message || 'Có lỗi xảy ra khi xóa bài hát.',
+        message: err.response?.data?.message || t('playlist.removeSongError', 'Có lỗi xảy ra khi xóa bài hát.'),
       });
     }
   };
 
   return (
-    <ClientLayout title={playlist?.name ? `${playlist.name} - MusicFlow` : 'Chi tiết Tuyển tập'}>
+    <ClientLayout title={playlist?.name ? `${playlist.name} - MusicFlow` : t('playlist.title', 'Chi tiết Tuyển tập')}>
       {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>{error}</Alert>}
 
       <Stack spacing={4}>
@@ -319,7 +328,7 @@ function ClientPlaylist() {
               transition: 'all 0.2s ease',
             }}
           >
-            Quay lại
+            {t('playlist.back', 'Quay lại')}
           </Button>
         </Box>
 
@@ -413,7 +422,7 @@ function ClientPlaylist() {
                           textTransform: 'uppercase',
                         }}
                       >
-                        HAY NHẤT CỦA
+                        {t('playlist.bestOfLabel', 'HAY NHẤT CỦA')}
                       </Typography>
                       <Typography
                         noWrap
@@ -425,7 +434,7 @@ function ClientPlaylist() {
                           letterSpacing: '-0.3px',
                         }}
                       >
-                        {playlist?.artist?.name || 'Nghệ Sĩ'}
+                        {playlist?.artist?.name || t('playlist.artistFallback', 'Nghệ Sĩ')}
                       </Typography>
                     </Box>
                     <Box
@@ -475,7 +484,7 @@ function ClientPlaylist() {
                 <Box sx={{ minWidth: 0 }}>
                   <Chip
                     icon={<PlaylistCategoryIcon style={{ fontSize: 13, color: '#fff' }} />}
-                    label={playlist?.isArtistCollection ? 'TUYỂN TẬP' : 'PLAYLIST'}
+                    label={playlist?.isArtistCollection ? t('playlist.collectionBadge', 'TUYỂN TẬP') : 'PLAYLIST'}
                     size="small"
                     sx={{
                       bgcolor: '#6c63ff',
@@ -498,7 +507,7 @@ function ClientPlaylist() {
                       mb: 1,
                     }}
                   >
-                    {playlist?.name || 'Tuyển tập'}
+                    {playlist?.name || t('playlist.defaultName', 'Tuyển tập')}
                   </Typography>
 
                   {playlist?.description && (
@@ -533,16 +542,16 @@ function ClientPlaylist() {
                     }}
                   >
                     <span style={{ color: 'var(--mui-palette-text-primary, inherit)' }}>
-                      {songs.length} bài hát
+                      {t('playlist.songsCount', { count: songs.length, defaultValue: `${songs.length} bài hát` })}
                     </span>
                     <span>•</span>
-                    <span>Tạo bởi {playlist?.createdBy?.name || 'MusicFlow Tuyển Tập'}</span>
+                    <span>{t('playlist.createdBy', { name: playlist?.createdBy?.name || t('playlist.curatedByDefault', 'MusicFlow Tuyển Tập'), defaultValue: `Tạo bởi ${playlist?.createdBy?.name || 'MusicFlow Tuyển Tập'}` })}</span>
                     {totalPlays > 0 && (
                       <>
                         <span>•</span>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                           <PlayCountIcon sx={{ fontSize: 15, color: 'primary.main' }} />
-                          {formatNumber(totalPlays)} lượt phát
+                          {t('playlist.playsCount', { count: formatNumber(totalPlays), defaultValue: `${formatNumber(totalPlays)} lượt phát` })}
                         </span>
                       </>
                     )}
@@ -575,7 +584,7 @@ function ClientPlaylist() {
                     },
                   }}
                 >
-                  Phát Tất Cả
+                  {t('playlist.playAll', 'Phát Tất Cả')}
                 </Button>
               </Box>
             </Stack>
@@ -594,7 +603,7 @@ function ClientPlaylist() {
           }}
         >
           <Typography variant="h5" sx={{ fontWeight: 800, mb: 2.5, letterSpacing: '-0.3px', fontSize: { xs: 18, sm: 20 } }}>
-            Danh sách bài hát
+            {t('playlist.tracklistTitle', 'Danh sách bài hát')}
           </Typography>
 
           {loading ? (
@@ -619,7 +628,7 @@ function ClientPlaylist() {
 
               {!songs.length && (
                 <Typography color="text.secondary" sx={{ py: 6, textAlign: 'center', fontWeight: 600 }}>
-                  Tuyển tập này chưa có bài hát nào.
+                  {t('playlist.empty', 'Tuyển tập này chưa có bài hát nào.')}
                 </Typography>
               )}
             </Stack>
@@ -640,7 +649,7 @@ function ClientPlaylist() {
                 mb: 3,
               }}
             >
-              Nghệ Sĩ Tham Gia
+              {t('playlist.participatingArtists', 'Nghệ Sĩ Tham Gia')}
             </Typography>
 
             <Box
@@ -715,7 +724,7 @@ function ClientPlaylist() {
                       fontWeight={500}
                       sx={{ mt: 0.25, mb: 1.5, display: 'block' }}
                     >
-                      {formatNumber(followers)} quan tâm
+                      {t('playlist.followersCount', { count: formatNumber(followers), defaultValue: `${formatNumber(followers)} quan tâm` })}
                     </Typography>
 
                     {/* Pill Follow Button */}
@@ -751,7 +760,7 @@ function ClientPlaylist() {
                         },
                       }}
                     >
-                      {isFollowing ? 'ĐÃ QUAN TÂM' : 'QUAN TÂM'}
+                      {isFollowing ? t('playlist.followingBtn', 'ĐÃ QUAN TÂM') : t('playlist.followBtn', 'QUAN TÂM')}
                     </Button>
                   </Box>
                 );

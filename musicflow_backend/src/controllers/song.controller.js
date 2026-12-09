@@ -103,7 +103,10 @@ exports.getFlowchart = async (req, res) => {
 
 exports.getRankings = async (req, res) => {
   try {
-    const data = await songService.getRankings({ period: req.query.period });
+    const data = await songService.getRankings({
+      period: req.query.period,
+      includeDiscoveryFallback: req.query.includeDiscoveryFallback === "true",
+    });
     return res.json({ success: true, ...data });
   } catch (error) {
     return handleError(res, error, "Get rankings failed");

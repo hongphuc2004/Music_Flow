@@ -18,8 +18,8 @@ export const clientSongsApi = {
     }
     return cachedGet('/songs/recommended', { params }, 15000);
   },
-  getRankings: (period) =>
-    cachedGet('/songs/rankings', { params: { period } }, 30000),
+  getRankings: (period, params = {}) =>
+    cachedGet('/songs/rankings', { params: { period, ...params } }, 30000),
   search: (params) => api.get('/songs/search', { params }),
   getLyrics: (songId) => api.get(`/songs/${songId}/lyrics`),
   getSimilar: (songId, params = {}, options = {}) => api.get(`/songs/${songId}/similar`, { params, ...options }),
@@ -150,6 +150,7 @@ export const clientMvsApi = {
   getAll: (params = {}) => api.get('/mvs', { params }),
   getById: (idOrSlug) => api.get(`/mvs/${idOrSlug}`),
   incrementView: (id) => api.post(`/mvs/${id}/view`),
+  trackPlay: (id) => api.post(`/mvs/${id}/play`),
 };
 
 // Client Ads API

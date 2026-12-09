@@ -34,6 +34,7 @@ router.get("/plans", adminPremiumController.getPlans);
 router.post("/plans", adminPremiumController.createPlan);
 router.put("/plans/:id", adminPremiumController.updatePlan);
 router.delete("/plans/:id", adminPremiumController.deletePlan);
+router.post("/users/:userId/grants", adminPremiumController.grantUserPlan);
 
 // Transactions & Subscriptions lists
 router.get("/transactions", adminPremiumController.getTransactions);

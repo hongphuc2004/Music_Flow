@@ -44,8 +44,9 @@ import { useClientPlayer } from './ClientPlayerProvider';
 import { clientCommentsApi } from '../../../services/client.service';
 import useAppToast from '../../../components/common/js/useAppToast';
 import SongCommentReactions from '../../../components/common/ui/client/SongCommentReactions';
+import { useLanguage } from '../../../context/LanguageContext';
 
-const formatDate = (dateStr) => {
+const formatDate = (dateStr, t, language) => {
   if (!dateStr) return '';
   const date = new Date(dateStr);
   const now = new Date();
@@ -54,12 +55,12 @@ const formatDate = (dateStr) => {
   const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
-  if (diffMins < 1) return 'Vừa xong';
-  if (diffMins < 60) return `${diffMins} phút trước`;
-  if (diffHours < 24) return `${diffHours} giờ trước`;
-  if (diffDays < 7) return `${diffDays} ngày trước`;
+  if (diffMins < 1) return t('comments.justNow', 'Vừa xong');
+  if (diffMins < 60) return t('comments.minutesAgo', { defaultValue: '{{count}} phút trước', count: diffMins });
+  if (diffHours < 24) return t('comments.hoursAgo', { defaultValue: '{{count}} giờ trước', count: diffHours });
+  if (diffDays < 7) return t('comments.daysAgo', { defaultValue: '{{count}} ngày trước', count: diffDays });
 
-  return date.toLocaleDateString('vi-VN', {
+  return date.toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -79,6 +80,7 @@ function ClientSongCommentsDrawer({
   onClearTargetComment,
   targetSong = null,
 }) {
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useAppToast();
@@ -91,7 +93,7 @@ function ClientSongCommentsDrawer({
   const currentUserId = localStorage.getItem('userId');
   const isLoggedIn = Boolean(localStorage.getItem('role'));
   const myAvatar = localStorage.getItem('avatar') || localStorage.getItem('userAvatar') || '';
-  const myName = localStorage.getItem('name') || localStorage.getItem('userName') || 'Bạn';
+  const myName = localStorage.getItem('name') || localStorage.getItem('userName') || t('comments.youBadge', 'Bạn');
 
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -222,14 +224,14 @@ function ClientSongCommentsDrawer({
     } catch (error) {
       showToast({
         severity: 'error',
-        title: 'Lỗi tải bình luận',
-        message: error.response?.data?.message || 'Không thể lấy danh sách bình luận.',
+        title: t('comments.loadErrorTitle', 'Lỗi tải bình luận'),
+        message: error.response?.data?.message || t('comments.loadErrorMsg', 'Không thể lấy danh sách bình luận.'),
       });
     } finally {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [activeSong?._id, page, sort, onCommentCountChanged, showToast]);
+  }, [activeSong?._id, page, sort, onCommentCountChanged, showToast, t]);
 
   // Initial fetch or when song / sort changes
   useEffect(() => {
@@ -248,8 +250,8 @@ function ClientSongCommentsDrawer({
     navigate(`${location.pathname}?${nextParams.toString()}`, { replace: true });
     showToast({
       severity: 'info',
-      title: 'Yêu cầu đăng nhập',
-      message: 'Vui lòng đăng nhập để bình luận hoặc tương tác.',
+      title: t('comments.loginRequiredTitle', 'Yêu cầu đăng nhập'),
+      message: t('comments.loginRequiredMsg', 'Vui lòng đăng nhập để bình luận hoặc tương tác.'),
     });
   };
 
@@ -283,8 +285,8 @@ function ClientSongCommentsDrawer({
         setReplyingTo(null);
         showToast({
           severity: 'success',
-          title: 'Thành công',
-          message: parentId ? 'Đã gửi câu trả lời.' : 'Đã đăng bình luận.',
+          title: t('comments.successTitle', 'Thành công'),
+          message: parentId ? t('comments.replyPosted', 'Đã gửi câu trả lời.') : t('comments.commentPosted', 'Đã đăng bình luận.'),
         });
         if (parentId) {
           setExpandedReplies((prev) => ({ ...prev, [parentId]: true }));
@@ -294,8 +296,8 @@ function ClientSongCommentsDrawer({
     } catch (error) {
       showToast({
         severity: 'error',
-        title: 'Lỗi gửi bình luận',
-        message: error.response?.data?.message || 'Không thể đăng bình luận.',
+        title: t('comments.sendErrorTitle', 'Lỗi gửi bình luận'),
+        message: error.response?.data?.message || t('comments.sendErrorMsg', 'Không thể đăng bình luận.'),
       });
     } finally {
       setSending(false);
@@ -429,16 +431,16 @@ function ClientSongCommentsDrawer({
         setEditText('');
         showToast({
           severity: 'success',
-          title: 'Thành công',
-          message: 'Đã cập nhật bình luận.',
+          title: t('comments.successTitle', 'Thành công'),
+          message: t('comments.commentUpdated', 'Đã cập nhật bình luận.'),
         });
         await fetchComments(true);
       }
     } catch (error) {
       showToast({
         severity: 'error',
-        title: 'Lỗi cập nhật bình luận',
-        message: error.response?.data?.message || 'Không thể cập nhật bình luận.',
+        title: t('comments.updateErrorTitle', 'Lỗi cập nhật bình luận'),
+        message: error.response?.data?.message || t('comments.updateErrorMsg', 'Không thể cập nhật bình luận.'),
       });
     }
   };
@@ -458,8 +460,8 @@ function ClientSongCommentsDrawer({
       if (response.data?.success) {
         showToast({
           severity: 'success',
-          title: 'Thành công',
-          message: 'Đã xóa bình luận.',
+          title: t('comments.successTitle', 'Thành công'),
+          message: t('comments.commentDeleted', 'Đã xóa bình luận.'),
         });
         setDeleteConfirmComment(null);
         await fetchComments(true);
@@ -467,8 +469,8 @@ function ClientSongCommentsDrawer({
     } catch (error) {
       showToast({
         severity: 'error',
-        title: 'Lỗi xóa bình luận',
-        message: error.response?.data?.message || 'Không thể xóa bình luận.',
+        title: t('comments.deleteErrorTitle', 'Lỗi xóa bình luận'),
+        message: error.response?.data?.message || t('comments.deleteErrorMsg', 'Không thể xóa bình luận.'),
       });
     }
   };
@@ -553,7 +555,7 @@ function ClientSongCommentsDrawer({
                       color: isDark ? '#f8fafc' : '#0f172a',
                     }}
                   >
-                    {comment.user?.name || 'Vô danh'}
+                    {comment.user?.name || t('comments.anonymous', 'Vô danh')}
                   </Typography>
 
                   {isSongArtist && (
@@ -572,7 +574,7 @@ function ClientSongCommentsDrawer({
                         boxShadow: '0 2px 6px rgba(20, 184, 166, 0.3)',
                       }}
                     >
-                      <VerifiedIcon sx={{ fontSize: 11 }} /> Tác giả
+                      <VerifiedIcon sx={{ fontSize: 11 }} /> {t('comments.authorBadge', 'Tác giả')}
                     </Box>
                   )}
 
@@ -588,7 +590,7 @@ function ClientSongCommentsDrawer({
                         fontWeight: 700,
                       }}
                     >
-                      Bạn
+                      {t('comments.youBadge', 'Bạn')}
                     </Box>
                   )}
 
@@ -600,7 +602,7 @@ function ClientSongCommentsDrawer({
                       userSelect: 'none',
                     }}
                   >
-                    • {formatDate(comment.createdAt)}
+                    • {formatDate(comment.createdAt, t, language)}
                   </Typography>
                 </Stack>
 
@@ -652,7 +654,7 @@ function ClientSongCommentsDrawer({
                       onClick={handleCancelEdit}
                       sx={{ color: isDark ? '#94a3b8' : '#64748b', textTransform: 'none', fontWeight: 600 }}
                     >
-                      Hủy
+                      {t('comments.cancel', 'Hủy')}
                     </Button>
                     <Button
                       size="small"
@@ -667,7 +669,7 @@ function ClientSongCommentsDrawer({
                         borderRadius: 2,
                       }}
                     >
-                      Lưu
+                      {t('comments.save', 'Lưu')}
                     </Button>
                   </Stack>
                 </Stack>
@@ -740,8 +742,12 @@ function ClientSongCommentsDrawer({
                   }}
                 >
                   {isExpanded
-                    ? (totalRepliesCount === 1 ? 'Ẩn câu trả lời' : `Ẩn ${totalRepliesCount} câu trả lời`)
-                    : (totalRepliesCount === 1 ? 'Xem 1 câu trả lời' : `Xem ${totalRepliesCount} câu trả lời`)}
+                    ? (totalRepliesCount === 1
+                      ? t('comments.hideReplySingular', 'Ẩn câu trả lời')
+                      : t('comments.hideRepliesPlural', { defaultValue: 'Ẩn {{count}} câu trả lời', count: totalRepliesCount }))
+                    : (totalRepliesCount === 1
+                      ? t('comments.viewReplySingular', 'Xem 1 câu trả lời')
+                      : t('comments.viewRepliesPlural', { defaultValue: 'Xem {{count}} câu trả lời', count: totalRepliesCount }))}
                 </Button>
               </Box>
             )}
@@ -807,7 +813,7 @@ function ClientSongCommentsDrawer({
                 <CommentIcon sx={{ color: '#14b8a6', fontSize: 18 }} />
               </Box>
               <Typography variant="h6" sx={{ fontWeight: 800, color: isDark ? '#fff' : '#0f172a', fontSize: '1.1rem' }}>
-                Bình luận
+                {t('comments.drawerTitle', 'Bình luận')}
               </Typography>
               <Chip
                 label={commentCount}
@@ -825,7 +831,7 @@ function ClientSongCommentsDrawer({
               />
             </Stack>
 
-            <Tooltip title="Đóng (Esc)">
+            <Tooltip title={t('comments.closeTooltip', 'Đóng (Esc)')}>
               <IconButton
                 onClick={onClose}
                 sx={{
@@ -907,7 +913,7 @@ function ClientSongCommentsDrawer({
                   >
                     {Array.isArray(activeSong.artists)
                       ? activeSong.artists.map((a) => a?.name).filter(Boolean).join(', ')
-                      : (activeSong.artistText || activeSong.artist || 'Nghệ sĩ')}
+                      : (activeSong.artistText || activeSong.artist || t('comments.artistFallback', 'Nghệ sĩ'))}
                   </Typography>
                 </Box>
               </Stack>
@@ -937,7 +943,7 @@ function ClientSongCommentsDrawer({
                     },
                   }}
                 >
-                  {isCurrentPlaying ? 'Đang phát' : 'Phát'}
+                  {isCurrentPlaying ? t('comments.playing', 'Đang phát') : t('comments.play', 'Phát')}
                 </Button>
               )}
             </Box>
@@ -946,7 +952,7 @@ function ClientSongCommentsDrawer({
           {/* Sort Filter Tabs */}
           <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mt: 1.75 }}>
             <Typography variant="caption" sx={{ color: isDark ? 'rgba(255,255,255,0.5)' : '#64748b', fontWeight: 600 }}>
-              Sắp xếp
+              {t('comments.sortLabel', 'Sắp xếp')}
             </Typography>
 
             <Box
@@ -980,7 +986,7 @@ function ClientSongCommentsDrawer({
                   },
                 }}
               >
-                Hàng đầu
+                {t('comments.sortTop', 'Hàng đầu')}
               </Button>
               <Button
                 size="small"
@@ -1002,7 +1008,7 @@ function ClientSongCommentsDrawer({
                   },
                 }}
               >
-                Mới nhất
+                {t('comments.sortNew', 'Mới nhất')}
               </Button>
             </Box>
           </Stack>
@@ -1030,7 +1036,7 @@ function ClientSongCommentsDrawer({
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 10, gap: 2 }}>
               <CircularProgress size={32} sx={{ color: '#14b8a6' }} />
               <Typography variant="caption" sx={{ color: isDark ? 'rgba(255, 255, 255, 0.5)' : '#64748b' }}>
-                Đang tải bình luận...
+                {t('comments.loading', 'Đang tải bình luận...')}
               </Typography>
             </Box>
           ) : comments.length === 0 ? (
@@ -1053,10 +1059,10 @@ function ClientSongCommentsDrawer({
                 <CommentIcon sx={{ fontSize: 32, color: '#14b8a6' }} />
               </Box>
               <Typography variant="subtitle1" sx={{ fontWeight: 750, color: isDark ? '#fff' : '#0f172a', mb: 0.5 }}>
-                Chưa có bình luận nào
+                {t('comments.emptyTitle', 'Chưa có bình luận nào')}
               </Typography>
               <Typography variant="body2" sx={{ color: isDark ? 'rgba(255, 255, 255, 0.55)' : '#64748b', maxWidth: 280, fontSize: '0.85rem' }}>
-                Hãy là người đầu tiên chia sẻ cảm xúc và giai điệu yêu thích với cộng đồng!
+                {t('comments.emptySubtitle', 'Hãy là người đầu tiên chia sẻ cảm xúc và giai điệu yêu thích với cộng đồng!')}
               </Typography>
             </Box>
           ) : (
@@ -1082,7 +1088,7 @@ function ClientSongCommentsDrawer({
                       },
                     }}
                   >
-                    {loadingMore ? <CircularProgress size={16} sx={{ color: '#14b8a6' }} /> : 'Xem thêm bình luận cũ hơn'}
+                    {loadingMore ? <CircularProgress size={16} sx={{ color: '#14b8a6' }} /> : t('comments.loadMore', 'Xem thêm bình luận cũ hơn')}
                   </Button>
                 </Box>
               )}
@@ -1109,7 +1115,7 @@ function ClientSongCommentsDrawer({
             <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0, flex: 1 }}>
               <ReplyIcon sx={{ fontSize: 16, color: '#14b8a6' }} />
               <Typography variant="caption" sx={{ color: isDark ? '#2dd4bf' : '#0f766e', fontWeight: 650 }}>
-                Đang trả lời <strong>@{replyingTo.user?.name || 'Vô danh'}</strong>
+                {t('comments.replyingToPrefix', 'Đang trả lời')} <strong>@{replyingTo.user?.name || t('comments.anonymous', 'Vô danh')}</strong>
               </Typography>
             </Stack>
             <IconButton
@@ -1136,7 +1142,7 @@ function ClientSongCommentsDrawer({
             }}
           >
             <Typography variant="caption" sx={{ color: isDark ? 'rgba(255,255,255,0.4)' : '#94a3b8', fontSize: '0.72rem', mr: 0.5 }}>
-              Nhanh:
+              {t('comments.quickLabel', 'Nhanh:')}
             </Typography>
             {QUICK_EMOJIS.map((emoji) => (
               <Box
@@ -1203,7 +1209,9 @@ function ClientSongCommentsDrawer({
                 multiline
                 maxRows={4}
                 size="small"
-                placeholder={replyingTo ? `Trả lời @${replyingTo.user?.name}...` : 'Chia sẻ cảm nghĩ về giai điệu này...'}
+                placeholder={replyingTo
+                  ? t('comments.replyPlaceholder', { defaultValue: 'Trả lời @{{name}}...', name: replyingTo.user?.name || '' })
+                  : t('comments.inputPlaceholder', 'Chia sẻ cảm nghĩ về giai điệu này...')}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => {
@@ -1286,7 +1294,7 @@ function ClientSongCommentsDrawer({
                   fontWeight: 500,
                 }}
               >
-                Đăng nhập để tham gia thảo luận và chia sẻ cảm nghĩ cùng người nghe khác.
+                {t('comments.guestPrompt', 'Đăng nhập để tham gia thảo luận và chia sẻ cảm nghĩ cùng người nghe khác.')}
               </Typography>
               <Button
                 variant="contained"
@@ -1306,7 +1314,7 @@ function ClientSongCommentsDrawer({
                   },
                 }}
               >
-                Đăng nhập ngay
+                {t('comments.loginNow', 'Đăng nhập ngay')}
               </Button>
             </Box>
           )}
@@ -1340,11 +1348,11 @@ function ClientSongCommentsDrawer({
       >
         <MenuItem onClick={handleTriggerEdit}>
           <EditIcon sx={{ fontSize: 16, mr: 1, color: isDark ? 'rgba(255,255,255,0.6)' : '#64748b' }} />
-          Sửa
+          {t('comments.edit', 'Sửa')}
         </MenuItem>
         <MenuItem onClick={handleTriggerDelete} sx={{ color: '#fb7185' }}>
           <DeleteIcon sx={{ fontSize: 16, mr: 1, color: '#fb7185' }} />
-          Xóa
+          {t('comments.delete', 'Xóa')}
         </MenuItem>
       </Menu>
 
@@ -1362,7 +1370,7 @@ function ClientSongCommentsDrawer({
           },
         }}
       >
-        <DialogTitle sx={{ fontWeight: 750 }}>Xóa bình luận?</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 750 }}>{t('comments.deleteDialogTitle', 'Xóa bình luận?')}</DialogTitle>
         <DialogContent>
           <DialogContentText
             sx={{
@@ -1370,7 +1378,7 @@ function ClientSongCommentsDrawer({
               fontSize: '0.9rem',
             }}
           >
-            Bạn có chắc chắn muốn xóa bình luận này? Hành động này sẽ xóa vĩnh viễn nội dung bình luận và tất cả các phản hồi liên quan.
+            {t('comments.deleteDialogConfirm', 'Bạn có chắc chắn muốn xóa bình luận này? Hành động này sẽ xóa vĩnh viễn nội dung bình luận và tất cả các phản hồi liên quan.')}
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
@@ -1378,14 +1386,14 @@ function ClientSongCommentsDrawer({
             onClick={() => setDeleteConfirmComment(null)}
             sx={{ color: isDark ? 'rgba(255, 255, 255, 0.6)' : '#64748b', fontWeight: 600 }}
           >
-            Hủy
+            {t('comments.cancel', 'Hủy')}
           </Button>
           <Button
             variant="contained"
             onClick={handleDeleteConfirm}
             sx={{ bgcolor: '#fb7185', fontWeight: 700, '&:hover': { bgcolor: '#e11d48' } }}
           >
-            Xóa
+            {t('comments.delete', 'Xóa')}
           </Button>
         </DialogActions>
       </Dialog>

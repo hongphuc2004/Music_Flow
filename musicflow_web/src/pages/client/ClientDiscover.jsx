@@ -5,7 +5,7 @@ import {
   Avatar,
   Box,
   Button,
-  CircularProgress,
+  Skeleton,
   Stack,
   Typography,
   IconButton,
@@ -18,7 +18,6 @@ import {
   AutoAwesomeRounded as SparklesIcon,
   WhatshotRounded as FireIcon,
   LibraryMusicRounded as LibraryMusicIcon,
-  ExploreRounded as ExploreIcon,
   RadioRounded as RadioIcon,
   BoltRounded as BoltIcon,
   WavesRounded as WavesIcon,
@@ -29,6 +28,7 @@ import { clientPlaylistsApi, clientSongsApi, clientTopicsApi } from '../../servi
 import { useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
 import ClientAdBannerCard from '../../components/common/ui/client/ClientAdBannerCard';
+import { useLanguage } from '../../context/LanguageContext';
 import { getArtistPath } from '../../utils/shareUtil';
 import { getOptimizedImageUrl } from '../../utils/imageUtil';
 
@@ -61,32 +61,43 @@ const readRecentPlayedSongs = () => {
   }
 };
 
-const getPersonalizedGreeting = () => {
+const getPersonalizedGreeting = (t) => {
   const hour = new Date().getHours();
   if (hour >= 5 && hour < 12) {
-    return { text: 'Chào buổi sáng', subtitle: 'Khởi động ngày mới cùng những giai điệu tràn đầy năng lượng!', icon: '☀️' };
+    return {
+      text: t('discover.greetingMorning', 'Chào buổi sáng'),
+      subtitle: t('discover.greetingMorningSub', 'Khởi động ngày mới cùng những giai điệu tràn đầy năng lượng!'),
+      icon: '☀️',
+    };
   } else if (hour >= 12 && hour < 18) {
-    return { text: 'Chào buổi chiều', subtitle: 'Khám phá giai điệu mới nạp đầy cảm hứng!', icon: '🌤️' };
+    return {
+      text: t('discover.greetingAfternoon', 'Chào buổi chiều'),
+      subtitle: t('discover.greetingAfternoonSub', 'Khám phá giai điệu mới nạp đầy cảm hứng!'),
+      icon: '🌤️',
+    };
   } else {
-    return { text: 'Chào buổi tối', subtitle: 'Thả mình vào không gian giai điệu thư giãn!', icon: '🌙' };
+    return {
+      text: t('discover.greetingEvening', 'Chào buổi tối'),
+      subtitle: t('discover.greetingEveningSub', 'Thả mình vào không gian giai điệu thư giãn!'),
+      icon: '🌙',
+    };
   }
 };
 
 function ClientDiscover() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { playSong } = useClientPlayerActions();
   const [songs, setSongs] = useState([]);
   const [suggestedSongs, setSuggestedSongs] = useState([]);
+  const [trendingSongs, setTrendingSongs] = useState([]);
   const [topics, setTopics] = useState([]);
   const [playlists, setPlaylists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshingSuggestions, setRefreshingSuggestions] = useState(false);
   const [playingPlaylistId, setPlayingPlaylistId] = useState(null);
   const [error, setError] = useState('');
-
-  // Active Radar Lens: 'ai' | 'trending' | 'surprise'
-  const [radarLens, setRadarLens] = useState('ai');
 
   // Active Category Filter
   const viewParam = searchParams.get('view');
@@ -119,16 +130,16 @@ function ClientDiscover() {
     }
   };
 
-  const greeting = useMemo(() => getPersonalizedGreeting(), []);
+  const greeting = useMemo(() => getPersonalizedGreeting(t), [t]);
 
   const categories = useMemo(() => [
-    { id: 'all', label: '✨ Dành Cho Bạn' },
-    { id: 'songs', label: '🎧 Gợi Ý Hôm Nay' },
-    { id: 'recent', label: '🕒 Nghe Gần Đây' },
-    { id: 'mixes', label: '🎤 Nghệ Sĩ Yêu Thích' },
-    { id: 'top100', label: '🏆 Bảng Xếp Hạng Hot' },
-    { id: 'playlists', label: '📻 Tuyển Tập Đặc Sắc' },
-  ], []);
+    { id: 'all', label: t('discover.tabAll', '✨ Dành Cho Bạn') },
+    { id: 'songs', label: t('discover.tabSongs', '🎧 Gợi Ý Hôm Nay') },
+    { id: 'recent', label: t('discover.tabRecent', '🕒 Nghe Gần Đây') },
+    { id: 'mixes', label: t('discover.tabMixes', '🎤 Nghệ Sĩ Yêu Thích') },
+    { id: 'top100', label: t('discover.tabTop', '🏆 Bảng Xếp Hạng Hot') },
+    { id: 'playlists', label: t('discover.tabPlaylists', '📻 Tuyển Tập Đặc Sắc') },
+  ], [t]);
 
   const fetchRecommendedSongs = useCallback(async ({ forceFresh = false } = {}) => {
     const params = {
@@ -143,15 +154,20 @@ function ClientDiscover() {
     try {
       setLoading(true);
       setError('');
-      const [songsRes, topicsRes, playlistsRes] = await Promise.all([
+      const [songsRes, topicsRes, playlistsRes, rankingsRes] = await Promise.all([
         fetchRecommendedSongs(),
         clientTopicsApi.getAll(),
         clientPlaylistsApi.getSystem({ limit: 20 }),
+        clientSongsApi.getRankings('week', { includeDiscoveryFallback: true }).catch(() => ({ data: {} })),
       ]);
 
       const nextSongs = songsRes;
+      const weeklyRankings = rankingsRes.data?.rankings?.some((item) => item.periodPlayCount > 0)
+        ? rankingsRes.data.rankings
+        : (rankingsRes.data?.discoveryFallback?.songs || []);
       setSongs(nextSongs);
       setSuggestedSongs(nextSongs.slice(0, 6));
+      setTrendingSongs(weeklyRankings.slice(0, 6));
       setTopics(Array.isArray(topicsRes.data) ? topicsRes.data : []);
       setPlaylists(playlistsRes.data?.playlists || []);
     } catch (err) {
@@ -189,10 +205,11 @@ function ClientDiscover() {
   const recentQueue = recentSongs.length > 0 ? recentSongs : songs.slice(0, 6);
 
   const top100Cards = useMemo(() => {
+    if (trendingSongs.length > 0) return trendingSongs;
     return [...songs]
       .sort((a, b) => (b.playCount || 0) - (a.playCount || 0))
       .slice(0, 6);
-  }, [songs]);
+  }, [trendingSongs, songs]);
 
   const featuredPlaylist = useMemo(() => playlists[0] || null, [playlists]);
   const subPlaylists = useMemo(() => playlists.slice(1, 5), [playlists]);
@@ -246,13 +263,39 @@ function ClientDiscover() {
   const spotlightSong = top100Cards[0] || songs[0] || null;
 
   return (
-    <ClientLayout title="Khám phá">
+    <ClientLayout title={t('discover.title', 'Khám phá')}>
       {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 3 }}>{error}</Alert>}
 
       {loading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
-          <CircularProgress size={40} sx={{ color: '#6c63ff' }} />
-        </Box>
+        <Stack spacing={3} sx={{ width: '100%', pb: 5 }}>
+          <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}>
+            <Box>
+              <Skeleton variant="text" width={240} height={42} />
+              <Skeleton variant="text" width={320} height={24} />
+            </Box>
+            <Stack direction="row" spacing={1}>
+              {[1, 2, 3, 4].map((item) => (
+                <Skeleton key={item} variant="rounded" width={110} height={36} sx={{ borderRadius: '99px' }} />
+              ))}
+            </Stack>
+          </Stack>
+          <Grid container spacing={3}>
+            <Grid size={{ xs: 12, lg: 7.5 }}>
+              <Skeleton variant="rounded" height={330} sx={{ borderRadius: '14px' }} />
+            </Grid>
+            <Grid size={{ xs: 12, lg: 4.5 }}>
+              <Skeleton variant="rounded" height={330} sx={{ borderRadius: '28px' }} />
+            </Grid>
+          </Grid>
+          <Grid container spacing={3}>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Skeleton variant="rounded" height={320} sx={{ borderRadius: '24px' }} />
+            </Grid>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Skeleton variant="rounded" height={320} sx={{ borderRadius: '24px' }} />
+            </Grid>
+          </Grid>
+        </Stack>
       ) : (
         <Stack spacing={4} sx={{ width: '100%', pb: 5 }}>
 
@@ -327,306 +370,283 @@ function ClientDiscover() {
             </Stack>
           </Stack>
 
-          {/* ── 1. 🎛️ BỐ CỤC ĐỘT PHÁ: DISCOVERY RADAR COMMAND CENTER ── */}
-          <Grid container spacing={3} alignItems="stretch">
-            {/* Cột Trái (7/12): Lăng Kính Khám Phá Đa Chiều (Multiverse Lens Interactive Hub) */}
-            <Grid size={{ xs: 12, lg: 7.5 }}>
-              <Box
-                sx={{
-                  height: '100%',
-                  minHeight: 330,
-                  p: { xs: 3, sm: 4 },
-                  borderRadius: '14px',
-                  background: (theme) => theme.palette.mode === 'dark'
-                    ? 'linear-gradient(135deg, rgba(16, 22, 44, 0.9) 0%, rgba(8, 12, 26, 0.96) 100%)'
-                    : 'linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%)',
-                  border: '1px solid rgba(165, 180, 252, 0.18)',
-                  backdropFilter: 'blur(24px)',
-                  boxShadow: '0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 1.5px rgba(255, 255, 255, 0.2)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  position: 'relative',
-                  overflow: 'hidden',
-                }}
-              >
-                {/* Background Nebula Glow */}
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    top: '-30%',
-                    right: '-10%',
-                    width: 320,
-                    height: 320,
-                    borderRadius: '50%',
-                    background: radarLens === 'ai' ? 'rgba(99, 102, 241, 0.35)' : radarLens === 'trending' ? 'rgba(236, 72, 153, 0.35)' : 'rgba(6, 182, 212, 0.35)',
-                    filter: 'blur(60px)',
-                    zIndex: 0,
-                    transition: 'all 0.5s ease',
-                  }}
-                />
-
-                {/* Top Lens Selector Tabs */}
-                <Box sx={{ position: 'relative', zIndex: 1 }}>
-                  <Stack direction="row" spacing={1.5} sx={{ mb: 2.5, flexWrap: 'wrap', gap: 1 }}>
-                    {[
-                      { id: 'ai', label: '🔮 Gợi Ý AI Cảm Xúc', color: '#6366f1' },
-                      { id: 'trending', label: '🔥 Xu Hướng Thịnh Hành', color: '#ec4899' },
-                      { id: 'surprise', label: '🎲 Giai Điệu Bất Ngờ', color: '#06b6d4' },
-                    ].map((lens) => {
-                      const isLensActive = radarLens === lens.id;
-                      return (
-                        <Button
-                          key={lens.id}
-                          size="small"
-                          onClick={() => setRadarLens(lens.id)}
-                          sx={{
-                            borderRadius: '9999px',
-                            px: 2.25,
-                            py: 0.65,
-                            fontSize: 12.5,
-                            fontWeight: 800,
-                            textTransform: 'none',
-                            bgcolor: isLensActive ? lens.color : 'rgba(255, 255, 255, 0.06)',
-                            color: '#fff',
-                            border: '1px solid',
-                            borderColor: isLensActive ? 'rgba(255,255,255,0.4)' : 'rgba(255, 255, 255, 0.1)',
-                            boxShadow: isLensActive ? `0 4px 18px ${lens.color}66` : 'none',
-                            '&:hover': {
-                              bgcolor: isLensActive ? lens.color : 'rgba(255, 255, 255, 0.12)',
-                              transform: 'scale(1.03)',
-                            },
-                            transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                          }}
-                        >
-                          {lens.label}
-                        </Button>
-                      );
-                    })}
-                  </Stack>
-
-                  {/* Dynamic Content Per Lens */}
-                  {radarLens === 'ai' && (
-                    <Box>
-                      <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: '-0.03em', mb: 1, fontSize: { xs: '1.4rem', sm: '1.85rem' } }}>
-                        AI Music DJ
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 520, fontWeight: 550, mb: 2.5 }}>
-                        Trí tuệ nhân tạo MusicFlow AI phân tích cảm xúc và sở thích để tạo ra danh sách phát dành riêng cho bạn.
-                      </Typography>
-                      <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap', gap: 1 }}>
-                        {[
-                          { mood: 'chill', label: 'Thư Giãn Êm Dịu', icon: <WavesIcon /> },
-                          { mood: 'hyper', label: 'Năng Lượng', icon: <BoltIcon /> },
-                          { mood: 'party', label: 'Tiệc Tùng Sôi Động', icon: <FireIcon /> },
-                        ].map((m) => (
-                          <Button
-                            key={m.mood}
-                            variant="outlined"
-                            startIcon={m.icon}
-                            onClick={() => navigate(`/ai-mood?mood=${m.mood}`)}
-                            sx={{
-                              borderColor: 'rgba(255, 255, 255, 0.18)',
-                              bgcolor: 'rgba(255, 255, 255, 0.05)',
-                              color: '#fff',
-                              borderRadius: '9999px',
-                              px: 2.5,
-                              py: 0.8,
-                              fontSize: 13,
-                              fontWeight: 750,
-                              textTransform: 'none',
-                              '&:hover': { borderColor: '#8c85ff', bgcolor: 'rgba(108, 99, 255, 0.2)', transform: 'scale(1.04)' },
-                              transition: 'all 0.2s ease',
-                            }}
-                          >
-                            {m.label}
-                          </Button>
-                        ))}
-                      </Stack>
-                    </Box>
-                  )}
-
-                  {radarLens === 'trending' && (
-                    <Box>
-                      <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: '-0.03em', mb: 1, fontSize: { xs: '1.4rem', sm: '1.85rem' } }}>
-                        Xu Hướng Thịnh Hành Toàn Cầu
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 520, fontWeight: 550, mb: 2.5 }}>
-                        Theo dõi thời gian thực những bài hát đang được cộng đồng nghe nhiều nhất và tăng trưởng đột biến.
-                      </Typography>
-                      <Button
-                        variant="contained"
-                        onClick={() => navigate('/rankings')}
-                        startIcon={<FireIcon sx={{ fontSize: 20 }} />}
-                        sx={{
-                          background: 'linear-gradient(135deg, #ec4899, #f43f5e)',
-                          color: '#fff',
-                          fontWeight: 900,
-                          borderRadius: '9999px',
-                          px: 3.5,
-                          py: 1,
-                          fontSize: 13.5,
-                          boxShadow: '0 6px 20px rgba(236, 72, 153, 0.45)',
-                          '&:hover': { transform: 'scale(1.04)' },
-                        }}
-                      >
-                        Khám Phá Bảng Xếp Hạng Top 100
-                      </Button>
-                    </Box>
-                  )}
-
-                  {radarLens === 'surprise' && (
-                    <Box>
-                      <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: '-0.03em', mb: 1, fontSize: { xs: '1.4rem', sm: '1.85rem' } }}>
-                        Vòng Xoay Giai Điệu Ngẫu Hứng
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 520, fontWeight: 550, mb: 2.5 }}>
-                        Không biết nên nghe gì? Hãy để MusicFlow bất ngờ đưa bạn đến với một giai điệu hoàn toàn mới lạ.
-                      </Typography>
-                      <Button
-                        variant="contained"
-                        onClick={handleSurpriseMe}
-                        startIcon={<ShuffleIcon sx={{ fontSize: 20 }} />}
-                        sx={{
-                          background: 'linear-gradient(135deg, #06b6d4, #3b82f6)',
-                          color: '#fff',
-                          fontWeight: 900,
-                          borderRadius: '9999px',
-                          px: 3.5,
-                          py: 1,
-                          fontSize: 13.5,
-                          boxShadow: '0 6px 20px rgba(6, 182, 212, 0.45)',
-                          '&:hover': { transform: 'scale(1.04)' },
-                        }}
-                      >
-                        Phát Ca Khúc Bất Ngờ
-                      </Button>
-                    </Box>
-                  )}
-                </Box>
-
-                {/* Bottom Status Ticker */}
-                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pt: 3, borderTop: '1px solid rgba(255,255,255,0.08)', position: 'relative', zIndex: 1 }}>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#00e5ff', boxShadow: '0 0 10px #00e5ff' }} />
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 650 }}>
-                      Đang tuyển chọn {songs.length} bài hát phù hợp với bạn
-                    </Typography>
-                  </Stack>
-                  <Button size="small" onClick={loadData} startIcon={<RefreshIcon sx={{ fontSize: 16 }} />} sx={{ color: '#8c85ff', fontWeight: 750, textTransform: 'none' }}>
-                    Làm Mới Danh Sách
-                  </Button>
-                </Stack>
-              </Box>
-            </Grid>
-
-            {/* Cột Phải (4.5/12): Spotlight Hologram Card (Tâm Điểm Hotspot) */}
-            <Grid size={{ xs: 12, lg: 4.5 }}>
-              <Box
-                sx={{
-                  height: '100%',
-                  minHeight: 330,
-                  p: 3,
-                  borderRadius: '14px',
-                  background: 'linear-gradient(135deg, rgba(30, 24, 60, 0.85) 0%, rgba(12, 10, 30, 0.95) 100%)',
-                  border: '1px solid rgba(236, 72, 153, 0.25)',
-                  boxShadow: '0 24px 60px rgba(0, 0, 0, 0.6), 0 0 30px rgba(236, 72, 153, 0.15)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  position: 'relative',
-                  overflow: 'hidden',
-                }}
-              >
-                {/* Background Ambient Glow */}
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    inset: 0,
-                    backgroundImage: spotlightSong?.imageUrl ? `url(${spotlightSong.imageUrl})` : 'none',
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                    filter: 'blur(60px) saturate(2)',
-                    opacity: 0.3,
-                    zIndex: 0,
-                    pointerEvents: 'none',
-                  }}
-                />
-
-                <Box sx={{ position: 'relative', zIndex: 1 }}>
-                  <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-                    <Box sx={{ px: 1.75, py: 0.4, borderRadius: '9999px', bgcolor: 'rgba(236, 72, 153, 0.2)', border: '1px solid rgba(236, 72, 153, 0.4)' }}>
-                      <Typography sx={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', color: '#f472b6', letterSpacing: 1 }}>
-                        🔥 BÀI HÁT NỔI BẬT
-                      </Typography>
-                    </Box>
-                    <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.6)', fontWeight: 700 }}>
-                      #01 Thịnh Hành
-                    </Typography>
-                  </Stack>
-
-                  {/* Artwork & Rotating Full Disc (Giống Home) */}
-                  <Box sx={{ display: 'flex', justifyContent: 'center', my: 2 }}>
-                    <Box sx={{ position: 'relative', width: 145, height: 145, flexShrink: 0 }}>
-                      <Box
-                        className="animate-vinyl-spin"
-                        sx={{
-                          width: '100%',
-                          height: '100%',
-                          borderRadius: '50%',
-                          backgroundImage: `url(${spotlightSong?.imageUrl || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=400'})`,
-                          backgroundSize: 'cover',
-                          backgroundPosition: 'center',
-                          border: '3px solid rgba(255, 255, 255, 0.45)',
-                          boxShadow: '0 10px 28px rgba(0, 0, 0, 0.65), 0 0 24px rgba(236, 72, 153, 0.45)',
-                        }}
-                      />
-                    </Box>
-                  </Box>
-
-                  <Typography variant="h5" sx={{ fontWeight: 900, textAlign: 'center', mb: 0.25 }} noWrap>
-                    {spotlightSong?.title || 'Khám Phá Âm Nhạc'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', fontWeight: 600 }} noWrap>
-                    {Array.isArray(spotlightSong?.artists) ? spotlightSong.artists.map(a => a?.name).filter(Boolean).join(', ') : (spotlightSong?.artistText || 'Nhiều nghệ sĩ')}
-                  </Typography>
-                </Box>
-
-                <Box sx={{ position: 'relative', zIndex: 1, pt: 2 }}>
-                  <Button
-                    fullWidth
-                    variant="contained"
-                    onClick={() => spotlightSong && playSong(spotlightSong, { queue: songs })}
-                    startIcon={<PlayIcon sx={{ fontSize: 24 }} />}
+          {/* ── 1. EDITORIAL HERO & QUICK MOOD STRIP (APPLE MUSIC / SPOTIFY BROWSE STYLE) ── */}
+          {activeCategory === 'all' && (
+            <Stack spacing={2.5}>
+              <Grid container spacing={2.5} alignItems="stretch">
+                {/* Editorial Feature Banner (7/12) */}
+                <Grid size={{ xs: 12, lg: 7 }}>
+                  <Box
                     sx={{
-                      background: 'linear-gradient(135deg, #ec4899 0%, #f43f5e 100%)',
-                      color: '#fff',
-                      fontWeight: 900,
-                      borderRadius: '9999px',
-                      py: 1.2,
-                      fontSize: 14,
-                      textTransform: 'uppercase',
-                      boxShadow: '0 8px 24px rgba(236, 72, 153, 0.5)',
-                      '&:hover': { transform: 'scale(1.02)' },
+                      height: '100%',
+                      minHeight: 250,
+                      p: { xs: 2.75, sm: 3.5 },
+                      borderRadius: '24px',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      background: (theme) =>
+                        theme.palette.mode === 'dark'
+                          ? 'linear-gradient(135deg, #1b233d 0%, #11182c 100%)'
+                          : 'linear-gradient(135deg, #eef6ff 0%, #f8faff 100%)',
                     }}
                   >
-                    Phát Ngay Bây Giờ
-                  </Button>
-                </Box>
-              </Box>
-            </Grid>
-          </Grid>
+                    {spotlightSong?.imageUrl && (
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          inset: 0,
+                          backgroundImage: `url(${spotlightSong.imageUrl})`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                          filter: 'blur(48px) saturate(1.5)',
+                          opacity: (theme) => (theme.palette.mode === 'dark' ? 0.25 : 0.14),
+                          transform: 'scale(1.15)',
+                          pointerEvents: 'none',
+                        }}
+                      />
+                    )}
+
+                    <Stack
+                      direction={{ xs: 'column', sm: 'row' }}
+                      spacing={3}
+                      alignItems={{ xs: 'flex-start', sm: 'center' }}
+                      sx={{ position: 'relative', zIndex: 1, flex: 1 }}
+                    >
+                      <Avatar
+                        src={spotlightSong?.imageUrl || featuredPlaylist?.imageUrl || undefined}
+                        variant="rounded"
+                        sx={{
+                          width: { xs: 112, sm: 148 },
+                          height: { xs: 112, sm: 148 },
+                          borderRadius: '20px',
+                          flexShrink: 0,
+                          boxShadow: '0 14px 32px rgba(0, 0, 0, 0.28)',
+                        }}
+                      >
+                        <MusicIcon sx={{ fontSize: 48 }} />
+                      </Avatar>
+
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography
+                          variant="overline"
+                          sx={{
+                            fontWeight: 900,
+                            letterSpacing: 1.4,
+                            color: (theme) => (theme.palette.mode === 'dark' ? '#38bdf8' : '#0284c7'),
+                            display: 'block',
+                            mb: 0.5,
+                          }}
+                        >
+                          {t('discover.editorialPick', 'TUYỂN CHỌN NỔI BẬT')}
+                        </Typography>
+                        <Typography
+                          variant="h4"
+                          sx={{ fontWeight: 900, letterSpacing: '-0.03em', mb: 0.5, fontSize: { xs: '1.45rem', sm: '1.85rem' } }}
+                          noWrap
+                        >
+                          {spotlightSong?.title || featuredPlaylist?.title || t('discover.title', 'Khám phá')}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600, mb: 2.25 }} noWrap>
+                          {Array.isArray(spotlightSong?.artists) && spotlightSong.artists.length > 0
+                            ? spotlightSong.artists.map((a) => a?.name).filter(Boolean).join(', ')
+                            : (spotlightSong?.artistText || t('discover.editorialSub', 'Giai điệu nổi bật được tuyển chọn dành riêng cho bạn.'))}
+                        </Typography>
+
+                        <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap>
+                          <Button
+                            variant="contained"
+                            startIcon={<PlayIcon />}
+                            onClick={() => spotlightSong && playSong(spotlightSong, { queue: songs })}
+                            sx={{
+                              borderRadius: '9999px',
+                              px: 2.75,
+                              py: 0.9,
+                              fontWeight: 800,
+                              textTransform: 'none',
+                              background: 'linear-gradient(135deg, #06b6d4 0%, #6c63ff 100%)',
+                              boxShadow: '0 6px 20px rgba(6, 182, 212, 0.32)',
+                            }}
+                          >
+                            {t('discover.playNow', 'Nghe ngay')}
+                          </Button>
+                          <Button
+                            variant="outlined"
+                            startIcon={<ShuffleIcon />}
+                            onClick={handleSurpriseMe}
+                            sx={{
+                              borderRadius: '9999px',
+                              px: 2.25,
+                              py: 0.9,
+                              fontWeight: 700,
+                              textTransform: 'none',
+                              borderColor: 'divider',
+                              color: 'text.primary',
+                            }}
+                          >
+                            {t('discover.surpriseMe', 'Nghe ngẫu nhiên')}
+                          </Button>
+                        </Stack>
+                      </Box>
+                    </Stack>
+                  </Box>
+                </Grid>
+
+                {/* AI Mood Quick Launcher Card (5/12) */}
+                <Grid size={{ xs: 12, lg: 5 }}>
+                  <Box
+                    sx={{
+                      height: '100%',
+                      minHeight: 250,
+                      p: { xs: 2.75, sm: 3.25 },
+                      borderRadius: '24px',
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      background: (theme) =>
+                        theme.palette.mode === 'dark'
+                          ? 'linear-gradient(135deg, rgba(24, 34, 62, 0.92) 0%, rgba(16, 22, 42, 0.96) 100%)'
+                          : 'linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%)',
+                    }}
+                  >
+                    <Box>
+                      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                          <SparklesIcon sx={{ color: '#06b6d4', fontSize: 20 }} />
+                          <Typography variant="subtitle1" sx={{ fontWeight: 900 }}>
+                            {t('discover.aiMoodTitle', 'AI Mood DJ')}
+                          </Typography>
+                        </Stack>
+                        <Button
+                          size="small"
+                          onClick={() => navigate('/rankings')}
+                          startIcon={<FireIcon sx={{ fontSize: 16 }} />}
+                          sx={{ fontWeight: 800, textTransform: 'none', color: '#f59e0b' }}
+                        >
+                          {t('discover.viewRankings', 'Bảng Xếp Hạng')}
+                        </Button>
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontWeight: 550 }}>
+                        {t('discover.aiMoodSub', 'Chọn nhanh tâm trạng để AI tạo danh sách phát hợp gu tức thì.')}
+                      </Typography>
+
+                      <Grid container spacing={1}>
+                        {[
+                          { mood: 'chill', label: t('discover.moodChill', 'Thư giãn'), icon: <WavesIcon fontSize="small" />, color: '#38bdf8' },
+                          { mood: 'hyper', label: t('discover.moodEnergy', 'Năng lượng'), icon: <BoltIcon fontSize="small" />, color: '#fbbf24' },
+                          { mood: 'party', label: t('discover.moodParty', 'Tiệc tùng'), icon: <FireIcon fontSize="small" />, color: '#fb7185' },
+                          { mood: 'focus', label: t('discover.moodFocus', 'Tập trung'), icon: <SparklesIcon fontSize="small" />, color: '#34d399' },
+                        ].map((m) => (
+                          <Grid size={{ xs: 6 }} key={m.mood}>
+                            <Button
+                              fullWidth
+                              variant="outlined"
+                              startIcon={m.icon}
+                              onClick={() => navigate(`/ai-mood?mood=${m.mood}`)}
+                              sx={{
+                                justifyContent: 'flex-start',
+                                borderRadius: '14px',
+                                py: 1,
+                                px: 1.5,
+                                fontSize: 12.5,
+                                fontWeight: 750,
+                                textTransform: 'none',
+                                color: 'text.primary',
+                                borderColor: 'divider',
+                                bgcolor: `${m.color}14`,
+                                '& .MuiButton-startIcon': { color: m.color },
+                                '&:hover': {
+                                  borderColor: m.color,
+                                  bgcolor: `${m.color}24`,
+                                },
+                              }}
+                            >
+                              {m.label}
+                            </Button>
+                          </Grid>
+                        ))}
+                      </Grid>
+                    </Box>
+
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pt: 2, mt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                        {songs.length} {t('discover.curatedCount', 'ca khúc đang sẵn sàng')}
+                      </Typography>
+                      <Button size="small" onClick={loadData} startIcon={<RefreshIcon sx={{ fontSize: 15 }} />} sx={{ fontWeight: 700, textTransform: 'none' }}>
+                        {t('discover.refreshAll', 'Làm mới')}
+                      </Button>
+                    </Stack>
+                  </Box>
+                </Grid>
+              </Grid>
+
+              {/* Horizontal Mood & Genre Strip */}
+              {topics.length > 0 && (
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  alignItems="center"
+                  sx={{
+                    overflowX: 'auto',
+                    pb: 0.5,
+                    scrollbarWidth: 'none',
+                    '&::-webkit-scrollbar': { display: 'none' },
+                  }}
+                >
+                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1, flexShrink: 0, mr: 0.5 }}>
+                    {t('discover.topicsLabel', 'Chủ đề:')}
+                  </Typography>
+                  {topics.slice(0, 14).map((topic) => (
+                    <Box
+                      key={`strip-${topic._id}`}
+                      onClick={() => navigate(`/genres?topic=${toSlug(topic.name) || topic._id}`)}
+                      sx={{
+                        flexShrink: 0,
+                        cursor: 'pointer',
+                        px: 1.75,
+                        py: 0.6,
+                        borderRadius: '9999px',
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.04)'),
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        color: 'text.primary',
+                        transition: 'all 0.2s ease',
+                        '&:hover': {
+                          borderColor: '#06b6d4',
+                          color: '#06b6d4',
+                          bgcolor: 'rgba(6, 182, 212, 0.1)',
+                        },
+                      }}
+                    >
+                      # {topic.name}
+                    </Box>
+                  ))}
+                </Stack>
+              )}
+            </Stack>
+          )}
 
           {/* ── 2. ⚡ MA TRẬN 2 LUỒNG ÂM NHẠC: GỢI Ý & TOP RADAR ── */}
+          {(activeCategory === 'all' || activeCategory === 'songs' || activeCategory === 'top100') && (
           <Grid container spacing={3}>
             {/* Luồng 1 (6/12): Gợi Ý Cá Nhân Hóa (Personalized Pulse Stream) */}
-            <Grid size={{ xs: 12, md: 6 }}>
+            {(activeCategory === 'all' || activeCategory === 'songs') && (
+            <Grid size={{ xs: 12, md: activeCategory === 'songs' ? 12 : 6 }}>
               <Box
                 sx={{
                   p: { xs: 2.5, sm: 3 },
                   borderRadius: '24px',
                   bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(16, 22, 40, 0.6)' : '#ffffff',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  border: '1px solid',
+                  borderColor: 'divider',
                   backdropFilter: 'blur(16px)',
                   height: '100%',
                 }}
@@ -635,7 +655,7 @@ function ClientDiscover() {
                   <Stack direction="row" spacing={1.25} alignItems="center">
                     <SparklesIcon sx={{ color: '#00e5ff', fontSize: 22 }} />
                     <Typography sx={{ fontWeight: 900, fontSize: 18, letterSpacing: '-0.02em' }}>
-                      Gợi Ý Dành Riêng Cho Bạn
+                      {t('discover.forYouTitle', 'Gợi Ý Dành Riêng Cho Bạn')}
                     </Typography>
                   </Stack>
                   <Button
@@ -645,7 +665,7 @@ function ClientDiscover() {
                     startIcon={<RefreshIcon sx={{ fontSize: 16 }} />}
                     sx={{ color: '#00e5ff', fontWeight: 800, textTransform: 'none' }}
                   >
-                    Đổi bài
+                    {t('discover.refreshSongs', 'Đổi bài')}
                   </Button>
                 </Stack>
 
@@ -661,8 +681,9 @@ function ClientDiscover() {
                       sx={{
                         p: 1.15,
                         borderRadius: '16px',
-                        bgcolor: 'rgba(255, 255, 255, 0.03)',
-                        border: '1px solid rgba(255, 255, 255, 0.05)',
+                        bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(15, 23, 42, 0.025)',
+                        border: '1px solid',
+                        borderColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'divider',
                         cursor: 'pointer',
                         transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
                         '&:hover': {
@@ -682,7 +703,7 @@ function ClientDiscover() {
                           {song.title}
                         </Typography>
                         <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }} noWrap display="block">
-                          {Array.isArray(song.artists) ? song.artists.map(a => a?.name).filter(Boolean).join(', ') : (song.artistText || 'Nhiều nghệ sĩ')}
+                          {Array.isArray(song.artists) ? song.artists.map(a => a?.name).filter(Boolean).join(', ') : (song.artistText || t('discover.variousArtists', 'Nhiều nghệ sĩ'))}
                         </Typography>
                       </Box>
                       <ClientSongMoreMenu song={song} showDurationOnRest />
@@ -691,15 +712,18 @@ function ClientDiscover() {
                 </Stack>
               </Box>
             </Grid>
+            )}
 
             {/* Luồng 2 (6/12): Top 6 Radar Hits Thịnh Hành */}
-            <Grid size={{ xs: 12, md: 6 }}>
+            {(activeCategory === 'all' || activeCategory === 'top100') && (
+            <Grid size={{ xs: 12, md: activeCategory === 'top100' ? 12 : 6 }}>
               <Box
                 sx={{
                   p: { xs: 2.5, sm: 3 },
                   borderRadius: '24px',
                   bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(16, 22, 40, 0.6)' : '#ffffff',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  border: '1px solid',
+                  borderColor: 'divider',
                   backdropFilter: 'blur(16px)',
                   height: '100%',
                 }}
@@ -708,7 +732,7 @@ function ClientDiscover() {
                   <Stack direction="row" spacing={1.25} alignItems="center">
                     <FireIcon sx={{ color: '#f59e0b', fontSize: 22 }} />
                     <Typography sx={{ fontWeight: 900, fontSize: 18, letterSpacing: '-0.02em' }}>
-                      Top Bài Hát Thịnh Hành Tuần Này
+                      {t('discover.weeklyTrending', 'Top Bài Hát Thịnh Hành Tuần Này')}
                     </Typography>
                   </Stack>
                   <Button
@@ -716,7 +740,7 @@ function ClientDiscover() {
                     onClick={() => navigate('/rankings')}
                     sx={{ color: '#f59e0b', fontWeight: 800, textTransform: 'none' }}
                   >
-                    Xem BXH
+                    {t('discover.viewRankings', 'Xem BXH')}
                   </Button>
                 </Stack>
 
@@ -732,8 +756,9 @@ function ClientDiscover() {
                       sx={{
                         p: 1.15,
                         borderRadius: '16px',
-                        bgcolor: 'rgba(255, 255, 255, 0.03)',
-                        border: '1px solid rgba(255, 255, 255, 0.05)',
+                        bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(15, 23, 42, 0.025)',
+                        border: '1px solid',
+                        borderColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'divider',
                         cursor: 'pointer',
                         transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
                         '&:hover': {
@@ -756,7 +781,7 @@ function ClientDiscover() {
                           {song.title}
                         </Typography>
                         <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }} noWrap display="block">
-                          {song.playCount || 0} lượt nghe
+                          {song.playCount || 0} {t('rankings.plays', 'lượt nghe')}
                         </Typography>
                       </Box>
                       <ClientSongMoreMenu song={song} showDurationOnRest />
@@ -765,15 +790,18 @@ function ClientDiscover() {
                 </Stack>
               </Box>
             </Grid>
+            )}
           </Grid>
+          )}
 
           {/* ── 3. 🪐 HÀNH TINH NGHỆ SĨ & ARTIST MIXES ── */}
+          {(activeCategory === 'all' || activeCategory === 'mixes') && (
           <Box>
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
               <Stack direction="row" spacing={1.25} alignItems="center">
                 <RadioIcon sx={{ color: '#6366f1', fontSize: 24 }} />
                 <Typography sx={{ fontWeight: 900, fontSize: 22, letterSpacing: '-0.02em' }}>
-                  Nghệ Sĩ Nổi Bật Dành Cho Bạn
+                  {t('discover.featuredArtists', 'Nghệ Sĩ Nổi Bật Dành Cho Bạn')}
                 </Typography>
               </Stack>
             </Stack>
@@ -785,17 +813,18 @@ function ClientDiscover() {
                     onClick={() => navigate(getArtistPath(artist))}
                     sx={{
                       p: 2,
-                      borderRadius: '24px',
-                      bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(16, 22, 40, 0.55)' : '#ffffff',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      borderRadius: '20px',
+                      bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(15, 23, 42, 0.02)'),
+                      border: '1px solid',
+                      borderColor: 'divider',
                       textAlign: 'center',
                       cursor: 'pointer',
                       position: 'relative',
                       transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                       '&:hover': {
-                        transform: 'translateY(-5px)',
-                        borderColor: '#6366f1',
-                        boxShadow: '0 12px 30px -8px rgba(99, 102, 241, 0.45)',
+                        transform: 'translateY(-4px)',
+                        borderColor: '#06b6d4',
+                        boxShadow: '0 12px 28px rgba(6, 182, 212, 0.2)',
                       },
                       '&:hover .artist-avatar': {
                         transform: 'scale(1.08)',
@@ -844,13 +873,14 @@ function ClientDiscover() {
                       {artist.name}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }} noWrap display="block">
-                      Tuyển Tập Dành Cho Bạn
+                      {t('discover.artistMixSub', 'Tuyển Tập Dành Cho Bạn')}
                     </Typography>
                   </Box>
                 </Grid>
               ))}
             </Grid>
           </Box>
+          )}
 
           {/* ── Banner Quảng Cáo Gói PLUS (Phong cách Zing MP3 VIP Banner) ── */}
           <ClientAdBannerCard />
@@ -861,7 +891,7 @@ function ClientDiscover() {
               <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2 }}>
                 <MusicIcon sx={{ color: '#ec4899', fontSize: 24 }} />
                 <Typography sx={{ fontWeight: 900, fontSize: 22, letterSpacing: '-0.02em' }}>
-                  Gần Đây Bạn Đã Nghe
+                  {t('discover.recentlyPlayed', 'Gần Đây Bạn Đã Nghe')}
                 </Typography>
               </Stack>
               <Grid container spacing={2}>
@@ -1001,187 +1031,106 @@ function ClientDiscover() {
             </Box>
           )}
 
-          {/* ── 4. 📻 BENTO MOSAIC PLAYLIST SHOWCASE (BẤT ĐỐI XỨNG NGHỆ THUẬT) ── */}
-          {featuredPlaylist && (
+          {/* ── 4. EDITORIAL PLAYLIST COVER GRID (APPLE MUSIC / SPOTIFY STYLE) ── */}
+          {(activeCategory === 'all' || activeCategory === 'playlists') && featuredPlaylist && (
             <Box>
               <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
                 <Stack direction="row" spacing={1.25} alignItems="center">
                   <LibraryMusicIcon sx={{ color: '#06b6d4', fontSize: 24 }} />
                   <Typography sx={{ fontWeight: 900, fontSize: 22, letterSpacing: '-0.02em' }}>
-                    Danh Sách Phát Đặc Tuyển
+                    {t('discover.featuredPlaylists', 'Danh Sách Phát Đặc Tuyển')}
                   </Typography>
                 </Stack>
               </Stack>
 
               <Grid container spacing={2.5}>
-                {/* 1 Hero Featured Bento Card Lớn (5/12) */}
-                <Grid size={{ xs: 12, md: 5 }}>
-                  <Box
-                    onClick={() => navigate(`/collections/${featuredPlaylist._id}`)}
-                    sx={{
-                      height: '100%',
-                      minHeight: 280,
-                      p: 3.5,
-                      borderRadius: '14px',
-                      background: (theme) => theme.palette.mode === 'dark'
-                        ? 'linear-gradient(135deg, rgba(6, 182, 212, 0.2) 0%, rgba(99, 102, 241, 0.25) 100%)'
-                        : 'linear-gradient(135deg, #181c32 0%, #0e7490 100%)',
-                      border: '1px solid rgba(6, 182, 212, 0.35)',
-                      boxShadow: (theme) => theme.palette.mode === 'dark' ? '0 20px 50px rgba(0, 0, 0, 0.5)' : '0 16px 40px rgba(6, 182, 212, 0.35)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                      position: 'relative',
-                      overflow: 'hidden',
-                      transition: 'all 0.25s ease',
-                      '&:hover': {
-                        transform: 'translateY(-4px)',
-                        boxShadow: '0 24px 60px rgba(6, 182, 212, 0.45)',
-                      }
-                    }}
-                  >
-                    <Box>
-                      <Box sx={{ display: 'inline-block', px: 1.5, py: 0.35, borderRadius: '9999px', bgcolor: 'rgba(6, 182, 212, 0.25)', border: '1px solid rgba(6, 182, 212, 0.5)', mb: 2 }}>
-                        <Typography sx={{ fontSize: 11, fontWeight: 900, color: '#00e5ff' }}>
-                          📻 DANH SÁCH PHÁT ĐẶC TUYỂN
-                        </Typography>
-                      </Box>
-                      <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: '-0.03em', mb: 1, lineHeight: 1.2, color: '#fff' }}>
-                        {featuredPlaylist.name}
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: 'rgba(255, 255, 255, 0.85)', fontWeight: 600 }}>
-                        Tuyển tập {featuredPlaylist.songCount || 0} giai điệu chất lượng cao được tuyển chọn.
-                      </Typography>
-                    </Box>
-
-                    <Button
-                      variant="contained"
-                      onClick={(e) => handlePlayPlaylist(e, featuredPlaylist)}
-                      startIcon={playingPlaylistId === featuredPlaylist._id ? <CircularProgress size={18} sx={{ color: '#fff' }} /> : <PlayIcon />}
+                {[featuredPlaylist, ...subPlaylists.slice(0, 3)].map((pl) => (
+                  <Grid size={{ xs: 6, sm: 6, md: 3 }} key={`editorial-pl-${pl._id}`}>
+                    <Box
+                      onClick={() => navigate(`/collections/${pl._id}`)}
                       sx={{
-                        background: 'linear-gradient(135deg, #06b6d4, #3b82f6)',
-                        color: '#fff',
-                        fontWeight: 900,
-                        borderRadius: '9999px',
-                        py: 1,
-                        width: 'fit-content',
-                        px: 3,
+                        cursor: 'pointer',
+                        minWidth: 0,
+                        '&:hover .pl-cover-img': { transform: 'scale(1.05)' },
+                        '&:hover .pl-play-fab': { opacity: 1, transform: 'translateY(0)' },
                       }}
                     >
-                      Phát Toàn Bộ
-                    </Button>
-                  </Box>
-                </Grid>
+                      <Box
+                        sx={{
+                          position: 'relative',
+                          width: '100%',
+                          aspectRatio: '1 / 1',
+                          borderRadius: '18px',
+                          overflow: 'hidden',
+                          mb: 1.25,
+                          bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1b233d' : '#f1f5f9'),
+                          border: '1px solid',
+                          borderColor: 'divider',
+                        }}
+                      >
+                        {pl.coverImage ? (
+                          <Box
+                            component="img"
+                            src={pl.coverImage}
+                            alt={pl.name}
+                            className="pl-cover-img"
+                            sx={{
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              transition: 'transform 0.35s ease',
+                            }}
+                          />
+                        ) : (
+                          <Box
+                            sx={{
+                              width: '100%',
+                              height: '100%',
+                              display: 'grid',
+                              placeItems: 'center',
+                              background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(108, 99, 255, 0.25))',
+                            }}
+                          >
+                            <LibraryMusicIcon sx={{ fontSize: 48, color: '#06b6d4' }} />
+                          </Box>
+                        )}
 
-                {/* 4 Sub-Playlists Bento (7/12) */}
-                <Grid size={{ xs: 12, md: 7 }}>
-                  <Grid container spacing={2}>
-                    {subPlaylists.map((pl) => (
-                      <Grid size={{ xs: 6, sm: 6 }} key={`bento-${pl._id}`}>
-                        <Stack
-                          direction="row"
-                          spacing={1.5}
-                          alignItems="center"
-                          onClick={() => navigate(`/collections/${pl._id}`)}
+                        <IconButton
+                          aria-label={pl.name}
+                          disabled={playingPlaylistId === pl._id}
+                          onClick={(e) => handlePlayPlaylist(e, pl)}
+                          className="pl-play-fab"
                           sx={{
-                            p: 1.5,
-                            borderRadius: '20px',
-                            bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(16, 22, 40, 0.55)' : '#ffffff',
-                            border: '1px solid rgba(255, 255, 255, 0.08)',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s ease',
+                            position: 'absolute',
+                            right: 12,
+                            bottom: 12,
+                            width: 44,
+                            height: 44,
+                            color: '#fff',
+                            background: 'linear-gradient(135deg, #06b6d4 0%, #6c63ff 100%)',
+                            boxShadow: '0 8px 20px rgba(6, 182, 212, 0.45)',
+                            opacity: { xs: 1, md: 0 },
+                            transform: { xs: 'translateY(0)', md: 'translateY(6px)' },
+                            transition: 'all 0.25s ease',
                             '&:hover': {
-                              borderColor: '#06b6d4',
-                              transform: 'translateX(4px)',
-                              bgcolor: 'rgba(6, 182, 212, 0.08)',
-                            }
+                              background: 'linear-gradient(135deg, #0891b2 0%, #5b52f0 100%)',
+                            },
                           }}
                         >
-                          <Avatar
-                            src={pl.coverImage}
-                            variant="rounded"
-                            sx={{ width: 56, height: 56, borderRadius: '12px', bgcolor: 'rgba(6, 182, 212, 0.2)' }}
-                          >
-                            <LibraryMusicIcon sx={{ color: '#06b6d4' }} />
-                          </Avatar>
-                          <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 850 }} noWrap>
-                              {pl.name}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }} display="block" noWrap>
-                              {pl.songCount || 0} bài hát
-                            </Typography>
-                          </Box>
-                          <IconButton
-                            size="small"
-                            onClick={(e) => handlePlayPlaylist(e, pl)}
-                            sx={{ color: '#06b6d4', bgcolor: 'rgba(6, 182, 212, 0.15)', '&:hover': { bgcolor: '#06b6d4', color: '#fff' } }}
-                          >
-                            <PlayIcon sx={{ fontSize: 20 }} />
-                          </IconButton>
-                        </Stack>
-                      </Grid>
-                    ))}
-                  </Grid>
-                </Grid>
-              </Grid>
-            </Box>
-          )}
+                          <PlayIcon sx={{ fontSize: 24 }} />
+                        </IconButton>
+                      </Box>
 
-          {/* ── 5. 🪐 BẢN ĐỒ CHỦ ĐỀ & TAG VŨ TRỤ ── */}
-          {topics.length > 0 && activeCategory === 'all' && (
-            <Box
-              sx={{
-                p: { xs: 2.5, sm: 3.5 },
-                borderRadius: '24px',
-                bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(16, 22, 40, 0.5)' : '#ffffff',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                backdropFilter: 'blur(16px)',
-              }}
-            >
-              <Typography
-                variant="subtitle2"
-                sx={{
-                  fontWeight: 900,
-                  mb: 2,
-                  color: 'text.secondary',
-                  textTransform: 'uppercase',
-                  letterSpacing: 1.5,
-                  fontSize: 12,
-                }}
-              >
-                Chủ Đề & Thể Loại Nổi Bật
-              </Typography>
-              <Stack direction="row" spacing={1.25} useFlexGap flexWrap="wrap">
-                {topics.slice(0, 18).map((topic) => (
-                  <Box
-                    key={topic._id}
-                    onClick={() => navigate(`/genres?topic=${toSlug(topic.name) || topic._id}`)}
-                    sx={{
-                      cursor: 'pointer',
-                      px: 2,
-                      py: 0.8,
-                      borderRadius: '9999px',
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      bgcolor: 'rgba(255, 255, 255, 0.04)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      color: 'text.primary',
-                      transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                      '&:hover': {
-                        borderColor: '#00e5ff',
-                        color: '#00e5ff',
-                        bgcolor: 'rgba(0, 229, 255, 0.1)',
-                        transform: 'translateY(-2px)',
-                        boxShadow: '0 4px 14px rgba(0, 229, 255, 0.25)',
-                      },
-                    }}
-                  >
-                    # {topic.name}
-                  </Box>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 800 }} noWrap title={pl.name}>
+                        {pl.name}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }} noWrap display="block">
+                        {pl.songCount || 0} {t('discover.tracksCount', 'bài hát')}
+                      </Typography>
+                    </Box>
+                  </Grid>
                 ))}
-              </Stack>
+              </Grid>
             </Box>
           )}
         </Stack>

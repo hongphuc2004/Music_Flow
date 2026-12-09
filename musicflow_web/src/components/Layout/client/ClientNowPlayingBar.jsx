@@ -335,7 +335,7 @@ function ClientNowPlayingBar({
             },
           }}
         >
-          <span>Nâng cấp tài khoản Premium để nghe trọn bài hát.</span>
+          <span>{t('player.upgradeToListenFull', 'Nâng cấp tài khoản Premium để nghe trọn bài hát.')}</span>
           <Typography
             component="span"
             sx={{
@@ -345,7 +345,7 @@ function ClientNowPlayingBar({
               color: '#fff',
             }}
           >
-            Tìm hiểu ngay
+            {t('header.learnMore', 'Tìm hiểu ngay')}
           </Typography>
         </Box>
       )}
@@ -723,7 +723,7 @@ function ClientNowPlayingBar({
               </IconButton>
             </Tooltip>
 
-            <Tooltip title={autoplay ? "Tắt tự động phát liên tục" : "Bật tự động phát liên tục"} arrow>
+            <Tooltip title={autoplay ? t('player.disableAutoplay', 'Tắt tự động phát liên tục') : t('player.enableAutoplay', 'Bật tự động phát liên tục')} arrow>
               <IconButton
                 size="small"
                 onClick={handleToggleAutoplay}
@@ -830,7 +830,7 @@ function ClientNowPlayingBar({
         </MenuItem>
         
         <Tooltip 
-          title={!isHQAvailable ? "Bài hát này chỉ hỗ trợ chất lượng Standard." : ""} 
+          title={!isHQAvailable ? t('player.stdOnlyTip', 'Bài hát này chỉ hỗ trợ chất lượng Standard.') : ""} 
           arrow 
           placement="left"
         >
@@ -860,7 +860,7 @@ function ClientNowPlayingBar({
               <Stack direction="row" alignItems="center" spacing={1} sx={{ width: '100%' }}>
                 <ListItemText 
                   primary="HQ 320kbps" 
-                  secondary={!isHQAvailable ? "Nguồn gốc Standard" : null}
+                  secondary={!isHQAvailable ? t('player.stdOrigin', 'Nguồn gốc Standard') : null}
                   primaryTypographyProps={{ fontSize: '13px', fontWeight: audioQuality === 'hq' ? 700 : 500 }} 
                   secondaryTypographyProps={{ fontSize: '10px', color: 'rgba(255,255,255,0.45)' }}
                 />
@@ -891,11 +891,11 @@ function ClientNowPlayingBar({
       >
         <DialogTitle sx={{ textAlign: 'center', fontWeight: 800, fontSize: '20px', color: '#ffd700', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
           <PremiumIcon sx={{ fontSize: 45, color: '#ffd700' }} />
-          Trải nghiệm Âm thanh HQ 320kbps
+          {t('player.hqDialogTitle', 'Trải nghiệm Âm thanh HQ 320kbps')}
         </DialogTitle>
         <DialogContent sx={{ textAlign: 'center', py: 1 }}>
           <Typography variant="body2" sx={{ color: 'rgba(255, 255, 255, 0.85)', lineHeight: 1.6 }}>
-            Chất lượng âm thanh trung thực cao <strong>HQ 320kbps</strong> chỉ dành riêng cho thành viên <strong>Gói PLUS</strong> và <strong>Gói PREMIUM</strong>. Hãy nâng cấp ngay để thưởng thức âm nhạc đỉnh cao!
+            {t('player.hqDialogDesc', 'Chất lượng âm thanh trung thực cao HQ 320kbps chỉ dành riêng cho thành viên Gói PLUS và Gói PREMIUM. Hãy nâng cấp ngay để thưởng thức âm nhạc đỉnh cao!')}
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'center', gap: 1.5, pb: 2, px: 2 }}>
@@ -908,7 +908,7 @@ function ClientNowPlayingBar({
               fontSize: '13px'
             }}
           >
-            Để sau
+            {t('sidebarBanner.later', 'Để sau')}
           </Button>
           <Button
             variant="contained"
@@ -932,7 +932,7 @@ function ClientNowPlayingBar({
               }
             }}
           >
-            Nâng cấp gói ngay
+            {t('player.upgradeNow', 'Nâng cấp gói ngay')}
           </Button>
         </DialogActions>
       </Dialog>

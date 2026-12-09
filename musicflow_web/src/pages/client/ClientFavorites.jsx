@@ -18,8 +18,10 @@ import { useClientPlayerActions } from '../../components/Layout/client/ClientPla
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
 import HeartFavoriteButton from '../../components/common/ui/client/HeartFavoriteButton';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';
+import { useLanguage } from '../../context/LanguageContext';
 
 function ClientFavorites() {
+  const { t } = useLanguage();
   const { playSong } = useClientPlayerActions();
   const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -74,7 +76,7 @@ function ClientFavorites() {
   };
 
   return (
-    <ClientLayout title="Bài hát yêu thích">
+    <ClientLayout title={t('nav.favorites', 'Bài hát yêu thích')}>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       <Grid container spacing={2.5}>
         <Grid size={{ xs: 12 }}>
@@ -82,19 +84,20 @@ function ClientFavorites() {
             sx={{
               p: 2.5,
               borderRadius: 3,
-              border: '1px solid #e2e8f0',
+              border: '1px solid',
+              borderColor: 'divider',
               display: 'flex',
               alignItems: 'center',
               gap: 1.5,
             }}
           >
             <FavoriteIcon sx={{ color: '#ef4444' }} />
-            <Typography fontWeight={700}>Danh sách bài hát yêu thích của bạn</Typography>
+            <Typography fontWeight={700}>{t('favorites.listTitle', 'Danh sách bài hát yêu thích của bạn')}</Typography>
           </Paper>
         </Grid>
 
         <Grid size={{ xs: 12 }}>
-          <Paper sx={{ p: 2.5, borderRadius: 3, border: '1px solid #e2e8f0', minHeight: 280 }}>
+          <Paper sx={{ p: 2.5, borderRadius: 3, border: '1px solid', borderColor: 'divider', minHeight: 280 }}>
             {loading ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 5 }}>
                 <CircularProgress size={28} />
@@ -145,12 +148,12 @@ function ClientFavorites() {
                         }}
                         size={34}
                         color="#ff4e7c"
-                        title="Bỏ bài hát khỏi yêu thích"
+                        title={t('favorites.removeTooltip', 'Bỏ bài hát khỏi yêu thích')}
                       />
                     </Stack>
                   </Paper>
                 ))}
-                {!favorites.length && <Typography color="text.secondary">Bạn chưa có bài hát yêu thích nào.</Typography>}
+                {!favorites.length && <Typography color="text.secondary">{t('favorites.empty', 'Bạn chưa có bài hát yêu thích nào.')}</Typography>}
               </Stack>
             )}
           </Paper>

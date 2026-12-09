@@ -244,6 +244,49 @@ function resolveGenreFromPrompt(prompt = "") {
 }
 
 /**
+ * Extracts a likely specific song title from existence/check queries.
+ * Keeps broad requests such as "có bài nào", mood/genre requests and generic
+ * recommendations out of the specific-song path.
+ */
+function extractSpecificSongExistenceTitle(prompt = "") {
+  const text = cleanText(prompt).trim();
+  if (!text) return null;
+
+  const norm = normalizeText(text);
+  if (extractExplicitArtistQuery(text)) return null;
+  if (/\b(bai nao|bai gi|nhac nao|nhac gi|nghe bai nao|co bai nao|co bai gi)\b/i.test(norm)) {
+    return null;
+  }
+
+  const isExistenceQuery = /^(co|co trong|tim|kiem|tìm|kiểm|bai|bài|nhac|nhạc|ca khuc|ca khúc)\b/i.test(norm) ||
+    /\b(trong he thong|trong musicflow|co trong|đang có|da co|đã có)\b/i.test(norm);
+  if (!isExistenceQuery) return null;
+
+  let title = text
+    .replace(/["'“”]/g, "")
+    .replace(/^(?:có|co|tìm|tim|kiếm|kiem)\s+/i, "")
+    .replace(/^(?:bài\s+hát|bai\s+hat|bài|bai|ca\s+khúc|ca\s+khuc|nhạc|nhac)\s+/i, "")
+    .replace(/\s+(?:có\s+trong|đang\s+có\s+trong|trong)\s+(?:hệ\s+thống\s+)?(?:musicflow|hệ thống|app|ở đây)\s*(?:không|ko|k|không có)?\s*\??$/i, "")
+    .replace(/\s+(?:không|ko|k|không\s+có|có\s+không|nao|nào)\s*\??$/i, "")
+    .replace(/\b(?:musicflow|hệ thống|app)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!title || title.length < 2) return null;
+  if (resolveGenreFromPrompt(title) && !/(bài|bai|ca khuc|ca khúc|có bài|co bai)/i.test(text)) {
+    return null;
+  }
+
+  return title;
+}
+
+function isExactSongTitleMatch(candidateTitle = "", requestedTitle = "") {
+  const candidate = normalizeText(candidateTitle);
+  const requested = normalizeText(requestedTitle);
+  return Boolean(candidate && requested && candidate === requested);
+}
+
+/**
  * Resolves Artist name from prompt using alias dictionary or keywords
  */
 function resolveArtistFromPrompt(prompt = "") {
@@ -268,6 +311,16 @@ function resolveArtistFromPrompt(prompt = "") {
   }
 
   return null;
+}
+
+function extractExplicitArtistQuery(prompt = "") {
+  const clean = cleanText(prompt);
+  const norm = normalizeText(clean);
+  const startsWithArtistEntity = /^(?:(?:co|tim|kiem)\s+)?(?:ca si|nghe si|artist|singer)\b/.test(norm);
+  const startsWithArtistMusic = /^(?:co|tim|kiem)\s+(?:nhac\s+cua|bai\s+cua|bai\s+hat\s+cua|ca\s+khuc\s+cua)\b/.test(norm);
+
+  if (!startsWithArtistEntity && !startsWithArtistMusic) return null;
+  return resolveArtistFromPrompt(clean);
 }
 
 /**
@@ -428,6 +481,31 @@ function analyzeIntent(prompt = "", context = {}) {
     };
   }
 
+  const explicitArtist = extractExplicitArtistQuery(clean);
+  if (explicitArtist) {
+    const isPlayDirect = /\b(phat|bat|mo|play)\b/i.test(norm);
+    return {
+      intent: INTENTS.SEARCH_ARTIST,
+      artistName: explicitArtist,
+      action: isPlayDirect ? "play" : "search",
+      prompt: clean,
+    };
+  }
+
+  // Specific existence checks must be resolved before genre/country matching.
+  // Otherwise titles containing aliases such as "Việt", "Hoa", "Chinese" can
+  // be converted into broad genre searches and return unrelated songs.
+  const existenceTitle = extractSpecificSongExistenceTitle(clean);
+  if (existenceTitle) {
+    return {
+      intent: INTENTS.SEARCH_SONG,
+      songTitle: existenceTitle,
+      query: existenceTitle,
+      action: "search",
+      prompt: clean,
+    };
+  }
+
   // 4. Create Playlist Intent
   const moodPattern = /\b(buon|sad|chill|vui|happy|soi dong|energetic|tap trung|focus|ngu|sleep|lang man|romantic|party|thu gian)\b/i;
   const isCreatePlaylist = /\b(tao playlist|tao danh sach|lap playlist|lam playlist|build playlist|tao 1 playlist|tao mot playlist|goi y playlist|de xuat playlist)\b/i.test(norm) ||
@@ -566,6 +644,9 @@ module.exports = {
   ARTIST_ALIASES,
   cleanText,
   resolveGenreFromPrompt,
+  extractExplicitArtistQuery,
+  extractSpecificSongExistenceTitle,
+  isExactSongTitleMatch,
   resolveArtistFromPrompt,
   extractContextReference,
   extractLyricsSnippet,

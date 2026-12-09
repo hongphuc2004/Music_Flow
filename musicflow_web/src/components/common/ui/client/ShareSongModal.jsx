@@ -33,6 +33,7 @@ import {
 } from '../../../../utils/shareUtil';
 import { clientSongsApi } from '../../../../services/client.service';
 import useAppToast from '../../js/useAppToast';
+import { useLanguage } from '../../../../context/LanguageContext';
 
 const SOCIAL_CHANNELS = [
   {
@@ -86,6 +87,7 @@ const SOCIAL_CHANNELS = [
 ];
 
 export default function ShareSongModal({ open, onClose, song }) {
+  const { t } = useLanguage();
   const { showToast } = useAppToast();
 
   const [copied, setCopied] = useState(false);
@@ -162,10 +164,10 @@ export default function ShareSongModal({ open, onClose, song }) {
         document.body.removeChild(textarea);
       }
       setCopied(true);
-      showToast({ message: 'Đã sao chép liên kết bài hát!', severity: 'success' });
+      showToast({ message: t('shareModal.songLinkCopied', 'Đã sao chép liên kết bài hát!'), severity: 'success' });
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      showToast({ message: 'Không thể sao chép liên kết.', severity: 'error' });
+      showToast({ message: t('shareModal.copyError', 'Không thể sao chép liên kết.'), severity: 'error' });
     }
   };
 
@@ -187,11 +189,11 @@ export default function ShareSongModal({ open, onClose, song }) {
           document.body.removeChild(textarea);
         }
         showToast({
-          message: 'Đã sao chép link vào bộ nhớ tạm 💬',
+          message: t('shareModal.copiedToClipboardChat', 'Đã sao chép link vào bộ nhớ tạm 💬'),
           severity: 'success',
         });
       } catch {
-        showToast({ message: 'Không thể sao chép liên kết.', severity: 'error' });
+        showToast({ message: t('shareModal.copyError', 'Không thể sao chép liên kết.'), severity: 'error' });
       }
 
       window.open('https://www.messenger.com/', '_blank', 'noopener,noreferrer');
@@ -211,11 +213,11 @@ export default function ShareSongModal({ open, onClose, song }) {
           document.body.removeChild(textarea);
         }
         showToast({
-          message: 'Đã sao chép link vào bộ nhớ tạm 💬',
+          message: t('shareModal.copiedToClipboardChat', 'Đã sao chép link vào bộ nhớ tạm 💬'),
           severity: 'success',
         });
       } catch {
-        showToast({ message: 'Không thể sao chép liên kết.', severity: 'error' });
+        showToast({ message: t('shareModal.copyError', 'Không thể sao chép liên kết.'), severity: 'error' });
       }
 
       window.open('https://chat.zalo.me/', '_blank', 'noopener,noreferrer');
@@ -235,11 +237,11 @@ export default function ShareSongModal({ open, onClose, song }) {
           document.body.removeChild(textarea);
         }
         showToast({
-          message: 'Đã sao chép link vào bộ nhớ tạm 🎵',
+          message: t('shareModal.copiedToClipboardMusic', 'Đã sao chép link vào bộ nhớ tạm 🎵'),
           severity: 'success',
         });
       } catch {
-        showToast({ message: 'Không thể sao chép liên kết.', severity: 'error' });
+        showToast({ message: t('shareModal.copyError', 'Không thể sao chép liên kết.'), severity: 'error' });
       }
 
       window.open('https://www.instagram.com/direct/inbox/', '_blank', 'noopener,noreferrer');
@@ -324,7 +326,7 @@ export default function ShareSongModal({ open, onClose, song }) {
             <ShareIcon fontSize="small" />
           </Box>
           <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.05rem' }}>
-            Chia sẻ bài hát
+            {t('shareModal.shareSongTitle', 'Chia sẻ bài hát')}
           </Typography>
         </Stack>
 
@@ -395,8 +397,8 @@ export default function ShareSongModal({ open, onClose, song }) {
             },
           }}
         >
-          <Tab icon={<ShareIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="Mạng xã hội" />
-          <Tab icon={<QrIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="Mã QR" />
+          <Tab icon={<ShareIcon sx={{ fontSize: 16 }} />} iconPosition="start" label={t('shareModal.tabSocial', 'Mạng xã hội')} />
+          <Tab icon={<QrIcon sx={{ fontSize: 16 }} />} iconPosition="start" label={t('shareModal.tabQr', 'Mã QR')} />
         </Tabs>
 
         {currentTab === 0 ? (
@@ -404,7 +406,7 @@ export default function ShareSongModal({ open, onClose, song }) {
             {/* Social Icons Grid */}
             <Stack direction="row" spacing={1.5} justifyContent="center">
               {SOCIAL_CHANNELS.map((ch) => (
-                <Tooltip key={ch.id} title={`Chia sẻ lên ${ch.name}`} arrow>
+                <Tooltip key={ch.id} title={t('shareModal.shareToPlatform', { defaultValue: 'Chia sẻ lên {{platform}}', platform: ch.name })} arrow>
                   <Button
                     onClick={() => handleSocialClick(ch.id)}
                     sx={{
@@ -443,7 +445,7 @@ export default function ShareSongModal({ open, onClose, song }) {
             {/* Direct Copy Link Field */}
             <Box>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, mb: 0.75, display: 'block' }}>
-                Liên kết chia sẻ cố định:
+                {t('shareModal.songShareLinkLabel', 'Liên kết chia sẻ cố định:')}
               </Typography>
               <TextField
                 fullWidth
@@ -480,7 +482,7 @@ export default function ShareSongModal({ open, onClose, song }) {
                             },
                           }}
                         >
-                          {copied ? 'Đã chép' : 'Sao chép'}
+                          {copied ? t('shareModal.copiedShort', 'Đã chép') : t('shareModal.copy', 'Sao chép')}
                         </Button>
                       </InputAdornment>
                     ),
@@ -510,7 +512,7 @@ export default function ShareSongModal({ open, onClose, song }) {
                   },
                 }}
               >
-                Chia sẻ qua ứng dụng khác
+                {t('shareModal.shareViaOtherApps', 'Chia sẻ qua ứng dụng khác')}
               </Button>
             )}
           </Stack>
@@ -550,7 +552,7 @@ export default function ShareSongModal({ open, onClose, song }) {
             </Box>
 
             <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center', maxWidth: 260 }}>
-              Quét mã QR bằng Camera điện thoại hoặc Zalo để mở và nghe bài hát ngay lập tức!
+              {t('shareModal.songQrHint', 'Quét mã QR bằng Camera điện thoại hoặc Zalo để mở và nghe bài hát ngay lập tức!')}
             </Typography>
 
             <Button
@@ -566,7 +568,7 @@ export default function ShareSongModal({ open, onClose, song }) {
                 borderColor: copied ? '#10b981' : 'rgba(108, 99, 255, 0.4)',
               }}
             >
-              {copied ? 'Đã sao chép liên kết!' : 'Sao chép liên kết'}
+              {copied ? t('shareModal.linkCopied', 'Đã sao chép liên kết!') : t('shareModal.copyLink', 'Sao chép liên kết')}
             </Button>
           </Stack>
         )}

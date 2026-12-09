@@ -36,6 +36,7 @@ import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMen
 import useAppToast from '../../components/common/js/useAppToast';
 import { parseLyrics } from '../../utils/lyrics';
 import { getArtistPath } from '../../utils/shareUtil';
+import { useLanguage } from '../../context/LanguageContext';
 
 
 function formatDuration(seconds) {
@@ -46,6 +47,7 @@ function formatDuration(seconds) {
 }
 
 export default function ClientSongDetail() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { songId, artistSlug, songSlug } = useParams();
   const { playSong, pauseSong, resumeSong } = useClientPlayerActions();
@@ -83,7 +85,7 @@ export default function ClientSongDetail() {
         } else if (songId) {
           res = await clientSongsApi.getSongById(songId);
         } else {
-          setError('Đường dẫn bài hát không hợp lệ.');
+          setError(t('songDetail.invalidUrl', 'Đường dẫn bài hát không hợp lệ.'));
           setLoading(false);
           return;
         }
@@ -122,7 +124,7 @@ export default function ClientSongDetail() {
         }
       } catch (err) {
         if (isSubscribed) {
-          const errMsg = err.response?.data?.message || 'Không thể tải thông tin bài hát hoặc bài hát đã bị ẩn.';
+          const errMsg = err.response?.data?.message || t('songDetail.loadError', 'Không thể tải thông tin bài hát hoặc bài hát đã bị ẩn.');
           setError(errMsg);
         }
       } finally {
@@ -137,7 +139,7 @@ export default function ClientSongDetail() {
     return () => {
       isSubscribed = false;
     };
-  }, [songId, artistSlug, songSlug]);
+  }, [songId, artistSlug, songSlug, t]);
 
   // Check favorite status if user is logged in
   useEffect(() => {
@@ -171,7 +173,7 @@ export default function ClientSongDetail() {
   const handleToggleFavorite = async () => {
     const token = localStorage.getItem('accessToken');
     if (!token) {
-      showToast({ message: 'Vui lòng đăng nhập để lưu bài hát yêu thích.', severity: 'warning' });
+      showToast({ message: t('songDetail.loginToFavorite', 'Vui lòng đăng nhập để lưu bài hát yêu thích.'), severity: 'warning' });
       return;
     }
 
@@ -183,7 +185,7 @@ export default function ClientSongDetail() {
       if (isLiked) {
         await clientFavoritesApi.remove(targetId);
         setIsLiked(false);
-        showToast({ message: 'Đã xóa khỏi bài hát yêu thích.', severity: 'info' });
+        showToast({ message: t('songDetail.removedFavorite', 'Đã xóa khỏi bài hát yêu thích.'), severity: 'info' });
         window.dispatchEvent(
           new CustomEvent('musicflow-favorite-changed', {
             detail: { songId: targetId, isFavorite: false, song },
@@ -192,7 +194,7 @@ export default function ClientSongDetail() {
       } else {
         await clientFavoritesApi.add(targetId);
         setIsLiked(true);
-        showToast({ message: 'Đã thêm vào bài hát yêu thích! ❤️', severity: 'success' });
+        showToast({ message: t('songDetail.addedFavorite', 'Đã thêm vào bài hát yêu thích! ❤️'), severity: 'success' });
         window.dispatchEvent(
           new CustomEvent('musicflow-favorite-changed', {
             detail: { songId: targetId, isFavorite: true, song },
@@ -200,7 +202,7 @@ export default function ClientSongDetail() {
         );
       }
     } catch {
-      showToast({ message: 'Không thể cập nhật danh sách yêu thích.', severity: 'error' });
+      showToast({ message: t('songDetail.favoriteError', 'Không thể cập nhật danh sách yêu thích.'), severity: 'error' });
     } finally {
 
       setLikeLoading(false);
@@ -218,7 +220,7 @@ export default function ClientSongDetail() {
     } else {
       const queue = [song, ...relatedSongs];
       playSong(song, { queue });
-      showToast({ message: `Đang phát: ${song.title}`, severity: 'info' });
+      showToast({ message: t('songDetail.nowPlaying', { title: song.title, defaultValue: `Đang phát: ${song.title}` }), severity: 'info' });
     }
   };
 
@@ -242,16 +244,16 @@ export default function ClientSongDetail() {
 
   const artistNamesText = useMemo(() => {
     if (!song) return '';
-    return artistList.map((a) => (typeof a === 'object' ? a.name : a)).filter(Boolean).join(', ') || song.artist || 'Nghệ sĩ MusicFlow';
-  }, [song, artistList]);
+    return artistList.map((a) => (typeof a === 'object' ? a.name : a)).filter(Boolean).join(', ') || song.artist || t('songDetail.defaultArtist', 'Nghệ sĩ MusicFlow');
+  }, [song, artistList, t]);
 
   if (loading) {
     return (
-      <ClientLayout title="Đang tải bài hát...">
+      <ClientLayout title={t('songDetail.loadingTitle', 'Đang tải bài hát...')}>
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 2 }}>
           <CircularProgress size={44} sx={{ color: '#6c63ff' }} />
           <Typography variant="body2" color="text.secondary">
-            Đang tải thông tin bài hát...
+            {t('songDetail.loadingText', 'Đang tải thông tin bài hát...')}
           </Typography>
         </Box>
       </ClientLayout>
@@ -260,7 +262,7 @@ export default function ClientSongDetail() {
 
   if (error || !song) {
     return (
-      <ClientLayout title="Không tìm thấy bài hát">
+      <ClientLayout title={t('songDetail.notFoundTitle', 'Không tìm thấy bài hát')}>
         <Box sx={{ maxWidth: 540, mx: 'auto', mt: 8, p: 4, textAlign: 'center' }}>
           <Paper
             elevation={0}
@@ -290,10 +292,10 @@ export default function ClientSongDetail() {
               <MusicIcon sx={{ fontSize: 32 }} />
             </Box>
             <Typography variant="h6" fontWeight={800} gutterBottom>
-              Không thể truy cập bài hát
+              {t('songDetail.accessErrorTitle', 'Không thể truy cập bài hát')}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-              {error || 'Bài hát này không tồn tại, đã bị xóa hoặc đang ở chế độ riêng tư.'}
+              {error || t('songDetail.notFoundDesc', 'Bài hát này không tồn tại, đã bị xóa hoặc đang ở chế độ riêng tư.')}
             </Typography>
             <Button
               variant="contained"
@@ -309,7 +311,7 @@ export default function ClientSongDetail() {
                 '&:hover': { bgcolor: '#5b52e0' },
               }}
             >
-              Khám phá bài hát khác
+              {t('songDetail.exploreOther', 'Khám phá bài hát khác')}
             </Button>
           </Paper>
         </Box>
@@ -332,7 +334,7 @@ export default function ClientSongDetail() {
             '&:hover': { color: 'text.primary', bgcolor: 'transparent' },
           }}
         >
-          Quay lại
+          {t('songDetail.back', 'Quay lại')}
         </Button>
 
         {/* ── HERO BANNER: Song Artwork & Key Details ── */}
@@ -407,7 +409,7 @@ export default function ClientSongDetail() {
               <Stack spacing={2}>
                 <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
                   <Chip
-                    label="Bài hát chính thức"
+                    label={t('songDetail.officialSong', 'Bài hát chính thức')}
                     size="small"
                     color="primary"
                     sx={{ fontWeight: 800, fontSize: 11, bgcolor: '#6c63ff' }}
@@ -416,7 +418,7 @@ export default function ClientSongDetail() {
                     song.topicIds.map((topic) => (
                       <Chip
                         key={topic._id || topic}
-                        label={topic.name || 'Thể loại'}
+                        label={topic.name || t('songDetail.genreFallback', 'Thể loại')}
                         size="small"
                         variant="outlined"
                         sx={{ fontWeight: 700, fontSize: 11 }}
@@ -470,7 +472,7 @@ export default function ClientSongDetail() {
                   ))}
                   {artistList.length === 0 && (
                     <Typography variant="subtitle1" fontWeight={700} color="text.secondary">
-                      {song.artist || 'Nghệ sĩ MusicFlow'}
+                      {song.artist || t('songDetail.defaultArtist', 'Nghệ sĩ MusicFlow')}
                     </Typography>
                   )}
                 </Stack>
@@ -480,7 +482,7 @@ export default function ClientSongDetail() {
                   <Stack direction="row" spacing={0.75} alignItems="center">
                     <PlayCountIcon sx={{ fontSize: 18, color: '#00bcd4' }} />
                     <Typography variant="body2" fontWeight={700}>
-                      {(song.playCount || 0).toLocaleString()} lượt nghe
+                      {t('songDetail.playsCount', { count: (song.playCount || 0).toLocaleString(), defaultValue: `${(song.playCount || 0).toLocaleString()} lượt nghe` })}
                     </Typography>
                   </Stack>
                   <Stack direction="row" spacing={0.75} alignItems="center">
@@ -515,11 +517,15 @@ export default function ClientSongDetail() {
                       },
                     }}
                   >
-                    {isAudioPlaying ? 'Tạm dừng' : isPlayingThisSong ? 'Tiếp tục phát' : 'Phát bài hát'}
+                    {isAudioPlaying
+                      ? t('songDetail.pause', 'Tạm dừng')
+                      : isPlayingThisSong
+                        ? t('songDetail.resume', 'Tiếp tục phát')
+                        : t('songDetail.playSong', 'Phát bài hát')}
                   </Button>
 
                   {/* Favorite Button */}
-                  <Tooltip title={isLiked ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}>
+                  <Tooltip title={isLiked ? t('songDetail.removeFavorite', 'Bỏ yêu thích') : t('songDetail.addFavorite', 'Thêm vào yêu thích')}>
                     <Box
                       sx={{
                         width: 46,
@@ -568,7 +574,7 @@ export default function ClientSongDetail() {
                       },
                     }}
                   >
-                    Chia sẻ
+                    {t('songDetail.share', 'Chia sẻ')}
                   </Button>
 
                   {/* More Menu */}
@@ -599,7 +605,7 @@ export default function ClientSongDetail() {
               <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
                 <SparklesIcon sx={{ color: '#6c63ff', fontSize: 20 }} />
                 <Typography variant="h6" fontWeight={800} fontSize="1.1rem">
-                  Lời bài hát
+                  {t('songDetail.lyricsTitle', 'Lời bài hát')}
                 </Typography>
               </Stack>
               <Divider sx={{ mb: 2.5 }} />
@@ -635,7 +641,7 @@ export default function ClientSongDetail() {
                 <Box sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
                   <MusicIcon sx={{ fontSize: 40, opacity: 0.3, mb: 1 }} />
                   <Typography variant="body2">
-                    Bài hát này hiện chưa có lời bài hát chính thức.
+                    {t('songDetail.noLyrics', 'Bài hát này hiện chưa có lời bài hát chính thức.')}
                   </Typography>
                 </Box>
               )}
@@ -656,7 +662,7 @@ export default function ClientSongDetail() {
               }}
             >
               <Typography variant="h6" fontWeight={800} fontSize="1.1rem" sx={{ mb: 2 }}>
-                Bài hát liên quan
+                {t('songDetail.relatedSongs', 'Bài hát liên quan')}
               </Typography>
               <Divider sx={{ mb: 2 }} />
 
@@ -723,7 +729,7 @@ export default function ClientSongDetail() {
                 </Stack>
               ) : (
                 <Box sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
-                  <Typography variant="body2">Chưa có bài hát liên quan đề xuất.</Typography>
+                  <Typography variant="body2">{t('songDetail.noRelatedSongs', 'Chưa có bài hát liên quan đề xuất.')}</Typography>
                 </Box>
               )}
             </Paper>

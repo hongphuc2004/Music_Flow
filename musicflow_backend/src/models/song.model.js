@@ -63,6 +63,11 @@ const songSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    audioHash: {
+      type: String,
+      default: null,
+      index: true,
+    },
     audioMetadata: {
       format: {
         type: String,

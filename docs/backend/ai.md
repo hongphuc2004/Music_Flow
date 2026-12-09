@@ -55,6 +55,7 @@ MusicFlow sở hữu kiến trúc AI đa mô hình kết hợp (**Google Gemini 
 ### C. Trợ Lý Thông Minh Toàn Năng (`assistant.service.js`)
 - **Phạm vi hoạt động:** Tích hợp trên cả Web và Mobile (`AiAssistantScreen` và `AiFloatingAssistantOrb`).
 - **Multi-turn Context:** Duy trì mạch hội thoại qua `AssistantConversation` và `AssistantMessage`.
+- **Tra cứu nhạc ngoài hệ thống:** Khi không tìm thấy bài trong MusicFlow, backend tra Apple Music và tùy chọn Spotify/YouTube Data API. Chỉ đưa link bài trực tiếp khi tiêu đề khớp chính xác, nghệ sĩ khớp nếu được hỏi, và kết quả không mơ hồ; nếu không, trả link tìm kiếm và nói rõ chưa xác minh được bài cụ thể. Khi MusicFlow có nhiều bài cùng tên, trợ lý hỏi người dùng chọn nghệ sĩ/bản phù hợp thay vì tự chọn. Apple Music không cần API key; YouTube dùng `YOUTUBE_API_KEY`, Spotify dùng `SPOTIFY_CLIENT_ID` và `SPOTIFY_CLIENT_SECRET`.
 - **Hệ thống Quota cá nhân hóa (`aiQuota.service.js`):**
   - Giới hạn lượt chat mỗi ngày theo cấp tài khoản (Gói Free, Gói PLUS, Gói PREMIUM).
   - Tự động nạp lại lượt (reset) vào 00:00 hàng ngày và gửi thông báo `Notification`.

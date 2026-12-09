@@ -13,6 +13,8 @@ const jwt = require("jsonwebtoken");
 const Song = require("../models/song.model");
 const Artist = require("../models/artist.model");
 const User = require("../models/user.model");
+const Mv = require("../models/mv.model");
+const MvPlayEvent = require("../models/mv-play-event.model");
 const songRepo = require("../repositories/song.repository");
 const playEventRepo = require("../repositories/play-event.repository");
 
@@ -20,6 +22,7 @@ const { safeUnlink, uploadAudioToCloudinary, uploadImageFileToCloudinary, upload
 const { isObjectIdLike, isHttpUrl, parseArrayField, toSafeSongTitleFromFileName, slugify, escapeRegex } = require("../utils/string.util");
 
 const { ONE_HOUR_MS, getRankingPeriodRange, buildRankMap, buildHourlySlots } = require("../utils/ranking.util");
+const { buildDiscoveryFallback } = require("../utils/discovery-ranking.util");
 const { cache, CACHE_TTL } = require("../utils/cache.util");
 const mm = require("music-metadata");
 
@@ -1013,9 +1016,12 @@ const getFlowchart = async ({ hours: rawHours, limit: rawLimit, mode: rawMode } 
  *
  * @param {{ period?: string }} opts
  */
-const getRankings = async ({ period: rawPeriod } = {}) => {
+const getRankings = async ({
+  period: rawPeriod,
+  includeDiscoveryFallback = false,
+} = {}) => {
   const period = ["today", "week", "month"].includes(rawPeriod) ? rawPeriod : "today";
-  const cacheKey = `rankings:${period}`;
+  const cacheKey = `rankings:${period}${includeDiscoveryFallback ? ":discovery" : ""}`;
 
   return cache.wrap(cacheKey, CACHE_TTL.RANKINGS, async () => {
     const { currentStart, currentEnd, previousStart, previousEnd } = getRankingPeriodRange(period);
@@ -1077,32 +1083,120 @@ const getRankings = async ({ period: rawPeriod } = {}) => {
       };
     });
 
-    const artistStats = new Map();
-    for (const item of rankedCurrent) {
-      const song = songById.get(item.songId.toString());
-      if (!song || !Array.isArray(song.artists)) continue;
-      for (const artist of song.artists) {
-        const artistId = artist?._id?.toString();
-        if (!artistId) continue;
-        if (!artistStats.has(artistId)) {
-          artistStats.set(artistId, {
-            _id: artist._id,
-            name: artist.name || "Nghệ sĩ ẩn danh",
-            avatar: artist.avatar || "",
-            periodPlayCount: 0,
-            songCount: 0,
-          });
+    const buildArtistStats = (items) => {
+      const stats = new Map();
+      for (const item of items) {
+        if (item.count <= 0) continue;
+        const song = songById.get(item.songId.toString());
+        if (!song || !Array.isArray(song.artists)) continue;
+        for (const artist of song.artists) {
+          const artistId = artist?._id?.toString();
+          if (!artistId) continue;
+          if (!stats.has(artistId)) {
+            stats.set(artistId, {
+              _id: artist._id,
+              name: artist.name || "Nghệ sĩ ẩn danh",
+              slug: artist.slug || "",
+              avatar: artist.avatar || "",
+              periodPlayCount: 0,
+              songCount: 0,
+            });
+          }
+          const stat = stats.get(artistId);
+          stat.periodPlayCount += item.count;
+          stat.songCount += 1;
         }
-        const stat = artistStats.get(artistId);
-        stat.periodPlayCount += item.count;
-        stat.songCount += 1;
       }
+      return [...stats.values()].sort(
+        (a, b) => b.periodPlayCount - a.periodPlayCount || b.songCount - a.songCount
+      );
+    };
+
+    const currentArtistStats = buildArtistStats(rankedCurrent);
+    const previousArtistStats = buildArtistStats(rankedPrevious);
+    const previousArtistRank = new Map(
+      previousArtistStats.map((artist, index) => [artist._id.toString(), index + 1])
+    );
+    const artistRankings = currentArtistStats.slice(0, 30).map((artist, index) => {
+      const rank = index + 1;
+      const previousRank = previousArtistRank.get(artist._id.toString());
+      const trend = previousRank === undefined ? "new" : rank < previousRank ? "rise" : rank > previousRank ? "drop" : "stable";
+      return {
+        ...artist,
+        rank,
+        previousPeriodPlayCount: previousArtistStats.find(
+          (previous) => previous._id.toString() === artist._id.toString()
+        )?.periodPlayCount || 0,
+        trend,
+        difference: previousRank === undefined ? 0 : Math.abs(previousRank - rank),
+      };
+    });
+    const trendingArtists = artistRankings.slice(0, 5);
+
+    const mvEventCounts = await MvPlayEvent.aggregate([
+      {
+        $match: {
+          playedAt: { $gte: previousStart, $lt: currentEnd },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            mvId: "$mvId",
+            bucket: {
+              $cond: [{ $gte: ["$playedAt", currentStart] }, "current", "previous"],
+            },
+          },
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+    const countsByMvId = new Map();
+    for (const item of mvEventCounts) {
+      const mvId = item._id.mvId?.toString();
+      if (!mvId) continue;
+      if (!countsByMvId.has(mvId)) countsByMvId.set(mvId, { current: 0, previous: 0 });
+      countsByMvId.get(mvId)[item._id.bucket] = item.count;
     }
 
-    const trendingArtists = [...artistStats.values()]
-      .filter((a) => a.periodPlayCount > 0)
-      .sort((a, b) => b.periodPlayCount - a.periodPlayCount || b.songCount - a.songCount)
-      .slice(0, 5);
+    const mvFilter = includeDiscoveryFallback
+      ? { isPublic: true }
+      : { isPublic: true, _id: { $in: [...countsByMvId.keys()] } };
+    const mvs = await Mv.find(mvFilter)
+      .select("_id title slug youtubeId thumbnail artists playCount youtubeStats createdAt")
+      .populate("artists", "name slug avatar")
+      .lean();
+    const mvById = new Map(mvs.map((mv) => [mv._id.toString(), mv]));
+    const rankedMvsCurrent = [...countsByMvId.entries()]
+      .filter(([, counts]) => counts.current > 0)
+      .map(([mvId, counts]) => ({
+        ...mvById.get(mvId),
+        periodPlayCount: counts.current,
+        previousPeriodPlayCount: counts.previous,
+      }))
+      .filter((mv) => mv._id)
+      .sort((a, b) => b.periodPlayCount - a.periodPlayCount || b.playCount - a.playCount || a.title.localeCompare(b.title));
+    const rankedMvsPrevious = [...countsByMvId.entries()]
+      .filter(([, counts]) => counts.previous > 0)
+      .map(([mvId, counts]) => ({
+        ...mvById.get(mvId),
+        periodPlayCount: counts.previous,
+      }))
+      .filter((mv) => mv._id)
+      .sort((a, b) => b.periodPlayCount - a.periodPlayCount || b.playCount - a.playCount || a.title.localeCompare(b.title));
+    const previousMvRank = new Map(
+      rankedMvsPrevious.map((mv, index) => [mv._id.toString(), index + 1])
+    );
+    const mvRankings = rankedMvsCurrent.slice(0, 30).map((mv, index) => {
+      const rank = index + 1;
+      const previousRank = previousMvRank.get(mv._id.toString());
+      return {
+        ...mv,
+        rank,
+        trend: previousRank === undefined ? "new" : rank < previousRank ? "rise" : rank > previousRank ? "drop" : "stable",
+        difference: previousRank === undefined ? 0 : Math.abs(previousRank - rank),
+      };
+    });
 
     const newReleases = [...publicSongs]
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
@@ -1112,8 +1206,13 @@ const getRankings = async ({ period: rawPeriod } = {}) => {
       period,
       range: { currentStart, currentEnd, previousStart, previousEnd },
       rankings,
+      artistRankings,
+      mvRankings,
       trendingArtists,
       newReleases,
+      ...(includeDiscoveryFallback
+        ? { discoveryFallback: buildDiscoveryFallback({ songs: publicSongs, mvs }) }
+        : {}),
       generatedAt: new Date().toISOString(),
     };
   });
@@ -1579,6 +1678,7 @@ module.exports = {
   syncDownloadHistory,
   uploadSong,
   updateSong,
+  probeAudioMetadata,
   togglePublic,
   togglePremium,
   deleteSong,

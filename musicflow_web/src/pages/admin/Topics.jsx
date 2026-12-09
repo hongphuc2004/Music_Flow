@@ -39,9 +39,11 @@ import { topicsApi } from '../../services/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import SongPickerDialog from '../../components/common/ui/admin/SongPickerDialog';
 import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
+import { useLanguage } from '../../context/LanguageContext';
 
 function Topics() {
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
   const [topics, setTopics] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -239,7 +241,7 @@ function Topics() {
               Topics Studio
             </Typography>
             <Typography variant="body2" color="text.secondary" fontWeight={500}>
-              Phân loại album, thể loại hoặc cảm xúc chủ đạo (Moods, Genres, Topics).
+              {t('adminPortal.topics.subtitle', 'Phân loại album, thể loại hoặc cảm xúc chủ đạo (Moods, Genres, Topics).')}
             </Typography>
           </Stack>
           <Stack direction="row" spacing={1.5}>
@@ -256,7 +258,7 @@ function Topics() {
                 '&:hover': { bgcolor: '#534bae' },
               }}
             >
-              Thêm chủ đề
+              {t('adminPortal.topics.addTopicBtn', 'Thêm chủ đề')}
             </Button>
             <IconButton onClick={fetchTopics} disabled={loading} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5 }}>
               <RefreshIcon />
@@ -290,7 +292,7 @@ function Topics() {
               </Box>
               <Box>
                 <Typography variant="caption" color="text.secondary" fontWeight={700}>CATEGORIZED SONGS</Typography>
-                <Typography variant="h5" fontWeight={900}>{stats.totalSongsInTopics} bài hát</Typography>
+                <Typography variant="h5" fontWeight={900}>{stats.totalSongsInTopics} {t('adminPortal.topics.songsUnit', 'bài hát')}</Typography>
               </Box>
             </Paper>
           </Grid>
@@ -301,7 +303,7 @@ function Topics() {
           <TextField
             fullWidth
             size="small"
-            placeholder="Tìm kiếm chủ đề theo tên gọi..."
+            placeholder={t('adminPortal.topics.searchPlaceholder', 'Tìm kiếm chủ đề theo tên gọi...')}
             value={searchQuery}
             onChange={handleSearchChange}
             InputProps={{
@@ -322,13 +324,13 @@ function Topics() {
         {loading ? (
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 8, gap: 2 }}>
             <CircularProgress size={36} sx={{ color: '#6c63ff' }} />
-            <Typography variant="body2" color="text.secondary" fontWeight={600}>Đang tải kho chủ đề...</Typography>
+            <Typography variant="body2" color="text.secondary" fontWeight={600}>{t('adminPortal.topics.loadingTopics', 'Đang tải kho chủ đề...')}</Typography>
           </Box>
         ) : topics.length === 0 ? (
           <Paper sx={{ p: 8, textAlign: 'center', border: '1px dashed', borderColor: 'divider', borderRadius: 2 }}>
             <CategoryIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1.5 }} />
-            <Typography variant="subtitle1" fontWeight={700} color="text.secondary">Không tìm thấy chủ đề nào</Typography>
-            <Typography variant="body2" color="text.disabled">Tạo một chủ đề mới để bắt đầu phân loại bộ sưu tập âm nhạc của bạn.</Typography>
+            <Typography variant="subtitle1" fontWeight={700} color="text.secondary">{t('adminPortal.topics.emptyTitle', 'Không tìm thấy chủ đề nào')}</Typography>
+            <Typography variant="body2" color="text.disabled">{t('adminPortal.topics.emptySubtitle', 'Tạo một chủ đề mới để bắt đầu phân loại bộ sưu tập âm nhạc của bạn.')}</Typography>
           </Paper>
         ) : (
           <Box>
@@ -432,7 +434,7 @@ function Topics() {
                             flexShrink: 0
                           }}
                         >
-                          <Tooltip title="Hiệu chỉnh chủ đề" arrow>
+                          <Tooltip title={t('adminPortal.topics.editTopicTooltip', 'Hiệu chỉnh chủ đề')} arrow>
                             <IconButton 
                               size="small" 
                               onClick={(e) => {
@@ -455,7 +457,7 @@ function Topics() {
                               <EditIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>
-                          <Tooltip title="Xóa chủ đề" arrow>
+                          <Tooltip title={t('adminPortal.topics.deleteTopicTooltip', 'Xóa chủ đề')} arrow>
                             <IconButton 
                               size="small" 
                               onClick={(e) => {
@@ -514,10 +516,10 @@ function Topics() {
       >
         <Box sx={{ background: 'linear-gradient(135deg, #6c63ff 0%, #00bcd4 100%)', p: 3.5, color: '#fff' }}>
           <Typography variant="h5" fontWeight={900}>
-            {editDialog.topic ? 'Hiệu chỉnh Chủ đề' : 'Tạo Chủ đề mới'}
+            {editDialog.topic ? t('adminPortal.topics.editDialogTitle', 'Hiệu chỉnh Chủ đề') : t('adminPortal.topics.createDialogTitle', 'Tạo Chủ đề mới')}
           </Typography>
           <Typography variant="body2" sx={{ opacity: 0.85, mt: 0.5 }}>
-            Thiết lập danh mục nhạc phân phối theo chủ đề hoặc định dạng thể loại.
+            {t('adminPortal.topics.dialogSubtitle', 'Thiết lập danh mục nhạc phân phối theo chủ đề hoặc định dạng thể loại.')}
           </Typography>
         </Box>
         
@@ -546,7 +548,7 @@ function Topics() {
                     onClick={() => fileInputRef.current.click()}
                     sx={{ borderColor: '#6c63ff', color: '#6c63ff', borderRadius: 1.5, textTransform: 'none', fontWeight: 700 }}
                   >
-                    Chọn file ảnh bìa
+                    {t('adminPortal.topics.chooseCoverBtn', 'Chọn file ảnh bìa')}
                   </Button>
                   {avatarFile && (
                     <Typography variant="caption" color="success.main" fontWeight={700}>
@@ -560,7 +562,7 @@ function Topics() {
             <Grid size={{ xs: 12 }}>
               <TextField
                 fullWidth
-                label="Tên chủ đề *"
+                label={t('adminPortal.topics.nameLabel', 'Tên chủ đề *')}
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 required
@@ -571,7 +573,7 @@ function Topics() {
             <Grid size={{ xs: 12 }}>
               <TextField
                 fullWidth
-                label="Mô tả chi tiết"
+                label={t('adminPortal.topics.descriptionLabel', 'Mô tả chi tiết')}
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 multiline
@@ -584,17 +586,17 @@ function Topics() {
               <Divider sx={{ my: 1, borderStyle: 'dashed' }} />
               <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between">
                 <Box>
-                  <Typography variant="subtitle2" fontWeight={800}>Bài hát thuộc chủ đề</Typography>
-                  <Typography variant="caption" color="text.secondary">Quản lý danh sách nhạc trực thuộc chủ đề này.</Typography>
+                  <Typography variant="subtitle2" fontWeight={800}>{t('adminPortal.topics.songsInTopic', 'Bài hát thuộc chủ đề')}</Typography>
+                  <Typography variant="caption" color="text.secondary">{t('adminPortal.topics.songsInTopicDesc', 'Quản lý danh sách nhạc trực thuộc chủ đề này.')}</Typography>
                 </Box>
-                <Chip label={`Đã chọn ${formData.songs.length} bài hát`} size="small" color="primary" sx={{ fontWeight: 700, borderRadius: 1 }} />
+                <Chip label={t('adminPortal.topics.selectedSongsCount', { count: formData.songs.length, defaultValue: 'Đã chọn {{count}} bài hát' })} size="small" color="primary" sx={{ fontWeight: 700, borderRadius: 1 }} />
               </Stack>
               <Button 
                 variant="outlined" 
                 onClick={handleOpenSongPicker} 
                 sx={{ mt: 1.5, borderRadius: 1.5, textTransform: 'none', fontWeight: 700 }}
               >
-                Lựa chọn bài hát
+                {t('adminPortal.topics.chooseSongsBtn', 'Lựa chọn bài hát')}
               </Button>
             </Grid>
           </Grid>
@@ -602,7 +604,7 @@ function Topics() {
 
         <DialogActions sx={{ p: 4, pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
           <Button onClick={handleCloseDialog} disabled={formLoading} sx={{ borderRadius: 1.5, fontWeight: 700 }}>
-            Hủy bỏ
+            {t('adminPortal.topics.cancelBtn', 'Hủy bỏ')}
           </Button>
           <Button 
             variant="contained" 
@@ -610,7 +612,7 @@ function Topics() {
             disabled={formLoading || !formData.name}
             sx={{ borderRadius: 1.5, fontWeight: 800, px: 4, bgcolor: '#6c63ff', '&:hover': { bgcolor: '#534bae' } }}
           >
-            {formLoading ? <CircularProgress size={20} color="inherit" /> : 'Lưu'}
+            {formLoading ? <CircularProgress size={20} color="inherit" /> : t('adminPortal.topics.saveBtn', 'Lưu')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -628,14 +630,14 @@ function Topics() {
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteDialog.open} onClose={() => setDeleteDialog({ open: false, topic: null })}>
-        <DialogTitle sx={{ fontWeight: 800, color: 'error.main' }}>Xác nhận xóa chủ đề</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 800, color: 'error.main' }}>{t('adminPortal.topics.deleteDialogTitle', 'Xác nhận xóa chủ đề')}</DialogTitle>
         <DialogContent>
-          Bạn có chắc chắn muốn xóa chủ đề <b>{deleteDialog.topic?.name}</b>?
-          Các ca khúc thuộc chủ đề này sẽ tạm thời bị gỡ phân loại chủ đề (không bị xóa khỏi hệ thống).
+          {t('adminPortal.topics.deleteConfirmPrefix', 'Bạn có chắc chắn muốn xóa chủ đề')} <b>{deleteDialog.topic?.name}</b>?{' '}
+          {t('adminPortal.topics.deleteConfirmNote', 'Các ca khúc thuộc chủ đề này sẽ tạm thời bị gỡ phân loại chủ đề (không bị xóa khỏi hệ thống).')}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDeleteDialog({ open: false, topic: null })} disabled={deleteLoading} sx={{ borderRadius: 1.5, fontWeight: 700 }}>
-            Hủy
+            {t('adminPortal.topics.cancelShortBtn', 'Hủy')}
           </Button>
           <Button 
             color="error" 
@@ -644,7 +646,7 @@ function Topics() {
             disabled={deleteLoading}
             sx={{ borderRadius: 1.5, fontWeight: 800 }}
           >
-            {deleteLoading ? <CircularProgress size={20} color="inherit" /> : 'Xác nhận xóa'}
+            {deleteLoading ? <CircularProgress size={20} color="inherit" /> : t('adminPortal.topics.confirmDeleteBtn', 'Xác nhận xóa')}
           </Button>
         </DialogActions>
       </Dialog>

@@ -154,14 +154,31 @@ async function checkQuota(userId, userRole = null) {
     : 0;
 
   if (count >= effectiveLimit) {
+    const quotaInfo = {
+      role: "user",
+      unlimited: false,
+      isPremium: Boolean(user.isPremium),
+      tierLimit,
+      customAiLimit: user.customAiLimit,
+      bonusAiQuota: bonusQuota,
+      effectiveLimit,
+      limit: effectiveLimit,
+      usedToday: count,
+      used24h: count,
+      remaining: 0,
+      planLabel,
+      resetTime: "00:00",
+    };
     if (!hasPremiumAccess(user)) {
       const error = new Error("🤖 Bạn đã sử dụng hết lượt AI hôm nay. Hạn mức sẽ tự động hồi lại sau 00:00. Nâng cấp Gói PLUS để có thêm lượt sử dụng AI.");
       error.status = 403;
       error.code = "AI_QUOTA_EXCEEDED";
+      error.quotaInfo = quotaInfo;
       throw error;
     }
     const error = new Error(`Bạn đã vượt quá hạn mức ${effectiveLimit} yêu cầu AI trong ngày hôm nay của tài khoản ${planLabel}. Hạn mức sẽ tự động làm mới sau 00:00.`);
     error.status = 403;
+    error.quotaInfo = quotaInfo;
     throw error;
   }
 
@@ -192,7 +209,7 @@ async function checkQuota(userId, userRole = null) {
 /**
  * Kiểm tra hạn mức sử dụng Trợ lý Studio dành cho Nghệ sĩ (Artist).
  * Hạn mức làm mới vào 00:00 hàng ngày (múi giờ Việt Nam).
- * Hạn mức an toàn mặc định: 10 requests / ngày (Free), 70 requests / ngày (Artist Studio Pro).
+ * Hạn mức an toàn mặc định: 5 requests / ngày (Free), 20 requests / ngày (Artist Studio Pro).
  * @param {string} artistId - ID nghệ sĩ từ token xác thực
  */
 async function checkArtistQuota(artistId) {
@@ -200,8 +217,20 @@ async function checkArtistQuota(artistId) {
 
   // Kiem tra trang thai Artist Studio Pro
   const artist = await Artist.findById(artistId).populate("proPlan").lean();
-  const isPro = Boolean(artist && artist.isPro && artist.proExpiry && new Date(artist.proExpiry) > new Date());
-  const limit = isPro ? (artist.proPlan?.aiLimitPerDay || 70) : 10;
+  if (!artist) {
+    const error = new Error("Nghệ sĩ không tồn tại");
+    error.status = 404;
+    throw error;
+  }
+
+  const isPro = Boolean(artist.isPro && artist.proExpiry && new Date(artist.proExpiry) > new Date());
+  const tierLimit = isPro ? (artist.proPlan?.aiLimitPerDay || 20) : 5;
+  const customAiLimit = artist.customAiLimit;
+  const baseLimit = customAiLimit !== null && customAiLimit !== undefined && customAiLimit >= 0
+    ? Number(customAiLimit)
+    : tierLimit;
+  const bonusAiQuota = Number(artist.bonusAiQuota || 0);
+  const limit = baseLimit + bonusAiQuota;
   const planLabel = isPro ? "Artist Studio Pro" : "Artist Studio (Free)";
 
   const conversations = await AssistantConversation.find({
@@ -214,6 +243,10 @@ async function checkArtistQuota(artistId) {
       role: "artist",
       isPro,
       unlimited: false,
+      tierLimit,
+      customAiLimit,
+      bonusAiQuota,
+      effectiveLimit: limit,
       usedToday: 0,
       used24h: 0,
       remaining: limit,
@@ -235,12 +268,30 @@ async function checkArtistQuota(artistId) {
     const error = new Error(
       isPro
         ? `Bạn đã đạt giới hạn ${limit} yêu cầu AI trong ngày của gói Artist Studio Pro. Hạn mức sẽ tự động làm mới sau 00:00.`
-        : `Bạn đã đạt giới hạn ${limit} yêu cầu AI trong ngày dành cho Nghệ sĩ miễn phí. Hạn mức sẽ tự động làm mới sau 00:00 hoặc nâng cấp gói Artist Studio Pro để nhận 70 lượt/ngày.`
+        : `Bạn đã đạt giới hạn ${limit} yêu cầu AI trong ngày dành cho Nghệ sĩ miễn phí. Hạn mức sẽ tự động làm mới sau 00:00 hoặc nâng cấp gói Artist Studio Pro để nhận 20 lượt/ngày.`
     );
     error.status = 403;
     error.code = "QUOTA_EXCEEDED";
     error.isPro = isPro;
     error.limit = limit;
+    error.tierLimit = tierLimit;
+    error.customAiLimit = customAiLimit;
+    error.bonusAiQuota = bonusAiQuota;
+    error.quotaInfo = {
+      role: "artist",
+      isPro,
+      unlimited: false,
+      tierLimit,
+      customAiLimit,
+      bonusAiQuota,
+      effectiveLimit: limit,
+      usedToday: count,
+      used24h: count,
+      remaining: 0,
+      limit,
+      planLabel,
+      resetTime: "00:00",
+    };
     throw error;
   }
 
@@ -248,6 +299,10 @@ async function checkArtistQuota(artistId) {
     role: "artist",
     isPro,
     unlimited: false,
+    tierLimit,
+    customAiLimit,
+    bonusAiQuota,
+    effectiveLimit: limit,
     usedToday: count,
     used24h: count,
     remaining: Math.max(0, limit - count),

@@ -23,14 +23,14 @@ exports.getActivePlans = async (req, res) => {
         price: 79000,
         durationInDays: 30,
         description: [
-          "Trợ lý AI Studio nâng cấp (70 yêu cầu / 24 giờ)",
+          "Trợ lý AI Studio nâng cấp (20 yêu cầu / 24 giờ)",
           "Tải lên bài hát tối đa 150MB / bài",
           "Kho lưu trữ nhạc Studio mở rộng 5GB",
           "Huy hiệu PRO dành riêng cho Nghệ sĩ chuyên nghiệp",
           "Ưu tiên tài nguyên AI phản hồi nhanh"
         ],
         targetRole: "artist",
-        aiLimitPerDay: 70,
+        aiLimitPerDay: 20,
         isActive: true,
       });
     }
@@ -41,9 +41,9 @@ exports.getActivePlans = async (req, res) => {
       {
         $set: {
           price: 79000,
-          aiLimitPerDay: 70,
+          aiLimitPerDay: 20,
           description: [
-            "Trợ lý AI Studio nâng cấp (70 yêu cầu / 24 giờ)",
+            "Trợ lý AI Studio nâng cấp (20 yêu cầu / 24 giờ)",
             "Tải lên bài hát tối đa 150MB / bài",
             "Kho lưu trữ nhạc Studio mở rộng 5GB",
             "Huy hiệu PRO dành riêng cho Nghệ sĩ chuyên nghiệp",

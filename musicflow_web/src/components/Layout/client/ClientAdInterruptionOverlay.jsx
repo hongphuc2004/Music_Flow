@@ -6,12 +6,14 @@ import CampaignRoundedIcon from '@mui/icons-material/CampaignRounded';
 import { useNavigate } from 'react-router-dom';
 import { useClientPlayer, useClientPlayerActions } from './ClientPlayerProvider';
 import { clientAdsApi } from '../../../services/client.service';
+import { useLanguage } from '../../../context/LanguageContext';
 
 /**
  * Overlay thông báo và tương tác Quảng Cáo âm thanh.
  * Xuất hiện nổi góc phải hoặc đè lên NowPlayingBar khi Ad đang phát.
  */
 function ClientAdInterruptionOverlay() {
+  const { t } = useLanguage();
   const { isAdPlaying, currentAd, adRemaining, adCanSkip } = useClientPlayer();
   const { skipAd } = useClientPlayerActions();
   const navigate = useNavigate();
@@ -59,7 +61,7 @@ function ClientAdInterruptionOverlay() {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Chip
               icon={<CampaignRoundedIcon sx={{ fontSize: '15px !important', color: '#FFB300 !important' }} />}
-              label="QUẢNG CÁO"
+              label={t('adOverlay.adBadge', 'QUẢNG CÁO')}
               size="small"
               sx={{
                 bgcolor: 'rgba(255, 179, 0, 0.18)',
@@ -86,7 +88,7 @@ function ClientAdInterruptionOverlay() {
           <IconButton
             size="small"
             onClick={skipAd}
-            title="Đóng quảng cáo"
+            title={t('adOverlay.closeAd', 'Đóng quảng cáo')}
             sx={{
               color: 'rgba(255, 255, 255, 0.6)',
               bgcolor: 'rgba(255, 255, 255, 0.06)',
@@ -143,7 +145,7 @@ function ClientAdInterruptionOverlay() {
                 overflow: 'hidden',
               }}
             >
-              {currentAd.description || 'Nghe nhạc liền mạch không quảng cáo với Gói PLUS'}
+              {currentAd.description || t('adOverlay.defaultDescription', 'Nghe nhạc liền mạch không quảng cáo với Gói PLUS')}
             </Typography>
           </Box>
         </Box>
@@ -169,7 +171,7 @@ function ClientAdInterruptionOverlay() {
                 },
               }}
             >
-              Bỏ qua quảng cáo & Tiếp tục nghe nhạc
+              {t('adOverlay.skipButton', 'Bỏ qua quảng cáo & Tiếp tục nghe nhạc')}
             </Button>
           ) : (
             <Typography
@@ -180,7 +182,7 @@ function ClientAdInterruptionOverlay() {
                 fontSize: '0.74rem',
               }}
             >
-              Có thể bỏ qua sau vài giây...
+              {t('adOverlay.skipWait', 'Có thể bỏ qua sau vài giây...')}
             </Typography>
           )}
 
@@ -200,7 +202,7 @@ function ClientAdInterruptionOverlay() {
               },
             }}
           >
-            Nâng cấp Gói PLUS (20.000đ/tháng) để nghe không quảng cáo
+            {t('adOverlay.upgradeCta', 'Nâng cấp Gói PLUS (20.000đ/tháng) để nghe không quảng cáo')}
           </Button>
         </Box>
       </Paper>

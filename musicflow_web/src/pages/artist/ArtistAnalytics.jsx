@@ -28,13 +28,15 @@ import {
 import ArtistLayout from '../../components/Layout/artist/ArtistLayout';
 import { artistApi } from '../../services/artist.service';
 import { calculateArtistAnalytics, formatDurationLabel } from '../../utils/artistProfile';
+import { useLanguage } from '../../context/LanguageContext';
 
 // Custom SVG Area Chart Component (Release Momentum)
 const AreaChart = ({ data }) => {
+  const { t } = useLanguage();
   if (!data || data.length === 0) {
     return (
       <Box sx={{ height: 200, display: 'grid', placeItems: 'center', color: 'text.disabled' }}>
-        <Typography variant="body2" fontWeight={600}>Chưa đủ dữ liệu biểu đồ</Typography>
+        <Typography variant="body2" fontWeight={600}>{t('artistPortal.analytics.notEnoughChartData', 'Chưa đủ dữ liệu biểu đồ')}</Typography>
       </Box>
     );
   }
@@ -156,10 +158,11 @@ const AreaChart = ({ data }) => {
 
 // Custom SVG Bar Chart Component (Top Songs by Likes)
 const BarChart = ({ data }) => {
+  const { t } = useLanguage();
   if (!data || data.length === 0) {
     return (
       <Box sx={{ height: 200, display: 'grid', placeItems: 'center', color: 'text.disabled' }}>
-        <Typography variant="body2" fontWeight={600}>Chưa đủ dữ liệu biểu đồ</Typography>
+        <Typography variant="body2" fontWeight={600}>{t('artistPortal.analytics.notEnoughChartData', 'Chưa đủ dữ liệu biểu đồ')}</Typography>
       </Box>
     );
   }
@@ -257,6 +260,7 @@ const BarChart = ({ data }) => {
 };
 
 function ArtistAnalytics() {
+  const { t } = useLanguage();
   const [artist, setArtist] = useState(null);
   const [songs, setSongs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -368,7 +372,7 @@ function ArtistAnalytics() {
                 Analytics Dashboard
               </Typography>
               <Typography variant="body1" color="text.secondary" fontWeight={500} sx={{ maxWidth: 600 }}>
-                Theo dõi hiệu suất phân phối kho nhạc của bạn. Tổng hợp chỉ số tiếp cận, lượt phát, lượt yêu thích từ cộng đồng khán thính giả.
+                {t('artistPortal.analytics.heroDescription', 'Theo dõi hiệu suất phân phối kho nhạc của bạn. Tổng hợp chỉ số tiếp cận, lượt phát, lượt yêu thích từ cộng đồng khán thính giả.')}
               </Typography>
             </Stack>
           </Card>
@@ -437,7 +441,7 @@ function ArtistAnalytics() {
                 <CardContent sx={{ p: 4 }}>
                   <Typography variant="h6" fontWeight={900}>Release Momentum</Typography>
                   <Typography color="text.secondary" variant="body2" sx={{ mb: 4, fontWeight: 500 }}>
-                    Tần suất xuất bản bài hát mới theo từng tháng phát sinh gần đây.
+                    {t('artistPortal.analytics.releaseMomentumSubtitle', 'Tần suất xuất bản bài hát mới theo từng tháng phát sinh gần đây.')}
                   </Typography>
                   <AreaChart data={analytics.releasesByMonth} />
                 </CardContent>
@@ -460,7 +464,7 @@ function ArtistAnalytics() {
                 <CardContent sx={{ p: 4 }}>
                   <Typography variant="h6" fontWeight={900}>Top Releases by Likes</Typography>
                   <Typography color="text.secondary" variant="body2" sx={{ mb: 4, fontWeight: 500 }}>
-                    Xếp hạng các bản nhạc sở hữu lượt yêu thích (Likes) cao nhất của bạn.
+                    {t('artistPortal.analytics.topReleasesSubtitle', 'Xếp hạng các bản nhạc sở hữu lượt yêu thích (Likes) cao nhất của bạn.')}
                   </Typography>
                   <BarChart data={topSongsChartData} />
                 </CardContent>
@@ -489,17 +493,17 @@ function ArtistAnalytics() {
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--mui-palette-divider)' }}>
                     <th style={{ padding: '16px 24px', fontWeight: 800, fontSize: '0.85rem', color: 'gray' }}>Rank</th>
-                    <th style={{ padding: '16px 24px', fontWeight: 800, fontSize: '0.85rem', color: 'gray' }}>Bài hát</th>
-                    <th style={{ padding: '16px 24px', fontWeight: 800, fontSize: '0.85rem', color: 'gray' }}>Lượt nghe</th>
-                    <th style={{ padding: '16px 24px', fontWeight: 800, fontSize: '0.85rem', color: 'gray' }}>Yêu thích (Likes)</th>
-                    <th style={{ padding: '16px 24px', fontWeight: 800, fontSize: '0.85rem', color: 'gray', textAlign: 'right' }}>Độ phổ biến</th>
+                    <th style={{ padding: '16px 24px', fontWeight: 800, fontSize: '0.85rem', color: 'gray' }}>{t('artistPortal.analytics.colSong', 'Bài hát')}</th>
+                    <th style={{ padding: '16px 24px', fontWeight: 800, fontSize: '0.85rem', color: 'gray' }}>{t('artistPortal.analytics.colPlays', 'Lượt nghe')}</th>
+                    <th style={{ padding: '16px 24px', fontWeight: 800, fontSize: '0.85rem', color: 'gray' }}>{t('artistPortal.analytics.colLikes', 'Yêu thích (Likes)')}</th>
+                    <th style={{ padding: '16px 24px', fontWeight: 800, fontSize: '0.85rem', color: 'gray', textAlign: 'right' }}>{t('artistPortal.analytics.colPopularity', 'Độ phổ biến')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {analytics.topSongs.length === 0 ? (
                     <tr>
                       <td colSpan={5} style={{ padding: '40px', textAnchor: 'middle', textAlign: 'center', color: 'gray' }}>
-                        Chưa có dữ liệu bài hát nào.
+                        {t('artistPortal.analytics.emptyTopSongs', 'Chưa có dữ liệu bài hát nào.')}
                       </td>
                     </tr>
                   ) : (
@@ -592,17 +596,17 @@ function ArtistAnalytics() {
                     <FollowersIcon fontSize="small" />
                   </Box>
                   <Typography variant="h6" fontWeight={900}>
-                    Khán giả đang theo dõi ({followersTotal})
+                    {t('artistPortal.analytics.followersTitle', { defaultValue: 'Khán giả đang theo dõi ({{count}})', count: followersTotal })}
                   </Typography>
                 </Stack>
                 <Typography color="text.secondary" variant="body2" sx={{ mt: 0.5, fontWeight: 500 }}>
-                  Danh sách những người dùng đã bấm quan tâm và theo dõi kênh nghệ sĩ của bạn.
+                  {t('artistPortal.analytics.followersSubtitle', 'Danh sách những người dùng đã bấm quan tâm và theo dõi kênh nghệ sĩ của bạn.')}
                 </Typography>
               </Box>
 
               <TextField
                 size="small"
-                placeholder="Tìm người theo dõi..."
+                placeholder={t('artistPortal.analytics.searchFollowersPlaceholder', 'Tìm người theo dõi...')}
                 value={followersSearch}
                 onChange={(e) => setFollowersSearch(e.target.value)}
                 InputProps={{
@@ -630,10 +634,10 @@ function ArtistAnalytics() {
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: 600 }}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                      <th style={{ padding: '16px 24px', fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', fontWeight: 800 }}>Người nghe</th>
-                      <th style={{ padding: '16px 24px', fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', fontWeight: 800 }}>Tài khoản / Email</th>
-                      <th style={{ padding: '16px 24px', fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', fontWeight: 800 }}>Thời gian theo dõi</th>
-                      <th style={{ padding: '16px 24px', fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', fontWeight: 800, textAlign: 'right' }}>Vai trò</th>
+                      <th style={{ padding: '16px 24px', fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', fontWeight: 800 }}>{t('artistPortal.analytics.colListener', 'Người nghe')}</th>
+                      <th style={{ padding: '16px 24px', fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', fontWeight: 800 }}>{t('artistPortal.analytics.colAccountEmail', 'Tài khoản / Email')}</th>
+                      <th style={{ padding: '16px 24px', fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', fontWeight: 800 }}>{t('artistPortal.analytics.colFollowedAt', 'Thời gian theo dõi')}</th>
+                      <th style={{ padding: '16px 24px', fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', fontWeight: 800, textAlign: 'right' }}>{t('artistPortal.analytics.colRole', 'Vai trò')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -643,7 +647,7 @@ function ArtistAnalytics() {
                           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
                             <PersonIcon sx={{ fontSize: 44, color: 'text.disabled' }} />
                             <Typography color="text.secondary" fontWeight={600}>
-                              {followersSearch ? 'Không tìm thấy người nghe nào khớp với tìm kiếm.' : 'Chưa có người nghe nào theo dõi bạn.'}
+                              {followersSearch ? t('artistPortal.analytics.emptyFollowersSearch', 'Không tìm thấy người nghe nào khớp với tìm kiếm.') : t('artistPortal.analytics.emptyFollowers', 'Chưa có người nghe nào theo dõi bạn.')}
                             </Typography>
                           </Box>
                         </td>
@@ -654,7 +658,7 @@ function ArtistAnalytics() {
                           day: '2-digit',
                           month: '2-digit',
                           year: 'numeric',
-                        }) : 'Gần đây';
+                        }) : t('artistPortal.analytics.recently', 'Gần đây');
 
                         return (
                           <tr 
@@ -680,12 +684,12 @@ function ArtistAnalytics() {
                                   {follower.name?.charAt(0)?.toUpperCase()}
                                 </Avatar>
                                 <Typography variant="subtitle2" fontWeight={800}>
-                                  {follower.name || 'Người dùng ẩn danh'}
+                                  {follower.name || t('artistPortal.analytics.anonymousUser', 'Người dùng ẩn danh')}
                                 </Typography>
                               </Stack>
                             </td>
                             <td style={{ padding: '14px 24px', color: '#94a3b8', fontSize: 13, fontWeight: 500 }}>
-                              {follower.email ? follower.email.replace(/(.{2})(.*)(?=@)/, (_, a, b) => a + '*'.repeat(b.length)) : 'Người nghe MusicFlow'}
+                              {follower.email ? follower.email.replace(/(.{2})(.*)(?=@)/, (_, a, b) => a + '*'.repeat(b.length)) : t('artistPortal.analytics.musicFlowListener', 'Người nghe MusicFlow')}
                             </td>
                             <td style={{ padding: '14px 24px', color: '#94a3b8', fontSize: 13, fontWeight: 500 }}>
                               {dateStr}
@@ -693,7 +697,7 @@ function ArtistAnalytics() {
                             <td style={{ padding: '14px 24px', textAlign: 'right' }}>
                               <Chip
                                 size="small"
-                                label="Người theo dõi"
+                                label={t('artistPortal.analytics.followerBadge', 'Người theo dõi')}
                                 sx={{
                                   fontWeight: 700,
                                   fontSize: '0.72rem',

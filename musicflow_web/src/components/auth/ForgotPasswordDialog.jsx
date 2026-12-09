@@ -24,6 +24,7 @@ import {
 } from '@mui/icons-material';
 import { forgotPassword, verifyOtp, resetPassword } from '../../services/api';
 import FloatingTextField from '../common/ui/FloatingTextField';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function ForgotPasswordDialog({
   open,
@@ -32,6 +33,7 @@ export default function ForgotPasswordDialog({
   initialEmail = '',
   onSuccess,
 }) {
+  const { t } = useLanguage();
   const [step, setStep] = useState(1); // 1: Email, 2: OTP, 3: New Password, 4: Done
   const [email, setEmail] = useState('');
   const [otpValues, setOtpValues] = useState(['', '', '', '', '', '']);
@@ -84,7 +86,7 @@ export default function ForgotPasswordDialog({
 
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail) {
-      setError('Vui lòng nhập địa chỉ email.');
+      setError(t('forgotPassword.errEmptyEmail', 'Vui lòng nhập địa chỉ email.'));
       return;
     }
 
@@ -93,7 +95,7 @@ export default function ForgotPasswordDialog({
       const res = await forgotPassword(cleanEmail, role);
       setInfoMessage(
         res.message ||
-          'Nếu email của bạn tồn tại trên hệ thống và đủ điều kiện, bạn sẽ nhận được mã OTP xác thực trong giây lát.'
+          t('forgotPassword.infoOtpSent', 'Nếu email của bạn tồn tại trên hệ thống và đủ điều kiện, bạn sẽ nhận được mã OTP xác thực trong giây lát.')
       );
       setCooldown(60);
       setStep(2);
@@ -104,7 +106,7 @@ export default function ForgotPasswordDialog({
         }
       }, 200);
     } catch (err) {
-      setError(err.response?.data?.message || 'Có lỗi xảy ra khi gửi yêu cầu. Vui lòng thử lại.');
+      setError(err.response?.data?.message || t('forgotPassword.errSendRequest', 'Có lỗi xảy ra khi gửi yêu cầu. Vui lòng thử lại.'));
     } finally {
       setLoading(false);
     }
@@ -119,7 +121,7 @@ export default function ForgotPasswordDialog({
       const res = await forgotPassword(email.trim().toLowerCase(), role);
       setInfoMessage(
         res.message ||
-          'Mã xác thực mới đã được gửi nếu email của bạn đủ điều kiện.'
+          t('forgotPassword.infoOtpResent', 'Mã xác thực mới đã được gửi nếu email của bạn đủ điều kiện.')
       );
       setCooldown(60);
       setOtpValues(['', '', '', '', '', '']);
@@ -127,7 +129,7 @@ export default function ForgotPasswordDialog({
         otpInputsRef.current[0].focus();
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Không thể gửi lại mã lúc này. Vui lòng thử lại sau.');
+      setError(err.response?.data?.message || t('forgotPassword.errResendOtp', 'Không thể gửi lại mã lúc này. Vui lòng thử lại sau.'));
     } finally {
       setLoading(false);
     }
@@ -173,7 +175,7 @@ export default function ForgotPasswordDialog({
     setError('');
     const fullOtp = otpValues.join('');
     if (fullOtp.length < 6) {
-      setError('Vui lòng nhập đầy đủ mã OTP 6 chữ số.');
+      setError(t('forgotPassword.errIncompleteOtp', 'Vui lòng nhập đầy đủ mã OTP 6 chữ số.'));
       return;
     }
 
@@ -184,10 +186,10 @@ export default function ForgotPasswordDialog({
         setResetToken(res.resetToken);
         setStep(3);
       } else {
-        setError('Xác thực thất bại. Vui lòng thử lại.');
+        setError(t('forgotPassword.errVerifyFailed', 'Xác thực thất bại. Vui lòng thử lại.'));
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Mã OTP không chính xác hoặc đã hết hạn.');
+      setError(err.response?.data?.message || t('forgotPassword.errInvalidOtp', 'Mã OTP không chính xác hoặc đã hết hạn.'));
     } finally {
       setLoading(false);
     }
@@ -199,12 +201,12 @@ export default function ForgotPasswordDialog({
     setError('');
 
     if (!newPassword || newPassword.length < 6) {
-      setError('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      setError(t('forgotPassword.errMinPassword', 'Mật khẩu mới phải có ít nhất 6 ký tự.'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError('Xác nhận mật khẩu mới không khớp.');
+      setError(t('forgotPassword.errPasswordMismatch', 'Xác nhận mật khẩu mới không khớp.'));
       return;
     }
 
@@ -217,7 +219,7 @@ export default function ForgotPasswordDialog({
       });
       setStep(4);
     } catch (err) {
-      setError(err.response?.data?.message || 'Đặt lại mật khẩu thất bại. Vui lòng thực hiện lại từ đầu.');
+      setError(err.response?.data?.message || t('forgotPassword.errResetFailed', 'Đặt lại mật khẩu thất bại. Vui lòng thực hiện lại từ đầu.'));
     } finally {
       setLoading(false);
     }
@@ -274,7 +276,7 @@ export default function ForgotPasswordDialog({
         {!loading && (
           <IconButton
             onClick={onClose}
-            aria-label="Đóng"
+            aria-label={t('forgotPassword.closeAria', 'Đóng')}
             sx={{
               position: 'absolute',
               top: 14,
@@ -291,7 +293,7 @@ export default function ForgotPasswordDialog({
         {!loading && (step === 2 || step === 3) && (
           <IconButton
             onClick={() => setStep((prev) => prev - 1)}
-            aria-label="Quay lại"
+            aria-label={t('forgotPassword.backAria', 'Quay lại')}
             sx={{
               position: 'absolute',
               top: 14,
@@ -337,16 +339,16 @@ export default function ForgotPasswordDialog({
               WebkitTextFillColor: 'transparent',
             }}
           >
-            {step === 1 && 'Quên mật khẩu'}
-            {step === 2 && 'Nhập mã xác thực (OTP)'}
-            {step === 3 && 'Đặt lại mật khẩu mới'}
-            {step === 4 && 'Thành công!'}
+            {step === 1 && t('forgotPassword.step1Title', 'Quên mật khẩu')}
+            {step === 2 && t('forgotPassword.step2Title', 'Nhập mã xác thực (OTP)')}
+            {step === 3 && t('forgotPassword.step3Title', 'Đặt lại mật khẩu mới')}
+            {step === 4 && t('forgotPassword.step4Title', 'Thành công!')}
           </Typography>
           <Typography variant="body2" sx={{ color: '#94a3b8', mt: 0.5 }}>
-            {step === 1 && 'Nhập email tài khoản của bạn để nhận mã xác thực đặt lại mật khẩu.'}
-            {step === 2 && `Mã xác thực gồm 6 chữ số đã được gửi tới ${email}`}
-            {step === 3 && 'Tạo mật khẩu mới có ít nhất 6 ký tự để bảo vệ tài khoản.'}
-            {step === 4 && 'Mật khẩu của bạn đã được cập nhật thành công.'}
+            {step === 1 && t('forgotPassword.step1Subtitle', 'Nhập email tài khoản của bạn để nhận mã xác thực đặt lại mật khẩu.')}
+            {step === 2 && t('forgotPassword.step2Subtitle', { defaultValue: 'Mã xác thực gồm 6 chữ số đã được gửi tới {{email}}', email })}
+            {step === 3 && t('forgotPassword.step3Subtitle', 'Tạo mật khẩu mới có ít nhất 6 ký tự để bảo vệ tài khoản.')}
+            {step === 4 && t('forgotPassword.step4Subtitle', 'Mật khẩu của bạn đã được cập nhật thành công.')}
           </Typography>
         </Box>
 
@@ -367,7 +369,7 @@ export default function ForgotPasswordDialog({
           <Box component="form" onSubmit={handleSendEmail}>
             <FloatingTextField
               fullWidth
-              label="Địa chỉ email"
+              label={t('forgotPassword.emailLabel', 'Địa chỉ email')}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -402,7 +404,7 @@ export default function ForgotPasswordDialog({
                 },
               }}
             >
-              {loading ? <CircularProgress size={24} color="inherit" /> : 'Gửi mã xác thực'}
+              {loading ? <CircularProgress size={24} color="inherit" /> : t('forgotPassword.sendOtpButton', 'Gửi mã xác thực')}
             </Button>
           </Box>
         )}
@@ -463,12 +465,12 @@ export default function ForgotPasswordDialog({
                 },
               }}
             >
-              {loading ? <CircularProgress size={24} color="inherit" /> : 'Xác thực mã OTP'}
+              {loading ? <CircularProgress size={24} color="inherit" /> : t('forgotPassword.verifyOtpButton', 'Xác thực mã OTP')}
             </Button>
 
             <Box sx={{ textAlign: 'center', mt: 2.5 }}>
               <Typography variant="body2" sx={{ color: '#94a3b8' }}>
-                Không nhận được mã?{' '}
+                {t('forgotPassword.didNotReceiveCode', 'Không nhận được mã?')}{' '}
                 <Button
                   onClick={handleResendOtp}
                   disabled={cooldown > 0 || loading}
@@ -480,7 +482,7 @@ export default function ForgotPasswordDialog({
                     color: cooldown > 0 ? '#64748b' : '#00bcd4',
                   }}
                 >
-                  {cooldown > 0 ? `Gửi lại sau (${cooldown}s)` : 'Gửi lại mã'}
+                  {cooldown > 0 ? t('forgotPassword.resendCountdown', { defaultValue: 'Gửi lại sau ({{seconds}}s)', seconds: cooldown }) : t('forgotPassword.resendButton', 'Gửi lại mã')}
                 </Button>
               </Typography>
             </Box>
@@ -493,7 +495,7 @@ export default function ForgotPasswordDialog({
             <Stack spacing={2}>
               <FloatingTextField
                 fullWidth
-                label="Mật khẩu mới"
+                label={t('forgotPassword.newPasswordLabel', 'Mật khẩu mới')}
                 type={showNewPassword ? 'text' : 'password'}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -522,7 +524,7 @@ export default function ForgotPasswordDialog({
 
               <FloatingTextField
                 fullWidth
-                label="Xác nhận mật khẩu mới"
+                label={t('forgotPassword.confirmPasswordLabel', 'Xác nhận mật khẩu mới')}
                 type={showConfirmPassword ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -568,7 +570,7 @@ export default function ForgotPasswordDialog({
                 },
               }}
             >
-              {loading ? <CircularProgress size={24} color="inherit" /> : 'Cập nhật mật khẩu'}
+              {loading ? <CircularProgress size={24} color="inherit" /> : t('forgotPassword.updatePasswordButton', 'Cập nhật mật khẩu')}
             </Button>
           </Box>
         )}
@@ -577,7 +579,7 @@ export default function ForgotPasswordDialog({
         {step === 4 && (
           <Box sx={{ textAlign: 'center', py: 1 }}>
             <Typography variant="body1" sx={{ color: '#cbd5e1', mb: 3 }}>
-              Mật khẩu của bạn đã được thay đổi. Các phiên đăng nhập trên thiết bị cũ đã được thu hồi để đảm bảo an toàn. Vui lòng đăng nhập lại.
+              {t('forgotPassword.step4Message', 'Mật khẩu của bạn đã được thay đổi. Các phiên đăng nhập trên thiết bị cũ đã được thu hồi để đảm bảo an toàn. Vui lòng đăng nhập lại.')}
             </Typography>
             <Button
               fullWidth
@@ -593,7 +595,7 @@ export default function ForgotPasswordDialog({
                 boxShadow: '0 4px 15px rgba(16, 185, 129, 0.3)',
               }}
             >
-              Đăng nhập ngay
+              {t('forgotPassword.loginNowButton', 'Đăng nhập ngay')}
             </Button>
           </Box>
         )}

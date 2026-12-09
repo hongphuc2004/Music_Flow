@@ -32,6 +32,7 @@ import { notifyClientSessionChanged } from '../../../hooks/useClientSession';
 import { syncArtistSession } from '../../../utils/artistSession';
 import ForgotPasswordDialog from '../../auth/ForgotPasswordDialog';
 import FloatingTextField from '../../common/ui/FloatingTextField';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
@@ -75,9 +76,9 @@ const initializeGoogle = (clientId) => {
   initializedGoogleClientId = clientId;
 };
 
-const requestGoogleAccessToken = ({ clientId, onSuccess, onError }) => {
+const requestGoogleAccessToken = ({ clientId, onSuccess, onError, t }) => {
   if (!window.google?.accounts?.oauth2 || !clientId) {
-    onError?.(new Error('Google OAuth chưa sẵn sàng.'));
+    onError?.(new Error(t('authDialog.googleNotReady', 'Google OAuth chưa sẵn sàng.')));
     return;
   }
 
@@ -89,10 +90,10 @@ const requestGoogleAccessToken = ({ clientId, onSuccess, onError }) => {
         onSuccess(response.access_token);
         return;
       }
-      onError?.(new Error(response?.error || 'Không lấy được Google token.'));
+      onError?.(new Error(response?.error || t('authDialog.googleTokenError', 'Không lấy được Google token.')));
     },
     error_callback: (error) => {
-      onError?.(new Error(error?.message || error?.type || 'Đăng nhập Google bị hủy.'));
+      onError?.(new Error(error?.message || error?.type || t('authDialog.googleCancelled', 'Đăng nhập Google bị hủy.')));
     },
   });
 
@@ -100,6 +101,7 @@ const requestGoogleAccessToken = ({ clientId, onSuccess, onError }) => {
 };
 
 function ClientAuthDialog() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useAppToast();
@@ -129,8 +131,8 @@ function ClientAuthDialog() {
         initializeGoogle(GOOGLE_CLIENT_ID);
         setGoogleReady(true);
       })
-      .catch(() => setError('Không thể tải Google SDK.'));
-  }, []);
+      .catch(() => setError(t('authDialog.googleSdkLoadError', 'Không thể tải Google SDK.')));
+  }, [t]);
 
   const closeDialog = useCallback(() => {
     const nextParams = new URLSearchParams(location.search);
@@ -166,8 +168,8 @@ function ClientAuthDialog() {
       syncArtistSession(artist || user);
       showToast({
         severity: 'success',
-        title: 'Thành công!',
-        message: message || 'Đăng nhập nghệ sĩ thành công.',
+        title: t('authDialog.toastSuccessTitle', 'Thành công!'),
+        message: message || t('authDialog.artistLoginSuccess', 'Đăng nhập nghệ sĩ thành công.'),
       });
       navigate('/artist/dashboard', { replace: true });
       return;
@@ -192,14 +194,14 @@ function ClientAuthDialog() {
 
     showToast({
       severity: 'success',
-      title: 'Thành công!',
+      title: t('authDialog.toastSuccessTitle', 'Thành công!'),
       message,
     });
-  }, [closeDialog, showToast, navigate]);
+  }, [closeDialog, showToast, navigate, t]);
 
   const handleGoogleLogin = async () => {
     if (!GOOGLE_CLIENT_ID) {
-      setError('Chưa cấu hình Google Login.');
+      setError(t('authDialog.googleNotConfigured', 'Chưa cấu hình Google Login.'));
       return;
     }
 
@@ -213,6 +215,7 @@ function ClientAuthDialog() {
 
       requestGoogleAccessToken({
         clientId: GOOGLE_CLIENT_ID,
+        t,
         onSuccess: async (accessToken) => {
           try {
             if (isArtistLogin) {
@@ -234,8 +237,8 @@ function ClientAuthDialog() {
               
               showToast({
                 severity: 'success',
-                title: 'Thành công!',
-                message: 'Đăng nhập Google Nghệ sĩ thành công.',
+                title: t('authDialog.toastSuccessTitle', 'Thành công!'),
+                message: t('authDialog.artistGoogleSuccess', 'Đăng nhập Google Nghệ sĩ thành công.'),
               });
               navigate('/artist/dashboard', { replace: true });
             } else {
@@ -243,21 +246,21 @@ function ClientAuthDialog() {
                 credential: accessToken,
                 tokenType: 'access_token',
               });
-              completeAuth(res.data, 'Đăng nhập Google thành công.', 'google');
+              completeAuth(res.data, t('authDialog.googleLoginSuccess', 'Đăng nhập Google thành công.'), 'google');
             }
           } catch (err) {
-            setError(err.response?.data?.error || err.response?.data?.message || 'Đăng nhập Google thất bại.');
+            setError(err.response?.data?.error || err.response?.data?.message || t('authDialog.googleLoginFailed', 'Đăng nhập Google thất bại.'));
           } finally {
             setGoogleLoading(false);
           }
         },
         onError: (err) => {
-          setError(err.message || 'Đăng nhập Google thất bại.');
+          setError(err.message || t('authDialog.googleLoginFailed', 'Đăng nhập Google thất bại.'));
           setGoogleLoading(false);
         },
       });
     } catch {
-      setError('Không thể tải Google SDK.');
+      setError(t('authDialog.googleSdkLoadError', 'Không thể tải Google SDK.'));
       setGoogleLoading(false);
     }
   };
@@ -284,16 +287,16 @@ function ClientAuthDialog() {
 
         showToast({
           severity: 'success',
-          title: 'Thành công!',
-          message: 'Đăng nhập nghệ sĩ thành công.',
+          title: t('authDialog.toastSuccessTitle', 'Thành công!'),
+          message: t('authDialog.artistLoginSuccess', 'Đăng nhập nghệ sĩ thành công.'),
         });
         navigate('/artist/dashboard', { replace: true });
       } else {
         const res = await api.post('/auth/login', loginForm);
-        completeAuth(res.data, 'Đăng nhập thành công.');
+        completeAuth(res.data, t('authDialog.loginSuccess', 'Đăng nhập thành công.'));
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Email hoặc mật khẩu không đúng.');
+      setError(err.response?.data?.message || t('authDialog.invalidCredentials', 'Email hoặc mật khẩu không đúng.'));
     } finally {
       setLoading(false);
     }
@@ -309,16 +312,16 @@ function ClientAuthDialog() {
         await api.post('/artist/register', artistRegisterForm);
         showToast({
           severity: 'success',
-          title: 'Đăng ký thành công!',
-          message: 'Tài khoản nghệ sĩ đã được tạo. Vui lòng đăng nhập.',
+          title: t('authDialog.registerSuccessTitle', 'Đăng ký thành công!'),
+          message: t('authDialog.artistRegisterSuccess', 'Tài khoản nghệ sĩ đã được tạo. Vui lòng đăng nhập.'),
         });
         switchMode('artist-login');
       } else {
         const res = await api.post('/auth/register', registerForm);
-        completeAuth(res.data, 'Đăng ký tài khoản thành công.');
+        completeAuth(res.data, t('authDialog.registerSuccess', 'Đăng ký tài khoản thành công.'));
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Đăng ký thất bại.');
+      setError(err.response?.data?.message || t('authDialog.registerFailed', 'Đăng ký thất bại.'));
     } finally {
       setLoading(false);
     }
@@ -358,20 +361,20 @@ function ClientAuthDialog() {
   };
 
   const titleText = isArtistRegister
-    ? 'Đăng ký Artist'
+    ? t('authDialog.titleArtistRegister', 'Đăng ký Artist')
     : isArtistLogin
-      ? 'Artist Login'
+      ? t('authDialog.titleArtistLogin', 'Đăng nhập Artist')
       : isRegister
-        ? 'Tạo tài khoản'
-        : 'Đăng nhập';
+        ? t('authDialog.titleRegister', 'Tạo tài khoản')
+        : t('authDialog.titleLogin', 'Đăng nhập');
 
   const subtitleText = isArtistRegister
-    ? 'Tạo hồ sơ nghệ sĩ để phát hành và quản lý nhạc'
+    ? t('authDialog.subtitleArtistRegister', 'Tạo hồ sơ nghệ sĩ để phát hành và quản lý nhạc')
     : isArtistLogin
-      ? 'Đăng nhập tài khoản nghệ sĩ của bạn'
+      ? t('authDialog.subtitleArtistLogin', 'Đăng nhập tài khoản nghệ sĩ của bạn')
       : isRegister
-        ? 'Bắt đầu lưu gu nhạc của bạn trên MusicFlow'
-        : 'Tiếp tục trải nghiệm MusicFlow của bạn';
+        ? t('authDialog.subtitleRegister', 'Bắt đầu lưu gu nhạc của bạn trên MusicFlow')
+        : t('authDialog.subtitleLogin', 'Tiếp tục trải nghiệm MusicFlow của bạn');
 
   const isGoogleVisible = !isRegister && !isArtistRegister;
 
@@ -408,7 +411,7 @@ function ClientAuthDialog() {
     >
       <DialogContent sx={{ p: { xs: 2.75, sm: 3.25 } }}>
         <IconButton
-          aria-label="Close"
+          aria-label={t('authDialog.closeAria', 'Đóng')}
           onClick={closeDialog}
           sx={{ position: 'absolute', right: 12, top: 12, color: '#64748b' }}
         >
@@ -465,7 +468,7 @@ function ClientAuthDialog() {
               <Stack spacing={1.6}>
                 <FloatingTextField
                   name="name"
-                  label="Tên nghệ sĩ"
+                  label={t('authDialog.artistNameLabel', 'Tên nghệ sĩ')}
                   fullWidth
                   sx={fieldSx}
                   value={artistRegisterForm.name}
@@ -486,7 +489,7 @@ function ClientAuthDialog() {
                 />
                 <FloatingTextField
                   name="password"
-                  label="Mật khẩu"
+                  label={t('authDialog.passwordLabel', 'Mật khẩu')}
                   type={showPassword ? 'text' : 'password'}
                   fullWidth
                   sx={fieldSx}
@@ -507,7 +510,7 @@ function ClientAuthDialog() {
                 />
                 <FloatingTextField
                   name="avatar"
-                  label="Avatar URL (Tùy chọn)"
+                  label={t('authDialog.avatarUrlLabel', 'Avatar URL (Tùy chọn)')}
                   fullWidth
                   sx={fieldSx}
                   value={artistRegisterForm.avatar}
@@ -516,7 +519,7 @@ function ClientAuthDialog() {
                 />
                 <FloatingTextField
                   name="bio"
-                  label="Giới thiệu (Tùy chọn)"
+                  label={t('authDialog.bioLabel', 'Giới thiệu (Tùy chọn)')}
                   fullWidth
                   multiline
                   minRows={2}
@@ -526,7 +529,7 @@ function ClientAuthDialog() {
                   InputProps={{ startAdornment: <InputAdornment position="start" sx={{ alignSelf: 'flex-start', mt: 1 }}><BioIcon sx={{ color: '#7c8597' }} /></InputAdornment> }}
                 />
                 <Button type="submit" fullWidth variant="contained" disabled={loading} sx={{ py: 1.35, borderRadius: 2, background: 'linear-gradient(135deg, #00bcd4 0%, #6c63ff 76%)' }}>
-                  {loading ? 'Đang đăng ký...' : 'Đăng ký'}
+                  {loading ? t('authDialog.registeringButton', 'Đang đăng ký...') : t('authDialog.registerButton', 'Đăng ký')}
                 </Button>
               </Stack>
             </Box>
@@ -535,7 +538,7 @@ function ClientAuthDialog() {
               <Stack spacing={1.6}>
                 <FloatingTextField
                   name="name"
-                  label="Tên người dùng"
+                  label={t('authDialog.userNameLabel', 'Tên người dùng')}
                   fullWidth
                   sx={fieldSx}
                   value={registerForm.name}
@@ -556,7 +559,7 @@ function ClientAuthDialog() {
                 />
                 <FloatingTextField
                   name="password"
-                  label="Mật khẩu"
+                  label={t('authDialog.passwordLabel', 'Mật khẩu')}
                   type={showPassword ? 'text' : 'password'}
                   fullWidth
                   sx={fieldSx}
@@ -576,7 +579,7 @@ function ClientAuthDialog() {
                   }}
                 />
                 <Button type="submit" fullWidth variant="contained" disabled={loading} sx={{ py: 1.35, borderRadius: 2, background: 'linear-gradient(135deg, #ff6b81 0%, #6c63ff 72%)' }}>
-                  {loading ? 'Đang đăng ký...' : 'Đăng ký'}
+                  {loading ? t('authDialog.registeringButton', 'Đang đăng ký...') : t('authDialog.registerButton', 'Đăng ký')}
                 </Button>
               </Stack>
             </Box>
@@ -601,7 +604,7 @@ function ClientAuthDialog() {
                 />
                 <FloatingTextField
                   fullWidth
-                  label="Mật khẩu"
+                  label={t('authDialog.passwordLabel', 'Mật khẩu')}
                   type={showPassword ? 'text' : 'password'}
                   value={loginForm.password}
                   onChange={(event) => setLoginForm((prev) => ({ ...prev, password: event.target.value }))}
@@ -640,11 +643,11 @@ function ClientAuthDialog() {
                       },
                     }}
                   >
-                    Quên mật khẩu?
+                    {t('authDialog.forgotPasswordLink', 'Quên mật khẩu?')}
                   </Button>
                 </Box>
                 <Button type="submit" fullWidth variant="contained" disabled={loading} sx={{ py: 1.35, borderRadius: 2, background: isArtistLogin ? 'linear-gradient(135deg, #00bcd4 0%, #6c63ff 76%)' : 'linear-gradient(135deg, #35d0df 0%, #6c63ff 70%)' }}>
-                  {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+                  {loading ? t('authDialog.loggingInButton', 'Đang đăng nhập...') : t('authDialog.loginButton', 'Đăng nhập')}
                 </Button>
               </Stack>
             </Box>
@@ -652,14 +655,14 @@ function ClientAuthDialog() {
 
           {isGoogleVisible && (
             <>
-              <Divider>Hoặc</Divider>
+              <Divider>{t('authDialog.orDivider', 'Hoặc')}</Divider>
               {GOOGLE_CLIENT_ID ? (
                 <Button type="button" fullWidth variant="outlined" startIcon={<GoogleIcon />} disabled={googleLoading || !googleReady} onClick={handleGoogleLogin} sx={{ py: 1.1, borderRadius: 2, borderColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.12)' : '#d8dce6', color: '#db4437', fontWeight: 700 }}>
-                  {googleLoading ? 'Đang xử lý...' : 'Đăng nhập bằng Google'}
+                  {googleLoading ? t('authDialog.googleProcessing', 'Đang xử lý...') : t('authDialog.googleLoginButton', 'Đăng nhập bằng Google')}
                 </Button>
               ) : (
                 <Button type="button" fullWidth variant="outlined" startIcon={<GoogleIcon />} disabled sx={{ py: 1.1, borderRadius: 2, borderColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.12)' : '#d8dce6', color: '#db4437', fontWeight: 700 }}>
-                  Chưa cấu hình Google Login
+                  {t('authDialog.googleNotConfigured', 'Chưa cấu hình Google Login')}
                 </Button>
               )}
             </>
@@ -675,7 +678,7 @@ function ClientAuthDialog() {
                     sx={{ fontWeight: 800, color: '#00bcd4' }}
                     onClick={() => switchMode('artist-register')}
                   >
-                    Đăng ký Artist
+                    {t('authDialog.switchArtistRegister', 'Đăng ký Artist')}
                   </Button>
                   <Button
                     type="button"
@@ -683,7 +686,7 @@ function ClientAuthDialog() {
                     sx={{ fontWeight: 800, color: '#6c63ff' }}
                     onClick={() => switchMode('login')}
                   >
-                    Đăng nhập Người nghe
+                    {t('authDialog.switchListenerLogin', 'Đăng nhập Người nghe')}
                   </Button>
                 </>
               ) : isArtistRegister ? (
@@ -693,7 +696,7 @@ function ClientAuthDialog() {
                   sx={{ fontWeight: 800, color: '#00bcd4' }}
                   onClick={() => switchMode('artist-login')}
                 >
-                  Đã có tài khoản Artist? Đăng nhập
+                  {t('authDialog.alreadyHaveArtistAccount', 'Đã có tài khoản Artist? Đăng nhập')}
                 </Button>
               ) : (
                 <>
@@ -703,7 +706,7 @@ function ClientAuthDialog() {
                     sx={{ fontWeight: 800, color: '#6c63ff' }}
                     onClick={() => switchMode(isRegister ? 'login' : 'register')}
                   >
-                    {isRegister ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng ký'}
+                    {isRegister ? t('authDialog.alreadyHaveAccount', 'Đã có tài khoản? Đăng nhập') : t('authDialog.noAccountYet', 'Chưa có tài khoản? Đăng ký')}
                   </Button>
                   <Button
                     type="button"

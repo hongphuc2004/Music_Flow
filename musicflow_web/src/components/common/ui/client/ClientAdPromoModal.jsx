@@ -13,8 +13,10 @@ import {
   WorkspacePremiumRounded as PremiumIcon,
 } from '@mui/icons-material';
 import { useClientPlayer } from '../../../Layout/client/ClientPlayerProvider';
+import { useLanguage } from '../../../../context/LanguageContext';
 
 function ClientAdPromoModal() {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -99,7 +101,7 @@ function ClientAdPromoModal() {
           transition: 'all 0.2s',
           zIndex: 2,
         }}
-        aria-label="Đóng thông báo"
+        aria-label={t('adPromo.closeAria', 'Đóng thông báo')}
       >
         <CloseIcon sx={{ fontSize: 19 }} />
       </IconButton>
@@ -226,7 +228,7 @@ function ClientAdPromoModal() {
           textShadow: '0 2px 10px rgba(0, 0, 0, 0.2)',
         }}
       >
-        Muốn nghe nhạc không quảng cáo?
+        {t('adPromo.title', 'Muốn nghe nhạc không quảng cáo?')}
       </Typography>
 
       {/* Mô tả ưu đãi gói PLUS */}
@@ -242,8 +244,11 @@ function ClientAdPromoModal() {
           fontWeight: 500,
         }}
       >
-        Nâng cấp gói <Box component="span" sx={{ fontWeight: 800, color: '#fef08a' }}>MusicFlow Plus</Box> chỉ từ{' '}
-        <Box component="span" sx={{ fontWeight: 850 }}>20.000 đ/tháng</Box>. Tặng bạn thêm chất lượng âm thanh Studio HQ 320kbps và nhiều đặc quyền hấp dẫn khác.
+        {t('adPromo.descPrefix', 'Nâng cấp gói')}{' '}
+        <Box component="span" sx={{ fontWeight: 800, color: '#fef08a' }}>MusicFlow Plus</Box>{' '}
+        {t('adPromo.descMiddle', 'chỉ từ')}{' '}
+        <Box component="span" sx={{ fontWeight: 850 }}>{t('adPromo.price', '20.000 đ/tháng')}</Box>.{' '}
+        {t('adPromo.descSuffix', 'Tặng bạn thêm chất lượng âm thanh Studio HQ 320kbps và nhiều đặc quyền hấp dẫn khác.')}
       </Typography>
 
       {/* Nút Khám Phá Ngay */}
@@ -269,7 +274,7 @@ function ClientAdPromoModal() {
           transition: 'all 0.25s ease',
         }}
       >
-        Khám Phá Ngay
+        {t('adPromo.exploreButton', 'Khám Phá Ngay')}
       </Button>
     </Dialog>
   );

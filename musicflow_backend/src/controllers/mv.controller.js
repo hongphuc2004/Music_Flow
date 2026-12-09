@@ -1,6 +1,38 @@
 const mongoose = require("mongoose");
+const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
 const Mv = require("../models/mv.model");
+const MvPlayEvent = require("../models/mv-play-event.model");
+const { cache } = require("../utils/cache.util");
 const { escapeRegex, normalizeText } = require("../utils/string.util");
+const { fetchSingleYoutubeStats } = require("../utils/youtube-stats.util");
+
+const MV_PLAY_COOLDOWN_MS = 3 * 60 * 1000;
+
+const getListener = (req) => {
+  const authorization = req.headers.authorization || "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+
+  if (token && process.env.JWT_SECRET) {
+    try {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const userId = decoded.userId || decoded.id || decoded._id;
+      if (userId && mongoose.Types.ObjectId.isValid(userId)) {
+        return { userId, anonymousKey: null };
+      }
+    } catch {
+      // Invalid optional tokens are treated as anonymous for public playback.
+    }
+  }
+
+  const ipAddress = req.ip || req.socket?.remoteAddress || "unknown";
+  const userAgent = String(req.headers["user-agent"] || "unknown");
+  const anonymousKey = crypto
+    .createHash("sha256")
+    .update(`${ipAddress}|${userAgent}`)
+    .digest("hex");
+  return { userId: null, anonymousKey };
+};
 
 const extractYoutubeId = (input = "") => {
   const raw = String(input).trim();
@@ -95,6 +127,67 @@ exports.incrementMvView = async (req, res) => {
   }
 };
 
+exports.registerMvPlay = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid MV id" });
+    }
+
+    const mv = await Mv.findOne({ _id: id, isPublic: true }).select("_id playCount").lean();
+    if (!mv) {
+      return res.status(404).json({ success: false, message: "MV not found" });
+    }
+
+    const listener = getListener(req);
+    const cooldownStart = new Date(Date.now() - MV_PLAY_COOLDOWN_MS);
+    const recentPlay = await MvPlayEvent.findOne({
+      mvId: mv._id,
+      ...(listener.userId ? { userId: listener.userId } : { anonymousKey: listener.anonymousKey }),
+      playedAt: { $gte: cooldownStart },
+    }).select("_id").lean();
+
+    if (recentPlay) {
+      return res.json({
+        success: true,
+        data: { counted: false, playCount: mv.playCount || 0 },
+      });
+    }
+
+    const playEvent = await MvPlayEvent.create({
+      mvId: mv._id,
+      userId: listener.userId,
+      anonymousKey: listener.anonymousKey,
+      playedAt: new Date(),
+    });
+
+    try {
+      const updatedMv = await Mv.findByIdAndUpdate(
+        mv._id,
+        { $inc: { playCount: 1 } },
+        { new: true, select: "playCount" }
+      ).lean();
+
+      if (!updatedMv) {
+        await MvPlayEvent.deleteOne({ _id: playEvent._id });
+        return res.status(404).json({ success: false, message: "MV not found" });
+      }
+
+      cache.invalidate("rankings:");
+      return res.json({
+        success: true,
+        data: { counted: true, playCount: updatedMv.playCount || 0 },
+      });
+    } catch (error) {
+      await MvPlayEvent.deleteOne({ _id: playEvent._id });
+      throw error;
+    }
+  } catch (error) {
+    console.error("Register MV play error:", error);
+    return res.status(500).json({ success: false, message: "Could not register MV play" });
+  }
+};
+
 exports.createMv = async (req, res) => {
   try {
     if (req.userRole !== "admin" && req.userRole !== "artist") {
@@ -111,6 +204,8 @@ exports.createMv = async (req, res) => {
       ? [req.userId]
       : (Array.isArray(artists) ? artists.filter((id) => mongoose.Types.ObjectId.isValid(id)) : []);
 
+    const youtubeStats = await fetchSingleYoutubeStats(youtubeId);
+
     const mv = await Mv.create({
       title: String(title).trim(),
       slug: `${toSlug(title)}-${youtubeId.slice(0, 6).toLowerCase()}`,
@@ -119,7 +214,12 @@ exports.createMv = async (req, res) => {
       artists: artistIds,
       songId: mongoose.Types.ObjectId.isValid(songId) ? songId : null,
       isPublic: isPublic !== undefined ? Boolean(isPublic) : true,
+      ...(youtubeStats ? { youtubeStats } : {}),
     });
+
+    if (mv.isPublic) {
+      cache.invalidate("rankings:");
+    }
 
     return res.status(201).json({ success: true, data: mv });
   } catch (error) {

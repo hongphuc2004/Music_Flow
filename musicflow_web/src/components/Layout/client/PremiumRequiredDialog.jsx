@@ -11,8 +11,10 @@ import {
 import CloseIcon from '@mui/icons-material/CloseRounded';
 import { useNavigate } from 'react-router-dom';
 import PremiumBadge from '../../common/ui/PremiumBadge';
+import { useLanguage } from '../../../context/LanguageContext';
 
 export default function PremiumRequiredDialog({ open, onClose }) {
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const handleUpgrade = () => {
@@ -192,7 +194,7 @@ export default function PremiumRequiredDialog({ open, onClose }) {
             lineHeight: 1.3,
           }}
         >
-          NÂNG CẤP PREMIUM ĐỂ NGHE TRỌN BÀI
+          {t('premiumDialog.title', 'NÂNG CẤP PREMIUM ĐỂ NGHE TRỌN BÀI')}
         </Typography>
 
         {/* Description */}
@@ -206,7 +208,7 @@ export default function PremiumRequiredDialog({ open, onClose }) {
             lineHeight: 1.6,
           }}
         >
-          Theo yêu cầu của đơn vị sở hữu bản quyền, bạn cần tài khoản PREMIUM để nghe trọn vẹn bài hát này
+          {t('premiumDialog.description', 'Theo yêu cầu của đơn vị sở hữu bản quyền, bạn cần tài khoản PREMIUM để nghe trọn vẹn bài hát này')}
         </Typography>
 
         {/* Upgrade Button */}
@@ -236,7 +238,7 @@ export default function PremiumRequiredDialog({ open, onClose }) {
             },
           }}
         >
-          NÂNG CẤP
+          {t('premiumDialog.upgradeButton', 'NÂNG CẤP')}
         </Button>
       </DialogContent>
     </Dialog>

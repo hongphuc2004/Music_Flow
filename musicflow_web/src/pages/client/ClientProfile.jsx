@@ -36,8 +36,10 @@ import { useClientPlayer, useClientPlayerActions } from '../../components/Layout
 import { notifyClientSessionChanged } from '../../hooks/useClientSession';
 import { useNavigate } from 'react-router-dom';
 import ChangePasswordCard from '../../components/auth/ChangePasswordCard';
+import { useLanguage } from '../../context/LanguageContext';
 
 function ClientProfile() {
+  const { t } = useLanguage();
   const { showToast } = useAppToast();
   const { currentSong, isPlaying } = useClientPlayer();
   const { playSong } = useClientPlayerActions();
@@ -58,7 +60,7 @@ function ClientProfile() {
   const [plans, setPlans] = useState([]);
   const [activeSub, setActiveSub] = useState(null);
 
-  const userName = useMemo(() => form.name || 'Người nghe', [form.name]);
+  const userName = useMemo(() => form.name || t('profilePage.defaultUserName', 'Người nghe'), [form.name, t]);
 
   const resolvedPlanName = useMemo(() => {
     return activeSub?.plan?.name || user?.premiumPlan?.name || '';
@@ -71,10 +73,10 @@ function ClientProfile() {
   }, [user, activeSub]);
 
   const currentPlanTitle = useMemo(() => {
-    if (!isPremium) return 'Basic (Miễn phí)';
+    if (!isPremium) return t('profilePage.basicPlanTitle', 'Basic (Miễn phí)');
     if (resolvedPlanName) return resolvedPlanName;
     return 'Premium';
-  }, [isPremium, resolvedPlanName]);
+  }, [isPremium, resolvedPlanName, t]);
 
   const currentPlanBadge = useMemo(() => {
     if (!isPremium) return 'BASIC';
@@ -104,11 +106,11 @@ function ClientProfile() {
           uploadLabel: '500 MB',
           downloadMax: 700,
           downloadLabel: '700 MB',
-          aiRequests: '50 lượt/ngày',
-          soundQuality: 'Âm Thanh HQ 320kbps',
-          unlimitedStorageLabel: 'Lưu Trữ Nhạc Tối Đa 500 MB',
-          descUpload: '🌟 Gói PLUS hỗ trợ tải lên bài hát tối đa 500 MB.',
-          descDownload: '🌟 Gói PLUS hỗ trợ tải bài hát về nghe offline tối đa 700 MB.',
+          aiRequests: t('profilePage.plusAiRequests', '50 lượt/ngày'),
+          soundQuality: t('profilePage.hqSoundQuality', 'Âm Thanh HQ 320kbps'),
+          unlimitedStorageLabel: t('profilePage.plusStorageLabel', 'Lưu Trữ Nhạc Tối Đa 500 MB'),
+          descUpload: t('profilePage.plusDescUpload', '🌟 Gói PLUS hỗ trợ tải lên bài hát tối đa 500 MB.'),
+          descDownload: t('profilePage.plusDescDownload', '🌟 Gói PLUS hỗ trợ tải bài hát về nghe offline tối đa 700 MB.'),
         };
       case 'PREMIUM':
         return {
@@ -116,11 +118,11 @@ function ClientProfile() {
           uploadLabel: '1 GB',
           downloadMax: 1024,
           downloadLabel: '1 GB',
-          aiRequests: '100 lượt/ngày',
-          soundQuality: 'Âm Thanh HQ 320kbps',
-          unlimitedStorageLabel: 'Lưu Trữ Nhạc Tối Đa 1 GB',
-          descUpload: '🌟 Gói PREMIUM hỗ trợ tải lên bài hát tối đa 1 GB (1024 MB).',
-          descDownload: '🌟 Gói PREMIUM hỗ trợ tải bài hát về nghe offline tối đa 1 GB (1024 MB).',
+          aiRequests: t('profilePage.premiumAiRequests', '100 lượt/ngày'),
+          soundQuality: t('profilePage.hqSoundQuality', 'Âm Thanh HQ 320kbps'),
+          unlimitedStorageLabel: t('profilePage.premiumStorageLabel', 'Lưu Trữ Nhạc Tối Đa 1 GB'),
+          descUpload: t('profilePage.premiumDescUpload', '🌟 Gói PREMIUM hỗ trợ tải lên bài hát tối đa 1 GB (1024 MB).'),
+          descDownload: t('profilePage.premiumDescDownload', '🌟 Gói PREMIUM hỗ trợ tải bài hát về nghe offline tối đa 1 GB (1024 MB).'),
         };
       default: // BASIC
         return {
@@ -128,14 +130,14 @@ function ClientProfile() {
           uploadLabel: '100 MB',
           downloadMax: 100,
           downloadLabel: '100 MB',
-          aiRequests: '3 lượt/ngày',
-          soundQuality: 'Âm Thanh Tiêu Chuẩn 128kbps',
-          unlimitedStorageLabel: 'Lưu Trữ Nhạc Tối Đa 100 MB',
-          descUpload: '⚡ Bản miễn phí giới hạn tối đa 100 MB tải bài hát lên hệ thống.',
-          descDownload: '⚡ Bản miễn phí giới hạn tối đa 100 MB tải bài hát về máy.',
+          aiRequests: t('profilePage.basicAiRequests', '3 lượt/ngày'),
+          soundQuality: t('profilePage.standardSoundQuality', 'Âm Thanh Tiêu Chuẩn 128kbps'),
+          unlimitedStorageLabel: t('profilePage.basicStorageLabel', 'Lưu Trữ Nhạc Tối Đa 100 MB'),
+          descUpload: t('profilePage.basicDescUpload', '⚡ Bản miễn phí giới hạn tối đa 100 MB tải bài hát lên hệ thống.'),
+          descDownload: t('profilePage.basicDescDownload', '⚡ Bản miễn phí giới hạn tối đa 100 MB tải bài hát về máy.'),
         };
     }
-  }, [currentPlanBadge]);
+  }, [currentPlanBadge, t]);
 
   useEffect(() => {
     const fetchProfileAndPlans = async () => {
@@ -187,7 +189,7 @@ function ClientProfile() {
           }
         }
       } catch (err) {
-        setError(err.response?.data?.message || 'Không thể tải thông tin tài khoản.');
+        setError(err.response?.data?.message || t('profilePage.loadError', 'Không thể tải thông tin tài khoản.'));
       } finally {
         setLoading(false);
       }
@@ -218,7 +220,7 @@ function ClientProfile() {
     fetchProfileAndPlans();
     fetchUploads();
     fetchDownloads();
-  }, []);
+  }, [t]);
 
   const handleSave = async () => {
     try {
@@ -242,8 +244,8 @@ function ClientProfile() {
         avatarUrl: userObj?.avatar || prev.avatarUrl,
       }));
       setAvatarFile(null);
-      setSuccess('Đã cập nhật thông tin tài khoản.');
-      showToast({ severity: 'success', message: 'Cập nhật thông tin tài khoản thành công.' });
+      setSuccess(t('profilePage.updateSuccess', 'Đã cập nhật thông tin tài khoản.'));
+      showToast({ severity: 'success', message: t('profilePage.updateSuccessToast', 'Cập nhật thông tin tài khoản thành công.') });
 
       localStorage.setItem('userName', userObj?.name || form.name || '');
       localStorage.setItem('email', userObj?.email || form.email || '');
@@ -251,15 +253,15 @@ function ClientProfile() {
       localStorage.setItem('userAvatar', userObj?.avatar || form.avatarUrl || '');
       notifyClientSessionChanged();
     } catch (err) {
-      setError(err.response?.data?.message || 'Cập nhật thất bại.');
-      showToast({ severity: 'error', message: err.response?.data?.message || 'Cập nhật thất bại.' });
+      setError(err.response?.data?.message || t('profilePage.updateError', 'Cập nhật thất bại.'));
+      showToast({ severity: 'error', message: err.response?.data?.message || t('profilePage.updateError', 'Cập nhật thất bại.') });
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <ClientLayout title="Hồ Sơ & Gói Dịch Vụ">
+    <ClientLayout title={t('profilePage.title', 'Hồ Sơ & Gói Dịch Vụ')}>
       {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 3 }}>{error}</Alert>}
       {success && <Alert severity="success" sx={{ mb: 3, borderRadius: 3 }}>{success}</Alert>}
 
@@ -410,7 +412,7 @@ function ClientProfile() {
                   </Stack>
 
                   <Typography variant="body2" sx={{ opacity: 0.9, fontWeight: 550, textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}>
-                    Gói tài khoản:{' '}
+                    {t('profilePage.accountPlanLabel', 'Gói tài khoản:')}{' '}
                     <span style={{ color: isPremium ? '#ffd700' : '#00e5ff', fontWeight: 800 }}>
                       {currentPlanTitle}
                     </span>
@@ -418,7 +420,7 @@ function ClientProfile() {
 
                   {isPremium && (user?.premiumExpiry || activeSub?.endDate) && (
                     <Typography variant="caption" sx={{ opacity: 0.85, fontWeight: 600, display: 'block', mt: 0.5 }}>
-                      ⏳ Hạn sử dụng:{' '}
+                      ⏳ {t('profilePage.expiryLabel', 'Hạn sử dụng:')}{' '}
                       {new Date(user?.premiumExpiry || activeSub?.endDate).toLocaleDateString('vi-VN')}
                     </Typography>
                   )}
@@ -448,7 +450,7 @@ function ClientProfile() {
                     transition: 'all 0.2s ease',
                   }}
                 >
-                  {isPremium ? 'Quản Lý Gói Dịch Vụ' : 'Nâng Cấp Gói Premium'}
+                  {isPremium ? t('profilePage.managePlansBtn', 'Quản Lý Gói Dịch Vụ') : t('profilePage.upgradePremiumBtn', 'Nâng Cấp Gói Premium')}
                 </Button>
               </Box>
             </Stack>
@@ -471,17 +473,17 @@ function ClientProfile() {
                   }}
                 >
                   <Typography variant="h6" sx={{ fontWeight: 900, mb: 2.5, letterSpacing: '-0.02em' }}>
-                    Thông Tin Cá Nhân
+                    {t('profilePage.personalInfoTitle', 'Thông Tin Cá Nhân')}
                   </Typography>
                   <Stack spacing={2.5}>
                     <TextField
-                      label="Tên hiển thị"
+                      label={t('profilePage.displayNameLabel', 'Tên hiển thị')}
                       value={form.name}
                       onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
                       fullWidth
                     />
                     <TextField
-                      label="Email tài khoản"
+                      label={t('profilePage.emailLabel', 'Email tài khoản')}
                       value={form.email}
                       onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
                       fullWidth
@@ -508,7 +510,7 @@ function ClientProfile() {
                         },
                       }}
                     >
-                      {saving ? <CircularProgress size={22} color="inherit" /> : 'Lưu Thay Đổi'}
+                      {saving ? <CircularProgress size={22} color="inherit" /> : t('profilePage.saveChangesBtn', 'Lưu Thay Đổi')}
                     </Button>
                   </Stack>
                 </Paper>
@@ -533,15 +535,17 @@ function ClientProfile() {
                         <PremiumIcon sx={{ color: isPremium ? '#f59e0b' : '#6c63ff', fontSize: 28 }} />
                         <Box>
                           <Typography variant="h6" sx={{ fontWeight: 950, letterSpacing: '-0.02em' }}>
-                            Gói Dịch Vụ & Hạn Mức Âm Nhạc
+                            {t('profilePage.planAndQuotaTitle', 'Gói Dịch Vụ & Hạn Mức Âm Nhạc')}
                           </Typography>
                           <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                            {isPremium ? `Bạn đang sở hữu đặc quyền của gói ${currentPlanTitle}` : 'Nâng cấp để mở khóa toàn bộ đặc quyền âm nhạc chất lượng cao'}
+                            {isPremium
+                              ? t('profilePage.ownedPlanSubtitle', { plan: currentPlanTitle, defaultValue: `Bạn đang sở hữu đặc quyền của gói ${currentPlanTitle}` })
+                              : t('profilePage.upgradeSubtitle', 'Nâng cấp để mở khóa toàn bộ đặc quyền âm nhạc chất lượng cao')}
                           </Typography>
                         </Box>
                       </Stack>
                       <Chip
-                        label={isPremium ? `Gói ${currentPlanBadge}` : 'Gói Miễn Phí'}
+                        label={isPremium ? t('profilePage.planChip', { badge: currentPlanBadge, defaultValue: `Gói ${currentPlanBadge}` }) : t('profilePage.freePlanChip', 'Gói Miễn Phí')}
                         sx={{
                           fontWeight: 900,
                           bgcolor: isPremium ? 'rgba(245, 158, 11, 0.15)' : 'rgba(108, 99, 255, 0.15)',
@@ -557,7 +561,7 @@ function ClientProfile() {
                         <Stack direction="row" spacing={1} alignItems="center">
                           <UploadIcon sx={{ color: '#00e5ff', fontSize: 18 }} />
                           <Typography variant="body2" sx={{ fontWeight: 750 }}>
-                            Dung lượng tải lên hệ thống:
+                            {t('profilePage.uploadQuotaLabel', 'Dung lượng tải lên hệ thống:')}
                           </Typography>
                         </Stack>
                         <Typography variant="body2" sx={{ fontWeight: 900, color: '#00e5ff' }}>
@@ -590,7 +594,7 @@ function ClientProfile() {
                         <Stack direction="row" spacing={1} alignItems="center">
                           <DownloadIcon sx={{ color: '#a855f7', fontSize: 18 }} />
                           <Typography variant="body2" sx={{ fontWeight: 750 }}>
-                            Dung lượng tải về ngoại tuyến:
+                            {t('profilePage.downloadQuotaLabel', 'Dung lượng tải về ngoại tuyến:')}
                           </Typography>
                         </Stack>
                         <Typography variant="body2" sx={{ fontWeight: 900, color: '#a855f7' }}>
@@ -627,14 +631,14 @@ function ClientProfile() {
                       }}
                     >
                       <Typography variant="subtitle2" sx={{ fontWeight: 900, mb: 1.5, color: isPremium ? '#f59e0b' : '#6c63ff' }}>
-                        💎 Đặc Quyền Gói Dịch Vụ {currentPlanBadge}:
+                        💎 {t('profilePage.planPrivilegesTitle', { badge: currentPlanBadge, defaultValue: `Đặc Quyền Gói Dịch Vụ ${currentPlanBadge}:` })}
                       </Typography>
                       <Grid container spacing={1.5}>
                         <Grid size={{ xs: 12, sm: 6 }}>
                           <Stack direction="row" spacing={1} alignItems="center">
                             <SparklesIcon sx={{ color: '#00e5ff', fontSize: 18 }} />
                             <Typography variant="caption" sx={{ fontWeight: 650 }}>
-                              AI DJ & Trợ Lý Tạo Playlist ({planQuota.aiRequests})
+                              {t('profilePage.aiDjPrivilege', { requests: planQuota.aiRequests, defaultValue: `AI DJ & Trợ Lý Tạo Playlist (${planQuota.aiRequests})` })}
                             </Typography>
                           </Stack>
                         </Grid>
@@ -658,7 +662,7 @@ function ClientProfile() {
                           <Stack direction="row" spacing={1} alignItems="center">
                             <AdBlockIcon sx={{ color: '#f59e0b', fontSize: 18 }} />
                             <Typography variant="caption" sx={{ fontWeight: 650 }}>
-                              Trải Nghiệm 100% Không Bị Gián Đoạn
+                              {t('profilePage.adFreePrivilege', 'Trải Nghiệm 100% Không Bị Gián Đoạn')}
                             </Typography>
                           </Stack>
                         </Grid>
@@ -669,7 +673,7 @@ function ClientProfile() {
                     {plans.length > 0 && !isPremium && (
                       <Box>
                         <Typography variant="subtitle2" sx={{ fontWeight: 900, mb: 1.5 }}>
-                          🔥 Các Gói Cước Đang Mở Bán:
+                          🔥 {t('profilePage.availablePlansTitle', 'Các Gói Cước Đang Mở Bán:')}
                         </Typography>
                         <Grid container spacing={1.5}>
                           {plans.slice(0, 3).map((plan) => (
@@ -698,7 +702,7 @@ function ClientProfile() {
                                   {Number(plan.price || 0).toLocaleString()}đ
                                 </Typography>
                                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                                  Thời hạn: {plan.durationDays} ngày
+                                  {t('profilePage.planDurationDays', { days: plan.durationDays, defaultValue: `Thời hạn: ${plan.durationDays} ngày` })}
                                 </Typography>
                               </Box>
                             </Grid>
@@ -733,7 +737,7 @@ function ClientProfile() {
                         transition: 'all 0.2s ease',
                       }}
                     >
-                      {isPremium ? 'Quản Lý / Gia Hạn Gói Cước Premium' : 'Xem Chi Tiết & Nâng Cấp Gói'}
+                      {isPremium ? t('profilePage.manageRenewBtn', 'Quản Lý / Gia Hạn Gói Cước Premium') : t('profilePage.viewAndUpgradeBtn', 'Xem Chi Tiết & Nâng Cấp Gói')}
                     </Button>
                   </Stack>
                 </Paper>
@@ -762,7 +766,7 @@ function ClientProfile() {
                 <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2.5 }}>
                   <MusicIcon sx={{ color: '#6c63ff', fontSize: 24 }} />
                   <Typography variant="h6" sx={{ fontWeight: 900, letterSpacing: '-0.02em' }}>
-                    Hoạt Động Gần Đây
+                    {t('profilePage.recentActivityTitle', 'Hoạt Động Gần Đây')}
                   </Typography>
                 </Stack>
 
@@ -803,7 +807,7 @@ function ClientProfile() {
                               {song.title}
                             </Typography>
                             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }} noWrap display="block">
-                              {Array.isArray(song.artists) ? song.artists.map(a => a?.name).filter(Boolean).join(', ') : (song.artistText || 'Nhiều nghệ sĩ')}
+                              {Array.isArray(song.artists) ? song.artists.map(a => a?.name).filter(Boolean).join(', ') : (song.artistText || t('profilePage.variousArtists', 'Nhiều nghệ sĩ'))}
                             </Typography>
                           </Box>
                           <Button
@@ -826,7 +830,7 @@ function ClientProfile() {
                 ) : (
                   <Box sx={{ p: 4, textAlign: 'center', borderRadius: '18px', border: '1px dashed rgba(255,255,255,0.1)' }}>
                     <Typography variant="body2" color="text.secondary">
-                      Chưa có lịch sử phát gần đây. Hãy bắt đầu nghe nhạc ngay!
+                      {t('profilePage.emptyRecent', 'Chưa có lịch sử phát gần đây. Hãy bắt đầu nghe nhạc ngay!')}
                     </Typography>
                   </Box>
                 )}

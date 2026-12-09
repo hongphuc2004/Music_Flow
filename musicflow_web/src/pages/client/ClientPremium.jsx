@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   Box,
   Button,
@@ -43,7 +43,7 @@ import useAppToast from '../../components/common/js/useAppToast';
 import { useNavigate } from 'react-router-dom';
 
 function ClientPremium() {
-  const { t } = useTranslation();
+  const { t } = useLanguage();
   const { showToast } = useAppToast();
   const navigate = useNavigate();
 
@@ -111,11 +111,11 @@ function ClientPremium() {
       }
     } catch (err) {
       console.error('Failed to load premium info:', err);
-      setError('Không thể kết nối máy chủ để tải thông tin Premium.');
+      setError(t('premium.loadError', 'Không thể kết nối máy chủ để tải thông tin Premium.'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadPremiumInfo();
@@ -146,13 +146,13 @@ function ClientPremium() {
           setCheckoutOpen(true);
           showToast({
             severity: 'info',
-            title: 'Tiếp tục đăng ký',
-            message: `Tiếp tục tiến trình đăng ký gói ${targetPlan.name}.`,
+            title: t('premium.resumeUpgradeTitle', 'Tiếp tục đăng ký'),
+            message: t('premium.resumeUpgradeMsg', { name: targetPlan.name, defaultValue: `Tiếp tục tiến trình đăng ký gói ${targetPlan.name}.` }),
           });
         }
       }
     }
-  }, [loading, plans, showToast]);
+  }, [loading, plans, showToast, t]);
 
   const handleOpenCheckout = (plan) => {
     const token = localStorage.getItem('accessToken');
@@ -164,8 +164,8 @@ function ClientPremium() {
       sessionStorage.setItem('mf_redirect_after_login', '/premium');
       showToast({
         severity: 'info',
-        title: 'Yêu cầu đăng nhập',
-        message: `Vui lòng đăng nhập để tiếp tục đăng ký gói ${plan.name}.`,
+        title: t('premium.loginRequiredTitle', 'Yêu cầu đăng nhập'),
+        message: t('premium.loginRequiredMsg', { name: plan.name, defaultValue: `Vui lòng đăng nhập để tiếp tục đăng ký gói ${plan.name}.` }),
       });
       // Mở dialog đăng nhập ngay tại URL /premium?auth=login (không chuyển ra trang chủ)
       navigate('/premium?auth=login');
@@ -198,12 +198,12 @@ function ClientPremium() {
         if (checkoutRes.data?.paymentUrl) {
           showToast({
             severity: 'info',
-            title: 'Chuyển hướng thanh toán',
-            message: 'Đang chuyển bạn sang cổng thanh toán VNPay Sandbox...',
+            title: t('premium.redirectPaymentTitle', 'Chuyển hướng thanh toán'),
+            message: t('premium.redirectPaymentMsg', 'Đang chuyển bạn sang cổng thanh toán VNPay Sandbox...'),
           });
           window.location.href = checkoutRes.data.paymentUrl;
         } else {
-          throw new Error('Không nhận được link thanh toán từ VNPay');
+          throw new Error(t('premium.noPaymentUrlError', 'Không nhận được link thanh toán từ VNPay'));
         }
       } else {
         // Cổng Mock Payment: Xác nhận thanh toán trực tiếp để kích hoạt
@@ -212,8 +212,8 @@ function ClientPremium() {
 
         showToast({
           severity: 'success',
-          title: 'Thanh toán thành công',
-          message: `Nâng cấp thành công gói Premium ${selectedPlan.name}!`,
+          title: t('premium.paymentSuccessTitle', 'Thanh toán thành công'),
+          message: t('premium.paymentSuccessMsg', { name: selectedPlan.name, defaultValue: `Nâng cấp thành công gói Premium ${selectedPlan.name}!` }),
         });
         
         setCheckoutOpen(false);
@@ -225,8 +225,8 @@ function ClientPremium() {
       console.error('Checkout error:', err);
       showToast({
         severity: 'error',
-        title: 'Thanh toán thất bại',
-        message: err.response?.data?.message || 'Có lỗi xảy ra trong quá trình thanh toán.',
+        title: t('premium.paymentFailedTitle', 'Thanh toán thất bại'),
+        message: err.response?.data?.message || t('premium.paymentFailedMsg', 'Có lỗi xảy ra trong quá trình thanh toán.'),
       });
     } finally {
       setProcessing(false);
@@ -234,7 +234,7 @@ function ClientPremium() {
   };
 
   const getMappedPlanLabel = (plan) => {
-    if (plan.price === 20000 || plan.name.includes("PLUS")) return { title: 'PLUS', badge: 'PHỔ BIẾN NHẤT' };
+    if (plan.price === 20000 || plan.name.includes("PLUS")) return { title: 'PLUS', badge: t('premium.mostPopularBadge', 'PHỔ BIẾN NHẤT') };
     if (plan.price === 50000 || plan.name.includes("PREMIUM")) return { title: 'PREMIUM', badge: 'VIP' };
     return { title: plan.name, badge: '' };
   };
@@ -243,18 +243,18 @@ function ClientPremium() {
   const getConciseBenefits = (plan) => {
     if (plan.price === 20000 || plan.name.includes("PLUS")) {
       return [
-        'Hạn mức tải lên tối đa 500 MB',
-        'Tải nhạc ngoại tuyến tối đa 700 MB',
-        'Trò chuyện AI DJ (20 lượt / ngày)',
-        'Miễn 100% quảng cáo âm thanh & Banner',
+        t('premium.plusBenefit1', 'Hạn mức tải lên tối đa 500 MB'),
+        t('premium.plusBenefit2', 'Tải nhạc ngoại tuyến tối đa 700 MB'),
+        t('premium.plusBenefit3', 'Trò chuyện AI DJ (20 lượt / ngày)'),
+        t('premium.plusBenefit4', 'Miễn 100% quảng cáo âm thanh & Banner'),
       ];
     }
     if (plan.price === 50000 || plan.name.includes("PREMIUM")) {
       return [
-        'Nghe trọn vẹn toàn bộ Kho nhạc Premium',
-        'Âm thanh Studio HQ 320kbps toàn diện',
-        'Trò chuyện AI DJ (50 lượt / ngày, mô hình AI thông minh nhất)',
-        'Hạn mức tải lên & ngoại tuyến tối đa 1 GB',
+        t('premium.premiumBenefit1', 'Nghe trọn vẹn toàn bộ Kho nhạc Premium'),
+        t('premium.premiumBenefit2', 'Âm thanh Studio HQ 320kbps toàn diện'),
+        t('premium.premiumBenefit3', 'Trò chuyện AI DJ (50 lượt / ngày, mô hình AI thông minh nhất)'),
+        t('premium.premiumBenefit4', 'Hạn mức tải lên & ngoại tuyến tối đa 1 GB'),
       ];
     }
     return plan.description;
@@ -330,10 +330,10 @@ function ClientPremium() {
                   }}
                 >
                   <Typography variant="subtitle2" fontWeight={800} color="#22c55e" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5 }}>
-                    <CheckIcon fontSize="small" /> Tài khoản Premium hoạt động
+                    <CheckIcon fontSize="small" /> {t('premium.activePremiumStatus', 'Tài khoản Premium hoạt động')}
                   </Typography>
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25, fontWeight: 600 }}>
-                    Hạn dùng: {expiryDate}
+                    {t('premium.expiryLabel', { date: expiryDate, defaultValue: `Hạn dùng: ${expiryDate}` })}
                   </Typography>
                 </Box>
               ) : (
@@ -349,10 +349,10 @@ function ClientPremium() {
                   }}
                 >
                   <Typography variant="subtitle2" fontWeight={800} color="text.secondary">
-                    Tài khoản Basic Listener
+                    {t('premium.basicListenerStatus', 'Tài khoản Basic Listener')}
                   </Typography>
                   <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 0.25 }}>
-                    Đang chịu giới hạn hạn mức Free
+                    {t('premium.freeQuotaLimit', 'Đang chịu giới hạn hạn mức Free')}
                   </Typography>
                 </Box>
               )}
@@ -362,7 +362,7 @@ function ClientPremium() {
           {/* 2. CHỌN GÓI PREMIUM PLANS */}
           <Box>
             <Typography variant="h5" fontWeight={900} align="center" sx={{ mb: 4, letterSpacing: '-0.5px' }}>
-              {isPremiumUser ? 'Nâng cấp gói của bạn' : 'Chọn gói cước phù hợp'}
+              {isPremiumUser ? t('premium.upgradeYourPlan', 'Nâng cấp gói của bạn') : t('premium.choosePlanTitle', 'Chọn gói cước phù hợp')}
             </Typography>
 
             <Grid container spacing={3.5} justifyContent="center" alignItems="stretch">
@@ -474,7 +474,7 @@ function ClientPremium() {
                           }}
                         >
                           <Typography variant="caption" sx={{ fontWeight: 900, fontSize: '11px', letterSpacing: '0.3px', lineHeight: 1.4 }}>
-                            GÓI HIỆN TẠI
+                            {t('premium.currentPlanBadge', 'GÓI HIỆN TẠI')}
                           </Typography>
                         </Box>
                       )}
@@ -496,7 +496,7 @@ function ClientPremium() {
                               {plan.price.toLocaleString('vi-VN')} đ
                             </Typography>
                             <Typography variant="body2" color="text.secondary" fontWeight={750}>
-                              / tháng
+                              {t('premium.perMonth', '/ tháng')}
                             </Typography>
                           </Stack>
                         </Stack>
@@ -594,14 +594,14 @@ function ClientPremium() {
                                 <CheckIcon fontSize="small" sx={{ color: '#22c55e' }} />
                               )}
                               {isCurrentPlan 
-                                ? 'Gói hiện tại của bạn' 
+                                ? t('premium.yourCurrentPlanBtn', 'Gói hiện tại của bạn')
                                 : isPremiumUser 
-                                  ? 'Gia hạn Premium' 
+                                  ? t('premium.renewPremiumBtn', 'Gia hạn Premium')
                                   : (plan.price === 19000 || plan.name.includes("GO"))
-                                    ? 'Nâng cấp GO' 
+                                    ? t('premium.upgradeGoBtn', 'Nâng cấp GO')
                                     : (plan.price === 20000 || plan.name.includes("PLUS"))
-                                      ? 'Nâng cấp PLUS' 
-                                      : 'Nâng cấp PREMIUM'}
+                                      ? t('premium.upgradePlusBtn', 'Nâng cấp PLUS')
+                                      : t('premium.upgradePremiumBtn', 'Nâng cấp PREMIUM')}
                             </Button>
                           );
                         })()}
@@ -627,7 +627,7 @@ function ClientPremium() {
                 mb: 2.5,
               }}
             >
-              Đặc quyền khi nâng cấp
+              {t('premium.privilegesTitle', 'Đặc quyền khi nâng cấp')}
             </Typography>
 
             {/* Bộ chuyển đổi Tab hình viên thuốc với màu sắc riêng biệt cho từng gói */}
@@ -749,7 +749,7 @@ function ClientPremium() {
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
                         <PremiumIcon sx={{ fontSize: 16, color: '#d97706' }} />
                         <Typography sx={{ fontSize: '11px', fontWeight: 900, color: '#78350f' }}>
-                          Kho nhạc Premium
+                          {t('premium.privCatalogTitle', 'Kho nhạc Premium')}
                         </Typography>
                       </Box>
                       <Box sx={{ px: 0.8, py: 0.2, bgcolor: '#f59e0b', borderRadius: '4px' }}>
@@ -788,10 +788,10 @@ function ClientPremium() {
                         </Box>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
                           <Typography sx={{ fontSize: '10px', fontWeight: 800, color: '#78350f', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            Đặc quyền Premium
+                            {t('premium.privCatalogSubTitle', 'Đặc quyền Premium')}
                           </Typography>
                           <Typography sx={{ fontSize: '8px', color: '#92400e', lineHeight: 1.2 }}>
-                            Tất cả bài hát độc quyền
+                            {t('premium.privCatalogSubDesc', 'Tất cả bài hát độc quyền')}
                           </Typography>
                         </Box>
                       </Box>
@@ -817,7 +817,7 @@ function ClientPremium() {
                           Album Signature
                         </Typography>
                         <Typography sx={{ fontSize: '8px', color: '#92400e' }}>
-                          Dành riêng cho Premium
+                          {t('premium.privCatalogExclusive', 'Dành riêng cho Premium')}
                         </Typography>
                       </Box>
                       <AutoAwesomeRounded sx={{ fontSize: 13, color: '#f59e0b' }} />
@@ -827,10 +827,10 @@ function ClientPremium() {
                   {/* Nội dung bên dưới */}
                   <Box sx={{ p: 2, flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
                     <Typography sx={{ color: '#ffffff', fontWeight: 850, fontSize: '15px', mb: 1, lineHeight: 1.3 }}>
-                      Kho nhạc Premium
+                      {t('premium.privCatalogTitle', 'Kho nhạc Premium')}
                     </Typography>
                     <Typography sx={{ color: 'rgba(255, 255, 255, 0.72)', fontSize: '12.5px', lineHeight: 1.5 }}>
-                      Tất cả các bài hát và album bản quyền đỉnh cao dành riêng cho thành viên Premium
+                      {t('premium.privCatalogDesc', 'Tất cả các bài hát và album bản quyền đỉnh cao dành riêng cho thành viên Premium')}
                     </Typography>
                   </Box>
                 </Card>
@@ -868,7 +868,7 @@ function ClientPremium() {
                 >
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.2 }}>
                     <Typography sx={{ fontSize: '11px', fontWeight: 800, color: '#1e293b' }}>
-                      Khám phá
+                      {t('premium.privDiscoverMock', 'Khám phá')}
                     </Typography>
                     <Box sx={{ display: 'flex', gap: 0.8, color: '#64748b' }}>
                       <SearchRounded sx={{ fontSize: 13 }} />
@@ -939,10 +939,10 @@ function ClientPremium() {
 
                 <Box sx={{ p: 2, flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
                   <Typography sx={{ color: '#ffffff', fontWeight: 850, fontSize: '15px', mb: 1, lineHeight: 1.3 }}>
-                    Nghe nhạc không quảng cáo
+                    {t('premium.privAdFreeTitle', 'Nghe nhạc không quảng cáo')}
                   </Typography>
                   <Typography sx={{ color: 'rgba(255, 255, 255, 0.72)', fontSize: '12.5px', lineHeight: 1.5 }}>
-                    Trải nghiệm nghe nhạc xuyên suốt, không bị làm phiền bởi quảng cáo âm thanh và hình ảnh
+                    {t('premium.privAdFreeDesc', 'Trải nghiệm nghe nhạc xuyên suốt, không bị làm phiền bởi quảng cáo âm thanh và hình ảnh')}
                   </Typography>
                 </Box>
               </Card>
@@ -1044,17 +1044,20 @@ function ClientPremium() {
                       </Box>
                     </Box>
                     <Typography sx={{ color: 'rgba(255,255,255,0.75)', fontSize: '9px', lineHeight: 1.2 }}>
-                      Thưởng thức âm nhạc với chất lượng siêu cao.
+                      {t('premium.privLosslessMockDesc', 'Thưởng thức âm nhạc với chất lượng siêu cao.')}
                     </Typography>
                   </Box>
                 </Box>
 
                 <Box sx={{ p: 2, flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
                   <Typography sx={{ color: '#ffffff', fontWeight: 850, fontSize: '15px', mb: 1, lineHeight: 1.3 }}>
-                    {privilegeTab === 'premium' ? 'Nghe và tải nhạc Lossless' : 'Nghe và tải nhạc chất lượng cao'}
+                    {privilegeTab === 'premium' ? t('premium.privLosslessTitle', 'Nghe và tải nhạc Lossless') : t('premium.privHqTitle', 'Nghe và tải nhạc chất lượng cao')}
                   </Typography>
                   <Typography sx={{ color: 'rgba(255, 255, 255, 0.72)', fontSize: '12.5px', lineHeight: 1.5 }}>
-                    Chất lượng âm thanh {privilegeTab === 'premium' ? 'Lossless' : 'HQ 320kbps'} giúp phát huy hết khả năng của Loa và Tai Nghe
+                    {t('premium.privAudioDesc', {
+                      quality: privilegeTab === 'premium' ? 'Lossless' : 'HQ 320kbps',
+                      defaultValue: `Chất lượng âm thanh ${privilegeTab === 'premium' ? 'Lossless' : 'HQ 320kbps'} giúp phát huy hết khả năng của Loa và Tai Nghe`,
+                    })}
                   </Typography>
                 </Box>
               </Card>
@@ -1091,15 +1094,15 @@ function ClientPremium() {
                 >
                   <Box sx={{ textAlign: 'center', mb: 1, pt: 0.5 }}>
                     <Typography sx={{ fontSize: '12px', fontWeight: 900, color: '#0f172a' }}>
-                      Đã tải
+                      {t('premium.privDownloadedMockTitle', 'Đã tải')}
                     </Typography>
                     <Typography sx={{ fontSize: '8.5px', color: '#64748b' }}>
-                      Đã tải xuống hoặc có trên thiết bị
+                      {t('premium.privDownloadedMockDesc', 'Đã tải xuống hoặc có trên thiết bị')}
                     </Typography>
                   </Box>
 
                   <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5, mb: 1.2 }}>
-                    {['Bài hát', 'Playlist', 'Album'].map((tab, idx) => (
+                    {[t('premium.privMockTabSongs', 'Bài hát'), 'Playlist', 'Album'].map((tab, idx) => (
                       <Box
                         key={tab}
                         sx={{
@@ -1118,7 +1121,7 @@ function ClientPremium() {
                   </Box>
 
                   <Typography sx={{ fontSize: '10px', fontWeight: 800, color: '#334155', px: 0.5, mb: 0.8 }}>
-                    Bài hát {privilegeTab === 'premium' ? '(+∞)' : '(700 MB)'}
+                    {t('premium.privMockTabSongs', 'Bài hát')} {privilegeTab === 'premium' ? '(+∞)' : '(700 MB)'}
                   </Typography>
 
                   <Box
@@ -1196,12 +1199,12 @@ function ClientPremium() {
 
                 <Box sx={{ p: 2, flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
                   <Typography sx={{ color: '#ffffff', fontWeight: 850, fontSize: '15px', mb: 1, lineHeight: 1.3 }}>
-                    {privilegeTab === 'premium' ? 'Lưu trữ nhạc không giới hạn' : 'Lưu trữ nhạc ngoại tuyến'}
+                    {privilegeTab === 'premium' ? t('premium.privUnlimitedStorageTitle', 'Lưu trữ nhạc không giới hạn') : t('premium.privOfflineStorageTitle', 'Lưu trữ nhạc ngoại tuyến')}
                   </Typography>
                   <Typography sx={{ color: 'rgba(255, 255, 255, 0.72)', fontSize: '12.5px', lineHeight: 1.5 }}>
                     {privilegeTab === 'premium' 
-                      ? 'Không giới hạn số lượng bài hát có thể tải về thiết bị (tối đa 1 GB bộ nhớ lưu trữ)' 
-                      : 'Thoải mái tải nhạc ngoại tuyến chất lượng cao lên tới 700 MB dữ liệu bài hát'}
+                      ? t('premium.privUnlimitedStorageDesc', 'Không giới hạn số lượng bài hát có thể tải về thiết bị (tối đa 1 GB bộ nhớ lưu trữ)')
+                      : t('premium.privOfflineStorageDesc', 'Thoải mái tải nhạc ngoại tuyến chất lượng cao lên tới 700 MB dữ liệu bài hát')}
                   </Typography>
                 </Box>
               </Card>
@@ -1277,7 +1280,7 @@ function ClientPremium() {
                   >
                     <GraphicEqRounded sx={{ fontSize: 12, color: privilegeTab === 'premium' ? '#d97706' : '#0284c7' }} />
                     <Typography sx={{ fontSize: '8px', fontWeight: 800, color: '#0f172a' }}>
-                      {privilegeTab === 'premium' ? 'Chất lượng Lossless' : 'Chất lượng HQ'}
+                      {privilegeTab === 'premium' ? t('premium.privPillLossless', 'Chất lượng Lossless') : t('premium.privPillHq', 'Chất lượng HQ')}
                     </Typography>
                   </Box>
 
@@ -1299,7 +1302,7 @@ function ClientPremium() {
                   >
                     <FlashIcon sx={{ fontSize: 12, color: '#f59e0b' }} />
                     <Typography sx={{ fontSize: '8px', fontWeight: 800, color: '#0f172a' }}>
-                      Bỏ qua khoảng lặng
+                      {t('premium.privPillGapless', 'Bỏ qua khoảng lặng')}
                     </Typography>
                   </Box>
 
@@ -1321,7 +1324,7 @@ function ClientPremium() {
                   >
                     <TuneRounded sx={{ fontSize: 12, color: privilegeTab === 'premium' ? '#d97706' : '#8b5cf6' }} />
                     <Typography sx={{ fontSize: '8px', fontWeight: 800, color: '#0f172a' }}>
-                      Bộ chỉnh âm EQ
+                      {t('premium.privPillEq', 'Bộ chỉnh âm EQ')}
                     </Typography>
                   </Box>
 
@@ -1343,17 +1346,20 @@ function ClientPremium() {
                   >
                     <AutoAwesomeRounded sx={{ fontSize: 12, color: '#ec4899' }} />
                     <Typography sx={{ fontSize: '8px', fontWeight: 800, color: '#0f172a' }}>
-                      Chuyển bài mượt mà
+                      {t('premium.privPillCrossfade', 'Chuyển bài mượt mà')}
                     </Typography>
                   </Box>
                 </Box>
 
                 <Box sx={{ p: 2, flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
                   <Typography sx={{ color: '#ffffff', fontWeight: 850, fontSize: '15px', mb: 1, lineHeight: 1.3 }}>
-                    Tính năng nghe nhạc nâng cao
+                    {t('premium.privAdvancedTitle', 'Tính năng nghe nhạc nâng cao')}
                   </Typography>
                   <Typography sx={{ color: 'rgba(255, 255, 255, 0.72)', fontSize: '12.5px', lineHeight: 1.5 }}>
-                    Tính năng Chuyển bài mượt mà (Crossfade), Bỏ qua khoảng lặng (Gapless playback) và Trợ lý AI DJ ({privilegeTab === 'premium' ? '50 yêu cầu/ngày' : '20 yêu cầu/ngày'})
+                    {t('premium.privAdvancedDesc', {
+                      aiQuota: privilegeTab === 'premium' ? t('premium.privAiQuota50', '50 yêu cầu/ngày') : t('premium.privAiQuota20', '20 yêu cầu/ngày'),
+                      defaultValue: `Tính năng Chuyển bài mượt mà (Crossfade), Bỏ qua khoảng lặng (Gapless playback) và Trợ lý AI DJ (${privilegeTab === 'premium' ? '50 yêu cầu/ngày' : '20 yêu cầu/ngày'})`,
+                    })}
                   </Typography>
                 </Box>
               </Card>
@@ -1418,7 +1424,7 @@ function ClientPremium() {
                       Upload
                     </Typography>
                     <Typography sx={{ fontSize: '8px', color: privilegeTab === 'premium' ? '#b45309' : '#6d28d9' }}>
-                      {privilegeTab === 'premium' ? 'Tối đa 1 GB lưu trữ thư viện' : 'Tối đa 500 MB lưu trữ thư viện'}
+                      {privilegeTab === 'premium' ? t('premium.privUploadMock1Gb', 'Tối đa 1 GB lưu trữ thư viện') : t('premium.privUploadMock500Mb', 'Tối đa 500 MB lưu trữ thư viện')}
                     </Typography>
                   </Box>
 
@@ -1439,7 +1445,7 @@ function ClientPremium() {
                       }}
                     >
                       <ShuffleRounded sx={{ fontSize: 11 }} />
-                      PHÁT NGẪU NHIÊN
+                      {t('premium.privShuffleBtn', 'PHÁT NGẪU NHIÊN')}
                     </Box>
                   </Box>
 
@@ -1471,12 +1477,12 @@ function ClientPremium() {
 
                 <Box sx={{ p: 2, flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
                   <Typography sx={{ color: '#ffffff', fontWeight: 850, fontSize: '15px', mb: 1, lineHeight: 1.3 }}>
-                    Mở rộng khả năng Upload
+                    {t('premium.privUploadTitle', 'Mở rộng khả năng Upload')}
                   </Typography>
                   <Typography sx={{ color: 'rgba(255, 255, 255, 0.72)', fontSize: '12.5px', lineHeight: 1.5 }}>
                     {privilegeTab === 'premium'
-                      ? 'Số lượng bài hát lên tới 1000, dung lượng file lưu trữ lên tới 1 GB đám mây'
-                      : 'Số lượng bài hát lên tới 500, dung lượng file lưu trữ lên tới 500 MB đám mây'}
+                      ? t('premium.privUploadPremiumDesc', 'Số lượng bài hát lên tới 1000, dung lượng file lưu trữ lên tới 1 GB đám mây')
+                      : t('premium.privUploadPlusDesc', 'Số lượng bài hát lên tới 500, dung lượng file lưu trữ lên tới 500 MB đám mây')}
                   </Typography>
                 </Box>
               </Card>
@@ -1556,10 +1562,10 @@ function ClientPremium() {
                   </Box>
                   <Box>
                     <Typography variant="h6" sx={{ fontWeight: 900, color: '#ffffff', lineHeight: 1.2 }}>
-                      Xác nhận thanh toán
+                      {t('premium.checkoutTitle', 'Xác nhận thanh toán')}
                     </Typography>
                     <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.65)', fontWeight: 600 }}>
-                      Nâng cấp tài khoản MusicFlow ngay lập tức
+                      {t('premium.checkoutSubtitle', 'Nâng cấp tài khoản MusicFlow ngay lập tức')}
                     </Typography>
                   </Box>
                 </Box>
@@ -1594,7 +1600,7 @@ function ClientPremium() {
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
                       <Box>
                         <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.55)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px' }}>
-                          Gói dịch vụ đã chọn
+                          {t('premium.selectedPlanLabel', 'Gói dịch vụ đã chọn')}
                         </Typography>
                         <Typography variant="h5" sx={{ fontWeight: 900, color: '#ffffff', mt: 0.3 }}>
                           {selectedPlan.name}
@@ -1613,22 +1619,22 @@ function ClientPremium() {
                           boxShadow: isSelectedPremium ? '0 2px 10px rgba(245, 158, 11, 0.45)' : '0 2px 10px rgba(124, 58, 237, 0.45)',
                         }}
                       >
-                        {isSelectedPremium ? 'VIP MEMBER' : 'PHỔ BIẾN NHẤT'}
+                        {isSelectedPremium ? 'VIP MEMBER' : t('premium.mostPopularBadge', 'PHỔ BIẾN NHẤT')}
                       </Box>
                     </Box>
 
                     {/* Danh sách quyền lợi chính */}
                     <Stack spacing={1.1} sx={{ mb: 2, pt: 1.5, borderTop: '1px dashed rgba(255, 255, 255, 0.1)' }}>
                       {(isSelectedPremium ? [
-                        'Toàn bộ kho nhạc bản quyền độc quyền VIP',
-                        'Chất lượng âm thanh Lossless Studio cao cấp',
-                        'Trợ lý AI DJ (50 lượt / ngày, mô hình AI thông minh nhất)',
-                        'Mở rộng tải lên 1 GB bài hát cá nhân',
+                        t('premium.checkoutPremium1', 'Toàn bộ kho nhạc bản quyền độc quyền VIP'),
+                        t('premium.checkoutPremium2', 'Chất lượng âm thanh Lossless Studio cao cấp'),
+                        t('premium.checkoutPremium3', 'Trợ lý AI DJ (50 lượt / ngày, mô hình AI thông minh nhất)'),
+                        t('premium.checkoutPremium4', 'Mở rộng tải lên 1 GB bài hát cá nhân'),
                       ] : [
-                        'Miễn 100% quảng cáo âm thanh & Banner hiển thị',
-                        'Chất lượng âm thanh Studio HQ 320kbps sắc nét',
-                        'Trò chuyện & tạo Playlist AI DJ (20 lượt / ngày)',
-                        'Mở rộng tải lên 500 MB bài hát cá nhân',
+                        t('premium.checkoutPlus1', 'Miễn 100% quảng cáo âm thanh & Banner hiển thị'),
+                        t('premium.checkoutPlus2', 'Chất lượng âm thanh Studio HQ 320kbps sắc nét'),
+                        t('premium.checkoutPlus3', 'Trò chuyện & tạo Playlist AI DJ (20 lượt / ngày)'),
+                        t('premium.checkoutPlus4', 'Mở rộng tải lên 500 MB bài hát cá nhân'),
                       ]).map((benefit, idx) => (
                         <Box key={idx} sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
                           <CheckIcon sx={{ fontSize: 16, color: modalThemeLight }} />
@@ -1643,15 +1649,19 @@ function ClientPremium() {
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pt: 1.8, borderTop: '1px solid rgba(255, 255, 255, 0.12)' }}>
                       <Box>
                         <Typography sx={{ fontSize: '12px', color: 'rgba(255, 255, 255, 0.6)', fontWeight: 600 }}>
-                          Thời hạn sử dụng:
+                          {t('premium.durationLabel', 'Thời hạn sử dụng:')}
                         </Typography>
                         <Typography sx={{ fontSize: '14px', color: '#ffffff', fontWeight: 800 }}>
-                          {selectedPlan.durationInDays} ngày ({Math.round(selectedPlan.durationInDays / 30)} tháng)
+                          {t('premium.durationValue', {
+                            days: selectedPlan.durationInDays,
+                            months: Math.round(selectedPlan.durationInDays / 30),
+                            defaultValue: `${selectedPlan.durationInDays} ngày (${Math.round(selectedPlan.durationInDays / 30)} tháng)`,
+                          })}
                         </Typography>
                       </Box>
                       <Box sx={{ textAlign: 'right' }}>
                         <Typography sx={{ fontSize: '12px', color: 'rgba(255, 255, 255, 0.6)', fontWeight: 600 }}>
-                          Tổng tiền thanh toán:
+                          {t('premium.totalAmountLabel', 'Tổng tiền thanh toán:')}
                         </Typography>
                         <Typography
                           variant="h5"
@@ -1671,7 +1681,7 @@ function ClientPremium() {
                   {/* Chọn phương thức thanh toán */}
                   <Box>
                     <Typography sx={{ fontSize: '13.5px', fontWeight: 800, color: 'rgba(255, 255, 255, 0.9)', mb: 1.2 }}>
-                      Phương thức thanh toán:
+                      {t('premium.paymentMethodLabel', 'Phương thức thanh toán:')}
                     </Typography>
 
                     <Paper
@@ -1717,10 +1727,10 @@ function ClientPremium() {
                         </Box>
                         <Box>
                           <Typography sx={{ fontWeight: 850, fontSize: '14px', color: '#ffffff' }}>
-                            Cổng thanh toán VNPAY Sandbox
+                            {t('premium.vnpayTitle', 'Cổng thanh toán VNPAY Sandbox')}
                           </Typography>
                           <Typography sx={{ fontSize: '12px', color: 'rgba(255, 255, 255, 0.65)', lineHeight: 1.3 }}>
-                            Quét mã VNPAY-QR, Thẻ ATM nội địa, Visa, Mastercard
+                            {t('premium.vnpayDesc', 'Quét mã VNPAY-QR, Thẻ ATM nội địa, Visa, Mastercard')}
                           </Typography>
                         </Box>
                       </Box>
@@ -1740,7 +1750,7 @@ function ClientPremium() {
                       >
                         <SecurityRounded sx={{ fontSize: 13 }} />
                         <Typography sx={{ fontSize: '10px', fontWeight: 800 }}>
-                          BẢO MẬT
+                          {t('premium.secureBadge', 'BẢO MẬT')}
                         </Typography>
                       </Box>
                     </Paper>
@@ -1749,7 +1759,7 @@ function ClientPremium() {
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.6, pt: 1.2 }}>
                       <SecurityRounded sx={{ fontSize: 13, color: 'rgba(255, 255, 255, 0.5)' }} />
                       <Typography sx={{ fontSize: '11px', color: 'rgba(255, 255, 255, 0.5)', fontWeight: 600 }}>
-                        Giao dịch được mã hóa an toàn 256-bit SSL • Kích hoạt gói dịch vụ tức thì
+                        {t('premium.sslNotice', 'Giao dịch được mã hóa an toàn 256-bit SSL • Kích hoạt gói dịch vụ tức thì')}
                       </Typography>
                     </Box>
                   </Box>
@@ -1780,7 +1790,7 @@ function ClientPremium() {
                     '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.08)', color: '#ffffff' },
                   }}
                 >
-                  Hủy bỏ
+                  {t('premium.cancelBtn', 'Hủy bỏ')}
                 </Button>
 
                 <Button
@@ -1814,7 +1824,7 @@ function ClientPremium() {
                   {processing ? (
                     <CircularProgress size={22} sx={{ color: isSelectedPremium ? '#181001' : '#ffffff' }} />
                   ) : (
-                    `Thanh toán ${selectedPlan.price.toLocaleString('vi-VN')} đ`
+                    t('premium.payAmountBtn', { amount: selectedPlan.price.toLocaleString('vi-VN'), defaultValue: `Thanh toán ${selectedPlan.price.toLocaleString('vi-VN')} đ` })
                   )}
                 </Button>
               </DialogActions>

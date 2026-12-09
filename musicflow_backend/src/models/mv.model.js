@@ -41,6 +41,28 @@ const mvSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    playCount: {
+      type: Number,
+      default: 0,
+    },
+    youtubeStats: {
+      viewCount: {
+        type: Number,
+        default: null,
+      },
+      likeCount: {
+        type: Number,
+        default: null,
+      },
+      commentCount: {
+        type: Number,
+        default: null,
+      },
+      fetchedAt: {
+        type: Date,
+        default: null,
+      },
+    },
     isPublic: {
       type: Boolean,
       default: true,

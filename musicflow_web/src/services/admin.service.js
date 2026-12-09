@@ -20,7 +20,8 @@ export const accountsApi = {
   create: (payload) => api.post('/admin/accounts', payload),
   update: (id, payload) => api.put(`/admin/accounts/${id}`, payload),
   delete: (id) => api.delete(`/admin/accounts/${id}`),
-  getUserAiQuota: (id) => api.get(`/admin/users/${id}/ai-quota`),
+  getUserAiQuota: (id, accountRole = 'user') =>
+    api.get(`/admin/users/${id}/ai-quota`, { params: { accountRole } }),
   updateUserAiQuota: (id, payload) => api.put(`/admin/users/${id}/ai-quota`, payload),
 };
 
@@ -28,6 +29,10 @@ export const accountsApi = {
 // Songs API
 export const songsApi = {
   getAll: (params) => api.get('/admin/songs', { params }),
+  matchMetadata: (formData, config = {}) => api.post('/admin/songs/match-metadata', formData, {
+    ...config,
+    headers: { 'Content-Type': 'multipart/form-data', ...(config.headers || {}) },
+  }),
   create: (formData) => api.post('/admin/songs', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   }),
@@ -82,6 +87,7 @@ export const adminPremiumApi = {
   getStats: () => api.get('/admin/premium/stats'),
   // Plans CRUD
   getPlans: () => api.get('/admin/premium/plans'),
+  grantUserPlan: (userId, payload) => api.post(`/admin/premium/users/${userId}/grants`, payload),
   createPlan: (payload) => api.post('/admin/premium/plans', payload),
   updatePlan: (id, payload) => api.put(`/admin/premium/plans/${id}`, payload),
   deletePlan: (id) => api.delete(`/admin/premium/plans/${id}`),
@@ -89,6 +95,11 @@ export const adminPremiumApi = {
   getTransactions: (params) => api.get('/admin/premium/transactions', { params }),
   // Subscriptions
   getSubscriptions: (params) => api.get('/admin/premium/subscriptions', { params }),
+};
+
+// Admin Notifications API
+export const adminNotificationsApi = {
+  getAll: () => api.get('/admin/notifications'),
 };
 
 // Advertisements Management API

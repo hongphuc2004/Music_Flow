@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:musicflow_app/core/config/api_config.dart';
 import 'package:musicflow_app/core/config/api_client.dart';
 import '../models/song_model.dart';
+import '../models/mv_model.dart';
 import 'auth_service.dart';
 
 class SearchArtist {
@@ -757,4 +758,155 @@ class FlowchartSongMetrics {
     required this.previous24h,
     required this.risingScore,
   });
+}
+
+class RankedArtist {
+  final String id;
+  final String name;
+  final String avatar;
+  final int periodPlayCount;
+  final int cumulativePlayCount;
+  final int songCount;
+
+  const RankedArtist({
+    required this.id,
+    required this.name,
+    this.avatar = '',
+    this.periodPlayCount = 0,
+    this.cumulativePlayCount = 0,
+    this.songCount = 0,
+  });
+
+  factory RankedArtist.fromJson(Map<String, dynamic> json) {
+    return RankedArtist(
+      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      name: (json['name'] ?? 'MusicFlow Artist').toString(),
+      avatar: (json['avatar'] ?? '').toString(),
+      periodPlayCount:
+          int.tryParse((json['periodPlayCount'] ?? 0).toString()) ?? 0,
+      cumulativePlayCount:
+          int.tryParse((json['cumulativePlayCount'] ?? 0).toString()) ?? 0,
+      songCount: int.tryParse((json['songCount'] ?? 0).toString()) ?? 0,
+    );
+  }
+}
+
+class RankedSongItem {
+  final Song song;
+  final int rank;
+  final int periodPlayCount;
+  final int cumulativePlayCount;
+  final String? trend;
+
+  const RankedSongItem({
+    required this.song,
+    required this.rank,
+    this.periodPlayCount = 0,
+    this.cumulativePlayCount = 0,
+    this.trend,
+  });
+
+  factory RankedSongItem.fromJson(Map<String, dynamic> json, int fallbackRank) {
+    return RankedSongItem(
+      song: Song.fromJson(json),
+      rank: int.tryParse((json['rank'] ?? fallbackRank).toString()) ??
+          fallbackRank,
+      periodPlayCount:
+          int.tryParse((json['periodPlayCount'] ?? 0).toString()) ?? 0,
+      cumulativePlayCount:
+          int.tryParse((json['cumulativePlayCount'] ?? json['playCount'] ?? 0)
+                  .toString()) ??
+              0,
+      trend: json['trend']?.toString(),
+    );
+  }
+}
+
+class RankingsDataResult {
+  final List<RankedSongItem> songsInView;
+  final List<RankedArtist> artistsInView;
+  final List<MvItem> mvsInView;
+  final bool hasPeriodSongData;
+  final bool hasPeriodArtistData;
+  final bool hasPeriodMvData;
+
+  bool get isUsingDiscoveryFallback =>
+      !hasPeriodSongData || !hasPeriodArtistData || !hasPeriodMvData;
+
+  const RankingsDataResult({
+    required this.songsInView,
+    required this.artistsInView,
+    required this.mvsInView,
+    required this.hasPeriodSongData,
+    required this.hasPeriodArtistData,
+    required this.hasPeriodMvData,
+  });
+
+  static Future<RankingsDataResult> fetch({
+    String period = 'week',
+    bool includeDiscoveryFallback = true,
+  }) async {
+    final uri = Uri.parse('${SongApiService.baseUrl}/rankings').replace(
+      queryParameters: {
+        'period': period,
+        'includeDiscoveryFallback': includeDiscoveryFallback.toString(),
+      },
+    );
+    final response = await ApiClient.get(uri, requireAuth: false);
+    if (response.statusCode != 200) {
+      throw NetworkException(
+        'Không thể tải bảng xếp hạng (${response.statusCode})',
+      );
+    }
+
+    final data = json.decode(response.body) as Map<String, dynamic>;
+    final rawSongs = (data['rankings'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final rawArtists = (data['artistRankings'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final rawTrendingArtists =
+        (data['trendingArtists'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+    final rawMvs = (data['mvRankings'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
+    final fallback = data['discoveryFallback'] as Map<String, dynamic>? ?? {};
+    final fallbackSongs = (fallback['songs'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final fallbackArtists = (fallback['artists'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final fallbackMvs = (fallback['mvs'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
+    final hasPeriodSongData = rawSongs.any(
+      (item) => (int.tryParse((item['periodPlayCount'] ?? 0).toString()) ?? 0) > 0,
+    );
+    final hasPeriodArtistData = rawArtists.isNotEmpty;
+    final hasPeriodMvData = rawMvs.isNotEmpty;
+
+    final activeSongs = hasPeriodSongData ? rawSongs : fallbackSongs;
+    final activeArtists = hasPeriodArtistData
+        ? (rawTrendingArtists.isNotEmpty ? rawTrendingArtists : rawArtists)
+        : fallbackArtists;
+    final activeMvs = hasPeriodMvData ? rawMvs : fallbackMvs;
+
+    return RankingsDataResult(
+      songsInView: [
+        for (var i = 0; i < activeSongs.length; i++)
+          RankedSongItem.fromJson(activeSongs[i], i + 1),
+      ],
+      artistsInView: activeArtists.map(RankedArtist.fromJson).toList(),
+      mvsInView: activeMvs.map(MvItem.fromJson).toList(),
+      hasPeriodSongData: hasPeriodSongData,
+      hasPeriodArtistData: hasPeriodArtistData,
+      hasPeriodMvData: hasPeriodMvData,
+    );
+  }
 }

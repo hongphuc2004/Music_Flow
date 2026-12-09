@@ -22,8 +22,10 @@ import {
 } from '@mui/icons-material';
 import { changePassword } from '../../services/api';
 import useAppToast from '../common/js/useAppToast';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function ChangePasswordCard({ hasPassword = true, isGoogle = false, role = 'user' }) {
+  const { t } = useLanguage();
   const { showToast } = useAppToast();
 
   const [form, setForm] = useState({
@@ -51,22 +53,22 @@ export default function ChangePasswordCard({ hasPassword = true, isGoogle = fals
     setSuccess('');
 
     if (!form.currentPassword || !form.newPassword || !form.confirmPassword) {
-      setError('Vui lòng nhập đầy đủ các trường mật khẩu.');
+      setError(t('changePassword.errEmptyFields', 'Vui lòng nhập đầy đủ các trường mật khẩu.'));
       return;
     }
 
     if (form.newPassword.length < 6) {
-      setError('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      setError(t('changePassword.errMinLength', 'Mật khẩu mới phải có ít nhất 6 ký tự.'));
       return;
     }
 
     if (form.newPassword !== form.confirmPassword) {
-      setError('Xác nhận mật khẩu mới không khớp.');
+      setError(t('changePassword.errMismatch', 'Xác nhận mật khẩu mới không khớp.'));
       return;
     }
 
     if (form.newPassword === form.currentPassword) {
-      setError('Mật khẩu mới không được trùng với mật khẩu hiện tại.');
+      setError(t('changePassword.errSameAsCurrent', 'Mật khẩu mới không được trùng với mật khẩu hiện tại.'));
       return;
     }
 
@@ -78,10 +80,10 @@ export default function ChangePasswordCard({ hasPassword = true, isGoogle = fals
         confirmPassword: form.confirmPassword,
       });
 
-      setSuccess(res.message || 'Đổi mật khẩu thành công! Các phiên đăng nhập cũ đã được thu hồi.');
+      setSuccess(res.message || t('changePassword.successDetail', 'Đổi mật khẩu thành công! Các phiên đăng nhập cũ đã được thu hồi.'));
       showToast({
         severity: 'success',
-        message: 'Đổi mật khẩu thành công!',
+        message: t('changePassword.successToast', 'Đổi mật khẩu thành công!'),
       });
 
       setForm({
@@ -90,7 +92,7 @@ export default function ChangePasswordCard({ hasPassword = true, isGoogle = fals
         confirmPassword: '',
       });
     } catch (err) {
-      const msg = err.response?.data?.message || 'Đổi mật khẩu thất bại. Vui lòng kiểm tra lại mật khẩu cũ.';
+      const msg = err.response?.data?.message || t('changePassword.errFailed', 'Đổi mật khẩu thất bại. Vui lòng kiểm tra lại mật khẩu cũ.');
       setError(msg);
       showToast({
         severity: 'error',
@@ -152,10 +154,10 @@ export default function ChangePasswordCard({ hasPassword = true, isGoogle = fals
         </Box>
         <Box sx={{ flexGrow: 1 }}>
           <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.1rem' }}>
-            Bảo Mật &amp; Đổi Mật Khẩu
+            {t('changePassword.title', 'Bảo Mật & Đổi Mật Khẩu')}
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            Quản lý mật khẩu đăng nhập của bạn trên hệ sinh thái MusicFlow
+            {t('changePassword.subtitle', 'Quản lý mật khẩu đăng nhập của bạn trên hệ sinh thái MusicFlow')}
           </Typography>
         </Box>
       </Stack>
@@ -177,7 +179,7 @@ export default function ChangePasswordCard({ hasPassword = true, isGoogle = fals
           <TextField
             fullWidth
             size="small"
-            label="Mật khẩu hiện tại"
+            label={t('changePassword.currentPassword', 'Mật khẩu hiện tại')}
             type={showCurrent ? 'text' : 'password'}
             value={form.currentPassword}
             onChange={handleChange('currentPassword')}
@@ -203,12 +205,12 @@ export default function ChangePasswordCard({ hasPassword = true, isGoogle = fals
           <TextField
             fullWidth
             size="small"
-            label="Mật khẩu mới"
+            label={t('changePassword.newPassword', 'Mật khẩu mới')}
             type={showNew ? 'text' : 'password'}
             value={form.newPassword}
             onChange={handleChange('newPassword')}
             disabled={loading}
-            placeholder="Tối thiểu 6 ký tự"
+            placeholder={t('changePassword.minLengthPlaceholder', 'Tối thiểu 6 ký tự')}
             required
             InputProps={{
               startAdornment: (
@@ -230,7 +232,7 @@ export default function ChangePasswordCard({ hasPassword = true, isGoogle = fals
           <TextField
             fullWidth
             size="small"
-            label="Xác nhận mật khẩu mới"
+            label={t('changePassword.confirmNewPassword', 'Xác nhận mật khẩu mới')}
             type={showConfirm ? 'text' : 'password'}
             value={form.confirmPassword}
             onChange={handleChange('confirmPassword')}
@@ -278,7 +280,7 @@ export default function ChangePasswordCard({ hasPassword = true, isGoogle = fals
                 },
               }}
             >
-              {loading ? <CircularProgress size={20} color="inherit" /> : 'Cập nhật mật khẩu'}
+              {loading ? <CircularProgress size={20} color="inherit" /> : t('changePassword.submitButton', 'Cập nhật mật khẩu')}
             </Button>
           </Box>
         </Stack>

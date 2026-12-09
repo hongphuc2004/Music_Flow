@@ -32,7 +32,7 @@ const transactionSchema = new mongoose.Schema(
     },
     paymentMethod: {
       type: String,
-      enum: ["mock", "vnpay"],
+      enum: ["mock", "vnpay", "admin"],
       required: true,
     },
     transactionRef: {

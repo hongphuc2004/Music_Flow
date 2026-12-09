@@ -31,19 +31,20 @@ import useAppToast from '../../common/js/useAppToast';
 import { logout } from '../../../services/api';
 import { preloadRoute } from '../../../utils/routePreload';
 import { AccountSwitcherMenu } from '../client/AccountSwitcherMenu';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const drawerWidth = 260;
 const collapsedDrawerWidth = 76;
 
-const menuGroups = [
+const getMenuGroups = (t) => [
   {
-    title: 'STUDIO NGHỆ SĨ',
+    title: t('artistPortal.sidebar.studioTitle', 'STUDIO NGHỆ SĨ'),
     items: [
-      { text: 'Tổng Quan', icon: <DashboardIcon />, path: '/artist/dashboard' },
-      { text: 'Bài Hát Của Tôi', icon: <MusicNoteIcon />, path: '/artist/songs' },
-      { text: 'Phân Tích', icon: <BarChartIcon />, path: '/artist/analytics' },
-      { text: 'Hồ Sơ Nghệ Sĩ', icon: <PersonIcon />, path: '/artist/profile' },
-      { text: 'Gói Studio Pro', icon: <WorkspacePremiumIcon sx={{ color: '#f59e0b' }} />, path: '/artist/pro' },
+      { text: t('artistPortal.sidebar.overview', 'Tổng Quan'), icon: <DashboardIcon />, path: '/artist/dashboard' },
+      { text: t('artistPortal.sidebar.mySongs', 'Bài Hát Của Tôi'), icon: <MusicNoteIcon />, path: '/artist/songs' },
+      { text: t('artistPortal.sidebar.analytics', 'Phân Tích'), icon: <BarChartIcon />, path: '/artist/analytics' },
+      { text: t('artistPortal.sidebar.profile', 'Hồ Sơ Nghệ Sĩ'), icon: <PersonIcon />, path: '/artist/profile' },
+      { text: t('artistPortal.sidebar.studioPro', 'Gói Studio Pro'), icon: <WorkspacePremiumIcon sx={{ color: '#f59e0b' }} />, path: '/artist/pro' },
     ],
   },
 ];
@@ -55,6 +56,8 @@ function ArtistSidebar({
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
+  const menuGroups = getMenuGroups(t);
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const [artistName, setArtistName] = useState(localStorage.getItem('artistName') || 'Artist');
@@ -83,8 +86,8 @@ function ArtistSidebar({
     await logout();
     showToast({
       severity: 'success',
-      title: 'Thành công!',
-      message: 'Bạn đã đăng xuất khỏi artist workspace.',
+      title: t('artistPortal.sidebar.logoutSuccessTitle', 'Thành công!'),
+      message: t('artistPortal.sidebar.logoutSuccessMessage', 'Bạn đã đăng xuất khỏi artist workspace.'),
     });
     window.setTimeout(() => {
       window.location.replace('/artist/dashboard?auth=login');
@@ -103,7 +106,7 @@ function ArtistSidebar({
           overflow: 'hidden',
         }}
       >
-        <Tooltip title={collapsed && showDesktopToggle ? 'Mở thanh bên' : ''} placement="right" arrow>
+        <Tooltip title={collapsed && showDesktopToggle ? t('artistPortal.sidebar.expandSidebar', 'Mở thanh bên') : ''} placement="right" arrow>
           <Box
             onClick={collapsed && showDesktopToggle ? onToggleDesktop : () => navigate('/artist/dashboard')}
             sx={{
@@ -193,7 +196,7 @@ function ArtistSidebar({
           </Box>
         </Tooltip>
         {!collapsed && showDesktopToggle && (
-          <Tooltip title="Thu gọn thanh bên" placement="right" arrow>
+          <Tooltip title={t('artistPortal.sidebar.collapseSidebar', 'Thu gọn thanh bên')} placement="right" arrow>
             <IconButton
               size="small"
               onClick={onToggleDesktop}
@@ -239,7 +242,7 @@ function ArtistSidebar({
               {group.items.map((item) => {
                 const active = location.pathname === item.path;
                 return (
-                  <ListItem key={item.text} disablePadding sx={{ mb: 0.5 }}>
+                  <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
                     <Tooltip title={collapsed ? item.text : ''} placement="right" arrow>
                       <ListItemButton
                         onClick={() => { startTransition(() => navigate(item.path)); }}

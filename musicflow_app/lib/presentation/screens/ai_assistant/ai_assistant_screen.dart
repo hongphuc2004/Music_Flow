@@ -5,6 +5,7 @@ import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/data/services/assistant_api_service.dart';
 import 'package:musicflow_app/presentation/screens/premium/premium_screen.dart';
 import 'package:musicflow_app/presentation/widgets/voice_ai_dj_sheet.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AiAssistantScreen extends StatefulWidget {
   final Function(Song)? onSongTap;
@@ -755,6 +756,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   Widget _buildMessageBubble(AssistantMessage msg) {
     final isAssistant = msg.isAssistant;
+    final externalLinks = msg.metadata['externalLinks'] is List
+        ? (msg.metadata['externalLinks'] as List).whereType<Map>().toList()
+        : <Map>[];
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -805,6 +809,26 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             ],
           ),
 
+          if (isAssistant && externalLinks.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.only(left: 36),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: externalLinks.map((link) {
+                  final label = link['label']?.toString() ?? 'Mở nền tảng';
+                  final url = link['url']?.toString() ?? '';
+                  return OutlinedButton.icon(
+                    onPressed: () => _openExternalMusicLink(url),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: Text(label),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+
           // Embedded Songs / Playlist Card if generated
           if (isAssistant && msg.songs.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -813,6 +837,28 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _openExternalMusicLink(String value) async {
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        !{
+          'music.youtube.com',
+          'www.youtube.com',
+          'youtube.com',
+          'open.spotify.com',
+          'music.apple.com',
+          'itunes.apple.com',
+        }.contains(uri.host)) {
+      AppToast.showError(context, 'Liên kết nền tảng âm nhạc không hợp lệ.');
+      return;
+    }
+
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      AppToast.showError(context, 'Không thể mở liên kết nền tảng âm nhạc.');
+    }
   }
 
   Widget _buildEmbeddedPlaylistCard(AssistantMessage msg) {
@@ -927,13 +973,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [Color(0xFF6C63FF), Color(0xFF00E5FF)]),
-              shape: BoxShape.circle,
+          ClipOval(
+            child: Image.asset(
+              'assets/images/ai_dj_icon.png',
+              width: 28,
+              height: 28,
+              fit: BoxFit.cover,
             ),
-            child: const Icon(Icons.auto_awesome_rounded, size: 14, color: Colors.white),
           ),
           const SizedBox(width: 8),
           Container(

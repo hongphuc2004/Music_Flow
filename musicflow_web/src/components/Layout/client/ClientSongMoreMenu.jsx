@@ -733,7 +733,7 @@ function ClientSongMoreMenu({
                         {pl.name || 'Playlist'}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {Array.isArray(pl.songs) ? pl.songs.length : 0} bài hát
+                        {Array.isArray(pl.songs) ? pl.songs.length : 0} {t('discover.tracksCount', 'bài hát')}
                       </Typography>
                     </Box>
 
@@ -742,7 +742,7 @@ function ClientSongMoreMenu({
                     ) : songAlreadyInPlaylist ? (
                       <Chip
                         icon={<CheckIcon style={{ fontSize: 14 }} />}
-                        label="Đã có"
+                        label={t('songMenu.alreadyAdded', 'Đã có')}
                         size="small"
                         color="success"
                         variant="outlined"
@@ -757,7 +757,7 @@ function ClientSongMoreMenu({
 
               {(!Array.isArray(playlists) || !playlists.length) && (
                 <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 3 }}>
-                  Bạn chưa có playlist nào. Hãy tạo mới bên dưới!
+                  {t('songMenu.noPlaylists', 'Bạn chưa có playlist nào. Hãy tạo mới bên dưới!')}
                 </Typography>
               )}
             </Stack>
@@ -773,7 +773,7 @@ function ClientSongMoreMenu({
                 onClick={() => setShowCreateInput(true)}
                 sx={{ borderRadius: 3, fontWeight: 750, textTransform: 'none', borderStyle: 'dashed' }}
               >
-                Tạo playlist mới...
+                {t('songMenu.createNewPlaylist', 'Tạo playlist mới...')}
               </Button>
             ) : (
               <Stack direction="row" spacing={1} alignItems="center">
@@ -781,7 +781,7 @@ function ClientSongMoreMenu({
                   autoFocus
                   size="small"
                   fullWidth
-                  placeholder="Nhập tên playlist mới..."
+                  placeholder={t('songMenu.enterPlaylistName', 'Nhập tên playlist mới...')}
                   value={newPlaylistTitle}
                   onChange={(e) => setNewPlaylistTitle(e.target.value)}
                   onKeyDown={(e) => {
@@ -795,7 +795,7 @@ function ClientSongMoreMenu({
                   onClick={handleCreateAndAddSong}
                   sx={{ borderRadius: 2.5, fontWeight: 800, whiteSpace: 'nowrap', bgcolor: '#6c63ff' }}
                 >
-                  {creatingPlaylist ? <CircularProgress size={20} color="inherit" /> : 'Tạo & Thêm'}
+                  {creatingPlaylist ? <CircularProgress size={20} color="inherit" /> : t('songMenu.createAndAdd', 'Tạo & Thêm')}
                 </Button>
               </Stack>
             )}
@@ -807,7 +807,7 @@ function ClientSongMoreMenu({
             onClick={() => setPlaylistDialogOpen(false)}
             sx={{ borderRadius: 3, fontWeight: 750, color: 'text.secondary' }}
           >
-            Đóng
+            {t('common.close', 'Đóng')}
           </Button>
         </DialogActions>
       </Dialog>

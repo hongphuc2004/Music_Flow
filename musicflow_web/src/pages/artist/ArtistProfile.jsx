@@ -31,9 +31,11 @@ import { syncArtistSession } from '../../utils/artistSession';
 import { buildArtistProfilePayload, createArtistProfileForm } from '../../utils/artistProfile';
 import useAppToast from '../../components/common/js/useAppToast';
 import ChangePasswordCard from '../../components/auth/ChangePasswordCard';
+import { useLanguage } from '../../context/LanguageContext';
 
 function ArtistProfile() {
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
   const [artist, setArtist] = useState(null);
   const [stats, setStats] = useState({ followers: 0, monthlyListeners: 0, totalSongs: 0 });
   const [loading, setLoading] = useState(true);
@@ -455,7 +457,7 @@ function ArtistProfile() {
                 <CardContent sx={{ p: 4.5, display: 'flex', flexDirection: 'column', height: '100%' }}>
                   <Typography variant="h5" fontWeight={900} sx={{ mb: 1 }}>Client View Preview</Typography>
                   <Typography color="text.secondary" sx={{ mb: 4.5, fontWeight: 500 }}>
-                    Đây là giao diện thẻ nghệ sĩ hiển thị với người nghe trên trang khám phá.
+                    {t('artistPortal.profile.previewSubtitle', 'Đây là giao diện thẻ nghệ sĩ hiển thị với người nghe trên trang khám phá.')}
                   </Typography>
                   
                   {/* Mock UI Card representing the artist on Client discovery */}
@@ -515,7 +517,7 @@ function ArtistProfile() {
                         {artist?.name || 'Artist'}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', mb: 2.5 }}>
-                        Nghệ sĩ
+                        {t('artistPortal.profile.artistRoleLabel', 'Nghệ sĩ')}
                       </Typography>
                       
                       <Divider sx={{ mb: 2.5 }} />

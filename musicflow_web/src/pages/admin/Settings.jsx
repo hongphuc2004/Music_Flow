@@ -24,9 +24,11 @@ import {
 import { Layout } from '../../components/Layout';
 import { statsApi } from '../../services/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
+import { useLanguage } from '../../context/LanguageContext';
 
 function Settings() {
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
   const [settings, setSettings] = useState({
     siteName: 'MusicFlow',
     siteDescription: 'Your favorite music streaming platform',
@@ -60,9 +62,9 @@ function Settings() {
     try {
       setDbLoading(true);
       await statsApi.backupDb();
-      showToast({ severity: 'success', title: 'Backup Successful', message: 'Cơ sở dữ liệu MongoDB đã được sao lưu thành công.' });
+      showToast({ severity: 'success', title: 'Backup Successful', message: t('adminPortal.settings.backupSuccess', 'Cơ sở dữ liệu MongoDB đã được sao lưu thành công.') });
     } catch {
-      showToast({ severity: 'error', title: 'Backup Failed', message: 'Không thể sao lưu cơ sở dữ liệu.' });
+      showToast({ severity: 'error', title: 'Backup Failed', message: t('adminPortal.settings.backupFailed', 'Không thể sao lưu cơ sở dữ liệu.') });
     } finally {
       setDbLoading(false);
     }
@@ -72,9 +74,9 @@ function Settings() {
     try {
       setCacheLoading(true);
       await statsApi.cleanCache();
-      showToast({ severity: 'success', title: 'Cache Cleaned', message: 'Đã giải phóng bộ nhớ đệm API thành công.' });
+      showToast({ severity: 'success', title: 'Cache Cleaned', message: t('adminPortal.settings.cleanCacheSuccess', 'Đã giải phóng bộ nhớ đệm API thành công.') });
     } catch {
-      showToast({ severity: 'error', title: 'Clean Failed', message: 'Không thể làm sạch bộ nhớ đệm.' });
+      showToast({ severity: 'error', title: 'Clean Failed', message: t('adminPortal.settings.cleanCacheFailed', 'Không thể làm sạch bộ nhớ đệm.') });
     } finally {
       setCacheLoading(false);
     }
@@ -84,9 +86,9 @@ function Settings() {
     try {
       setAiLoading(true);
       await statsApi.regenAi();
-      showToast({ severity: 'success', title: 'AI DJ Synced', message: 'Đã đồng bộ chỉ mục bài hát cho AI DJ thành công.' });
+      showToast({ severity: 'success', title: 'AI DJ Synced', message: t('adminPortal.settings.regenAiSuccess', 'Đã đồng bộ chỉ mục bài hát cho AI DJ thành công.') });
     } catch {
-      showToast({ severity: 'error', title: 'Sync Failed', message: 'Không thể tái lập chỉ mục AI.' });
+      showToast({ severity: 'error', title: 'Sync Failed', message: t('adminPortal.settings.regenAiFailed', 'Không thể tái lập chỉ mục AI.') });
     } finally {
       setAiLoading(false);
     }
@@ -106,7 +108,7 @@ function Settings() {
 
         {saved && (
           <Alert severity="success" variant="filled" sx={{ borderRadius: 2 }}>
-            Cấu hình tùy chỉnh đã được cập nhật thành công!
+            {t('adminPortal.settings.savedAlert', 'Cấu hình tùy chỉnh đã được cập nhật thành công!')}
           </Alert>
         )}
 
@@ -119,7 +121,7 @@ function Settings() {
                   General Configuration
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 3, fontWeight: 500 }}>
-                  Cấu hình mô tả, tên hiển thị và định mức của trang web.
+                  {t('adminPortal.settings.generalConfigDesc', 'Cấu hình mô tả, tên hiển thị và định mức của trang web.')}
                 </Typography>
                 
                 <Stack spacing={2.5}>
@@ -168,14 +170,14 @@ function Settings() {
                   Feature Controls
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 3, fontWeight: 500 }}>
-                  Bật hoặc tắt các chức năng dịch vụ thành viên trực tuyến.
+                  {t('adminPortal.settings.featureControlsDesc', 'Bật hoặc tắt các chức năng dịch vụ thành viên trực tuyến.')}
                 </Typography>
                 
                 <Stack spacing={1.5}>
                   <Paper sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Box>
                       <Typography variant="subtitle2" fontWeight={800}>User Registration</Typography>
-                      <Typography variant="caption" color="text.secondary">Cho phép người dùng mới tạo tài khoản khách hàng.</Typography>
+                      <Typography variant="caption" color="text.secondary">{t('adminPortal.settings.userRegistrationDesc', 'Cho phép người dùng mới tạo tài khoản khách hàng.')}</Typography>
                     </Box>
                     <Switch
                       checked={settings.enableRegistration}
@@ -187,7 +189,7 @@ function Settings() {
                   <Paper sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Box>
                       <Typography variant="subtitle2" fontWeight={800}>Comments section</Typography>
-                      <Typography variant="caption" color="text.secondary">Mở khu vực bình luận tương tác dưới các bài hát.</Typography>
+                      <Typography variant="caption" color="text.secondary">{t('adminPortal.settings.commentsDesc', 'Mở khu vực bình luận tương tác dưới các bài hát.')}</Typography>
                     </Box>
                     <Switch
                       checked={settings.enableComments}
@@ -199,7 +201,7 @@ function Settings() {
                   <Paper sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Box>
                       <Typography variant="subtitle2" fontWeight={800}>Visitor Analytics</Typography>
-                      <Typography variant="caption" color="text.secondary">Thu thập hành vi phát nhạc của người dùng.</Typography>
+                      <Typography variant="caption" color="text.secondary">{t('adminPortal.settings.analyticsDesc', 'Thu thập hành vi phát nhạc của người dùng.')}</Typography>
                     </Box>
                     <Switch
                       checked={settings.analyticsEnabled}
@@ -211,7 +213,7 @@ function Settings() {
                   <Paper sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Box>
                       <Typography variant="subtitle2" fontWeight={800} color="warning.main">Maintenance Mode</Typography>
-                      <Typography variant="caption" color="text.secondary">Khóa tạm thời các cổng client và studio nghệ sĩ.</Typography>
+                      <Typography variant="caption" color="text.secondary">{t('adminPortal.settings.maintenanceDesc', 'Khóa tạm thời các cổng client và studio nghệ sĩ.')}</Typography>
                     </Box>
                     <Switch
                       checked={settings.maintenanceMode}
@@ -232,7 +234,7 @@ function Settings() {
                   System Maintenance
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 3.5, fontWeight: 500 }}>
-                  Thực thi các nghiệp vụ bảo trì, đồng bộ và dọn dẹp bộ nhớ đệm hệ thống.
+                  {t('adminPortal.settings.maintenanceSectionDesc', 'Thực thi các nghiệp vụ bảo trì, đồng bộ và dọn dẹp bộ nhớ đệm hệ thống.')}
                 </Typography>
 
                 <Grid container spacing={3.5}>
@@ -245,7 +247,7 @@ function Settings() {
                         <Typography variant="subtitle1" fontWeight={800}>Database Backup</Typography>
                       </Stack>
                       <Typography variant="caption" color="text.secondary" sx={{ flexGrow: 1, display: 'block', mb: 3, lineHeight: 1.5 }}>
-                        Sao lưu dữ liệu MongoDB (Accounts, Songs, Playlists, AI DJs history) và lưu trữ dạng tệp tin dự phòng bảo mật.
+                        {t('adminPortal.settings.backupDbDesc', 'Sao lưu dữ liệu MongoDB (Accounts, Songs, Playlists, AI DJs history) và lưu trữ dạng tệp tin dự phòng bảo mật.')}
                       </Typography>
                       <Button 
                         variant="outlined" 
@@ -254,7 +256,7 @@ function Settings() {
                         startIcon={dbLoading ? <CircularProgress size={16} /> : <DbIcon />}
                         sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 700 }}
                       >
-                        Sao lưu ngay
+                        {t('adminPortal.settings.backupNowBtn', 'Sao lưu ngay')}
                       </Button>
                     </Paper>
                   </Grid>
@@ -268,7 +270,7 @@ function Settings() {
                         <Typography variant="subtitle1" fontWeight={800}>Clean API Cache</Typography>
                       </Stack>
                       <Typography variant="caption" color="text.secondary" sx={{ flexGrow: 1, display: 'block', mb: 3, lineHeight: 1.5 }}>
-                        Làm sạch bộ nhớ đệm (Cache) hệ thống để cập nhật lại dữ liệu danh mục nhạc tức thời mà không phải chờ chu kỳ tự làm mới.
+                        {t('adminPortal.settings.cleanCacheDesc', 'Làm sạch bộ nhớ đệm (Cache) hệ thống để cập nhật lại dữ liệu danh mục nhạc tức thời mà không phải chờ chu kỳ tự làm mới.')}
                       </Typography>
                       <Button 
                         variant="outlined" 
@@ -277,7 +279,7 @@ function Settings() {
                         startIcon={cacheLoading ? <CircularProgress size={16} /> : <CacheIcon />}
                         sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 700, borderColor: '#6c63ff', color: '#6c63ff' }}
                       >
-                        Giải phóng cache
+                        {t('adminPortal.settings.cleanCacheBtn', 'Giải phóng cache')}
                       </Button>
                     </Paper>
                   </Grid>
@@ -291,7 +293,7 @@ function Settings() {
                         <Typography variant="subtitle1" fontWeight={800}>Regen AI DJ Index</Typography>
                       </Stack>
                       <Typography variant="caption" color="text.secondary" sx={{ flexGrow: 1, display: 'block', mb: 3, lineHeight: 1.5 }}>
-                        Đồng bộ lại cơ sở dữ liệu bài hát với mô hình Generative AI để đảm bảo AI DJ của Gemini tạo gợi ý playlist chính xác nhất.
+                        {t('adminPortal.settings.regenAiDesc', 'Đồng bộ lại cơ sở dữ liệu bài hát với mô hình Generative AI để đảm bảo AI DJ của Gemini tạo gợi ý playlist chính xác nhất.')}
                       </Typography>
                       <Button 
                         variant="outlined" 
@@ -300,7 +302,7 @@ function Settings() {
                         startIcon={aiLoading ? <CircularProgress size={16} /> : <AiIcon />}
                         sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 700, borderColor: '#00bcd4', color: '#00bcd4' }}
                       >
-                        Đồng bộ AI DJ
+                        {t('adminPortal.settings.regenAiBtn', 'Đồng bộ AI DJ')}
                       </Button>
                     </Paper>
                   </Grid>
@@ -327,7 +329,7 @@ function Settings() {
                   '&:hover': { bgcolor: '#534bae' }
                 }}
               >
-                Lưu cấu hình
+                {t('adminPortal.settings.saveConfigBtn', 'Lưu cấu hình')}
               </Button>
             </Box>
           </Grid>

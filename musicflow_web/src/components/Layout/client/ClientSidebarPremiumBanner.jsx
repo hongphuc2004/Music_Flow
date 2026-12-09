@@ -17,6 +17,7 @@ import {
   BoltRounded as BoltIcon,
 } from '@mui/icons-material';
 import { useClientPlayer } from './ClientPlayerProvider';
+import { useLanguage } from '../../../context/LanguageContext';
 
 /**
  * ClientSidebarPremiumBanner
@@ -24,6 +25,7 @@ import { useClientPlayer } from './ClientPlayerProvider';
  * Tự động hiển thị khi người dùng Free đang nghe bài hát có isPremium = true.
  */
 export default function ClientSidebarPremiumBanner({ collapsed = false }) {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { currentSong, isPremiumPreview } = useClientPlayer();
   const [dismissedSongId, setDismissedSongId] = useState(null);
@@ -50,7 +52,7 @@ export default function ClientSidebarPremiumBanner({ collapsed = false }) {
   // Trường hợp Sidebar đang thu gọn (collapsed mode)
   if (collapsed) {
     return (
-      <Tooltip title="Tận Hưởng Kho Nhạc Premium (VIP)" placement="right" arrow>
+      <Tooltip title={t('sidebarBanner.tooltip', 'Tận Hưởng Kho Nhạc Premium (VIP)')} placement="right" arrow>
         <Box
           onClick={handleUpgrade}
           sx={{
@@ -189,13 +191,13 @@ export default function ClientSidebarPremiumBanner({ collapsed = false }) {
                   letterSpacing: '0.3px',
                 }}
               >
-                CHỈ TỪ 20K/THÁNG
+                {t('sidebarBanner.priceTag', 'CHỈ TỪ 20K/THÁNG')}
               </Typography>
             </Box>
 
             {/* Icons đặc quyền mini */}
             <Stack direction="row" spacing={0.6} alignItems="center">
-              <Tooltip title="Âm thanh Studio Lossless" arrow placement="top">
+              <Tooltip title={t('sidebarBanner.losslessTip', 'Âm thanh Studio Lossless')} arrow placement="top">
                 <Box
                   sx={{
                     width: 24,
@@ -211,7 +213,7 @@ export default function ClientSidebarPremiumBanner({ collapsed = false }) {
                   <HeadphonesIcon sx={{ fontSize: 13.5 }} />
                 </Box>
               </Tooltip>
-              <Tooltip title="Không bị ngắt quảng cáo" arrow placement="top">
+              <Tooltip title={t('sidebarBanner.noAdsTip', 'Không bị ngắt quảng cáo')} arrow placement="top">
                 <Box
                   sx={{
                     width: 24,
@@ -227,7 +229,7 @@ export default function ClientSidebarPremiumBanner({ collapsed = false }) {
                   <NoAdsIcon sx={{ fontSize: 13.5 }} />
                 </Box>
               </Tooltip>
-              <Tooltip title="Nghe trọn vẹn toàn bộ bài hát VIP" arrow placement="top">
+              <Tooltip title={t('sidebarBanner.vipTip', 'Nghe trọn vẹn toàn bộ bài hát VIP')} arrow placement="top">
                 <Box
                   sx={{
                     width: 24,
@@ -266,7 +268,7 @@ export default function ClientSidebarPremiumBanner({ collapsed = false }) {
               lineHeight: 1.35,
             }}
           >
-            Tận Hưởng Kho Nhạc Premium
+            {t('sidebarBanner.title', 'Tận Hưởng Kho Nhạc Premium')}
           </Typography>
 
           <Typography
@@ -279,7 +281,7 @@ export default function ClientSidebarPremiumBanner({ collapsed = false }) {
               lineHeight: 1.45,
             }}
           >
-            Mở khóa nghe trọn vẹn bài hát VIP, chất lượng Studio và không giới hạn.
+            {t('sidebarBanner.desc', 'Mở khóa nghe trọn vẹn bài hát VIP, chất lượng Studio và không giới hạn.')}
           </Typography>
 
           {/* Hàng 2 nút: [ĐỂ SAU] và [NÂNG CẤP] */}
@@ -309,7 +311,7 @@ export default function ClientSidebarPremiumBanner({ collapsed = false }) {
                 },
               }}
             >
-              Để sau
+              {t('sidebarBanner.later', 'Để sau')}
             </Button>
 
             <Button
@@ -335,7 +337,7 @@ export default function ClientSidebarPremiumBanner({ collapsed = false }) {
                 },
               }}
             >
-              Nâng cấp
+              {t('sidebarBanner.upgrade', 'Nâng cấp')}
             </Button>
           </Stack>
         </Box>

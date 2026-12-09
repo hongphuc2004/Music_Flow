@@ -7,6 +7,7 @@ import '../../../data/services/auth_service.dart';
 import '../../../data/services/play_history_service.dart';
 import '../login/login_screen.dart';
 import '../../../core/theme/theme_service.dart';
+import '../../../core/services/language_service.dart';
 import 'edit_profile_screen.dart';
 import '../premium/premium_screen.dart';
 import '../../../core/services/app_settings_service.dart';
@@ -336,24 +337,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  _buildSectionHeader('Giao diện'),
+                  _buildSectionHeader(LanguageService().tr('settings.appearance')),
                   _buildGroupContainer(
                     children: [
                       _buildSwitchTile(
                         icon: Icons.dark_mode_outlined,
-                        title: 'Chế độ tối',
-                        subtitle: 'Sử dụng giao diện màu tối cho ứng dụng',
+                        title: LanguageService().tr('settings.darkMode'),
+                        subtitle: LanguageService().tr('settings.darkModeSub'),
                         value: ThemeService().isDarkMode,
                         onChanged: (value) {
                           ThemeService().toggleTheme(value);
                           setState(() {});
                         },
                       ),
+                      const Divider(height: 1, indent: 56),
+                      _buildActionTile(
+                        icon: Icons.language_rounded,
+                        title: LanguageService().tr('settings.language'),
+                        subtitle: LanguageService().isEnglish ? 'English' : 'Tiếng Việt',
+                        onTap: () async {
+                          final next = LanguageService().isEnglish ? 'vi' : 'en';
+                          await LanguageService().setLanguage(next);
+                          if (mounted) setState(() {});
+                        },
+                      ),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  _buildSectionHeader('Khác'),
+                  _buildSectionHeader(LanguageService().tr('settings.other')),
                   _buildGroupContainer(
                     children: [
                       _buildActionTile(

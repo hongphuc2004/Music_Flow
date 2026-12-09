@@ -55,28 +55,31 @@ import ArtistLayout from '../../components/Layout/artist/ArtistLayout';
 import { clientPlansApi, clientSubscriptionApi } from '../../services/client.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import { syncArtistSession } from '../../utils/artistSession';
+import { useLanguage } from '../../context/LanguageContext';
 
-const FAQ_ITEMS = [
+const getFaqItems = (t) => [
   {
-    q: 'Gói Artist Studio Pro có tự động trừ tiền gia hạn không?',
-    a: 'Không. MusicFlow không tự động trừ tiền định kỳ. Khi gói sắp hết hạn, hệ thống sẽ gửi thông báo nhắc nhở để bạn chủ động gia hạn nếu tiếp tục có nhu cầu.',
+    q: t('artistPortal.pro.faq1Q', 'Gói Artist Studio Pro có tự động trừ tiền gia hạn không?'),
+    a: t('artistPortal.pro.faq1A', 'Không. MusicFlow không tự động trừ tiền định kỳ. Khi gói sắp hết hạn, hệ thống sẽ gửi thông báo nhắc nhở để bạn chủ động gia hạn nếu tiếp tục có nhu cầu.'),
   },
   {
-    q: 'Nếu gói Pro hết hạn, các bài hát dung lượng lớn đã đăng tải có bị xóa không?',
-    a: 'Hoàn toàn không! Mọi tác phẩm âm nhạc bạn đã phát hành trong thời gian hoạt động gói Pro sẽ được bảo toàn nguyên vẹn 100% trên hệ thống. Giới hạn 50MB chỉ áp dụng khi bạn upload bài hát mới sau khi gói hết hạn.',
+    q: t('artistPortal.pro.faq2Q', 'Nếu gói Pro hết hạn, các bài hát dung lượng lớn đã đăng tải có bị xóa không?'),
+    a: t('artistPortal.pro.faq2A', 'Hoàn toàn không! Mọi tác phẩm âm nhạc bạn đã phát hành trong thời gian hoạt động gói Pro sẽ được bảo toàn nguyên vẹn 100% trên hệ thống. Giới hạn 50MB chỉ áp dụng khi bạn upload bài hát mới sau khi gói hết hạn.'),
   },
   {
-    q: 'Huy hiệu PRO sẽ hiển thị ở đâu trên MusicFlow?',
-    a: 'Huy hiệu PRO màu vàng hổ phách nổi bật sẽ xuất hiện ngay cạnh tên nghệ sĩ trên Hồ sơ cá nhân (Artist Profile), trang bài hát, bảng xếp hạng và thanh tìm kiếm toàn hệ thống Web & Mobile.',
+    q: t('artistPortal.pro.faq3Q', 'Huy hiệu PRO sẽ hiển thị ở đâu trên MusicFlow?'),
+    a: t('artistPortal.pro.faq3A', 'Huy hiệu PRO màu vàng hổ phách nổi bật sẽ xuất hiện ngay cạnh tên nghệ sĩ trên Hồ sơ cá nhân (Artist Profile), trang bài hát, bảng xếp hạng và thanh tìm kiếm toàn hệ thống Web & Mobile.'),
   },
   {
-    q: 'Tôi có thể thanh toán qua những phương thức nào?',
-    a: 'Hệ thống tích hợp cổng thanh toán VNPay hỗ trợ đa dạng: Quét mã VNPAY-QR qua ứng dụng ngân hàng, thẻ ATM nội địa tất cả ngân hàng, và thẻ quốc tế Visa / MasterCard.',
+    q: t('artistPortal.pro.faq4Q', 'Tôi có thể thanh toán qua những phương thức nào?'),
+    a: t('artistPortal.pro.faq4A', 'Hệ thống tích hợp cổng thanh toán VNPay hỗ trợ đa dạng: Quét mã VNPAY-QR qua ứng dụng ngân hàng, thẻ ATM nội địa tất cả ngân hàng, và thẻ quốc tế Visa / MasterCard.'),
   },
 ];
 
 function ArtistPro() {
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
+  const faqItems = getFaqItems(t);
   const [proPlan, setProPlan] = useState(null);
   const [activeSub, setActiveSub] = useState(null);
   const [history, setHistory] = useState([]);
@@ -86,7 +89,7 @@ function ArtistPro() {
   const [submitting, setSubmitting] = useState(false);
 
   // Artist session info for VIP pass
-  const artistName = localStorage.getItem('artistName') || 'Nghệ sĩ MusicFlow';
+  const artistName = localStorage.getItem('artistName') || t('artistPortal.pro.defaultArtistName', 'Nghệ sĩ MusicFlow');
   const artistAvatar = localStorage.getItem('artistAvatar') || '';
   const artistEmail = localStorage.getItem('artistEmail') || '';
 
@@ -123,13 +126,13 @@ function ArtistPro() {
       console.error('Fetch Artist Pro data error:', err);
       showToast({
         severity: 'error',
-        title: 'Lỗi tải dữ liệu',
-        message: err.response?.data?.message || 'Không thể tải thông tin gói cước.',
+        title: t('artistPortal.pro.loadErrorTitle', 'Lỗi tải dữ liệu'),
+        message: err.response?.data?.message || t('artistPortal.pro.loadErrorMessage', 'Không thể tải thông tin gói cước.'),
       });
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, [showToast, t]);
 
   useEffect(() => {
     fetchData();
@@ -149,8 +152,8 @@ function ArtistPro() {
     navigator.clipboard?.writeText(ref);
     showToast({
       severity: 'success',
-      title: 'Đã sao chép',
-      message: `Đã sao chép mã giao dịch: ${ref}`,
+      title: t('artistPortal.pro.copiedTitle', 'Đã sao chép'),
+      message: t('artistPortal.pro.copiedRefMessage', { defaultValue: 'Đã sao chép mã giao dịch: {{ref}}', ref }),
     });
   };
 
@@ -167,12 +170,12 @@ function ArtistPro() {
         if (res.data?.paymentUrl) {
           showToast({
             severity: 'info',
-            title: 'Chuyển hướng VNPay',
-            message: 'Đang chuyển đến cổng thanh toán VNPay Sandbox...',
+            title: t('artistPortal.pro.vnpayRedirectTitle', 'Chuyển hướng VNPay'),
+            message: t('artistPortal.pro.vnpayRedirectMessage', 'Đang chuyển đến cổng thanh toán VNPay Sandbox...'),
           });
           window.location.href = res.data.paymentUrl;
         } else {
-          throw new Error('Không nhận được liên kết thanh toán từ VNPay');
+          throw new Error(t('artistPortal.pro.vnpayMissingUrl', 'Không nhận được liên kết thanh toán từ VNPay'));
         }
       } else {
         // Mock payment confirmation
@@ -181,8 +184,8 @@ function ArtistPro() {
         if (confirmRes.data?.success) {
           showToast({
             severity: 'success',
-            title: 'Thành công',
-            message: 'Đã nâng cấp Artist Studio Pro (Giao dịch Mock)!',
+            title: t('artistPortal.pro.successTitle', 'Thành công'),
+            message: t('artistPortal.pro.mockUpgradeSuccess', 'Đã nâng cấp Artist Studio Pro (Giao dịch Mock)!'),
           });
           if (confirmRes.data.data?.artist) {
             syncArtistSession(confirmRes.data.data.artist);
@@ -195,8 +198,8 @@ function ArtistPro() {
       console.error('Checkout error:', err);
       showToast({
         severity: 'error',
-        title: 'Thanh toán thất bại',
-        message: err.response?.data?.message || err.message || 'Lỗi xử lý giao dịch',
+        title: t('artistPortal.pro.checkoutFailedTitle', 'Thanh toán thất bại'),
+        message: err.response?.data?.message || err.message || t('artistPortal.pro.checkoutFailedMessage', 'Lỗi xử lý giao dịch'),
       });
     } finally {
       setSubmitting(false);
@@ -301,15 +304,15 @@ function ArtistPro() {
                   <Stack direction="row" justifyContent="space-between" alignItems="center">
                     <Box>
                       <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.6)', display: 'block', fontSize: '0.7rem' }}>
-                        THỜI HẠN GÓI PRO
+                        {t('artistPortal.pro.proExpiryLabel', 'THỜI HẠN GÓI PRO')}
                       </Typography>
                       <Typography variant="body2" fontWeight={800} color="#fbbf24">
-                        {new Date(activeSub.endDate).toLocaleDateString('vi-VN')} ({daysRemaining} ngày)
+                        {new Date(activeSub.endDate).toLocaleDateString('vi-VN')} ({daysRemaining} {t('artistPortal.pro.daysUnit', 'ngày')})
                       </Typography>
                     </Box>
                     <Box sx={{ textAlign: 'right' }}>
                       <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.6)', display: 'block', fontSize: '0.7rem' }}>
-                        TRẠNG THÁI
+                        {t('artistPortal.pro.statusLabel', 'TRẠNG THÁI')}
                       </Typography>
                       <Chip
                         label="ACTIVE VIP"
@@ -335,11 +338,11 @@ function ArtistPro() {
                     <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 1 }}>
                       <CheckIcon sx={{ color: '#4ade80', fontSize: 24 }} />
                       <Typography variant="h5" fontWeight={900} sx={{ letterSpacing: '-0.3px' }}>
-                        Không Gian Studio Pro Đang Kích Hoạt
+                        {t('artistPortal.pro.activeBannerTitle', 'Không Gian Studio Pro Đang Kích Hoạt')}
                       </Typography>
                     </Stack>
                     <Typography variant="body1" sx={{ color: 'rgba(255, 255, 255, 0.75)', lineHeight: 1.7 }}>
-                      Tài khoản của bạn đang sở hữu toàn bộ quyền năng cao cấp nhất dành cho nhà sản xuất: Hạn mức Trợ lý AI tăng lên 70 yêu cầu/ngày, lưu trữ 5GB và xuất bản âm thanh chất lượng tối đa 150MB.
+                      {t('artistPortal.pro.activeBannerDesc', 'Tài khoản của bạn đang sở hữu toàn bộ quyền năng cao cấp nhất dành cho nhà sản xuất: Hạn mức Trợ lý AI tăng lên 20 yêu cầu/ngày, lưu trữ 5GB và xuất bản âm thanh chất lượng tối đa 150MB.')}
                     </Typography>
                   </Box>
 
@@ -347,10 +350,10 @@ function ArtistPro() {
                   <Box sx={{ p: 2, borderRadius: 2.5, bgcolor: 'rgba(255, 255, 255, 0.04)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
                     <Stack direction="row" justifyContent="space-between" sx={{ mb: 1 }}>
                       <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.7)', fontWeight: 700 }}>
-                        Chu kỳ sử dụng hiện tại
+                        {t('artistPortal.pro.currentCycle', 'Chu kỳ sử dụng hiện tại')}
                       </Typography>
                       <Typography variant="caption" sx={{ color: '#fbbf24', fontWeight: 800 }}>
-                        Còn lại {daysRemaining} ngày
+                        {t('artistPortal.pro.daysRemaining', { defaultValue: 'Còn lại {{days}} ngày', days: daysRemaining })}
                       </Typography>
                     </Stack>
                     <LinearProgress
@@ -385,10 +388,10 @@ function ArtistPro() {
                         '&:hover': { background: 'linear-gradient(135deg, #d97706, #b45309)' },
                       }}
                     >
-                      Gia hạn thêm 30 ngày ({proPlan?.price ? `${Number(proPlan.price).toLocaleString('vi-VN')} đ` : '79.000 đ'})
+                      {t('artistPortal.pro.extend30Days', { defaultValue: 'Gia hạn thêm 30 ngày ({{price}})', price: proPlan?.price ? `${Number(proPlan.price).toLocaleString('vi-VN')} đ` : '79.000 đ' })}
                     </Button>
                     <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.55)' }}>
-                      Thời hạn mới sẽ được tự động cộng dồn tiếp tục.
+                      {t('artistPortal.pro.extendNote', 'Thời hạn mới sẽ được tự động cộng dồn tiếp tục.')}
                     </Typography>
                   </Stack>
                 </Stack>
@@ -456,7 +459,7 @@ function ArtistPro() {
                       }}
                     />
                     <Chip
-                      label="ĐẶC QUYỀN SẢN XUẤT"
+                      label={t('artistPortal.pro.productionPerksBadge', 'ĐẶC QUYỀN SẢN XUẤT')}
                       size="small"
                       sx={{
                         bgcolor: 'rgba(255, 255, 255, 0.1)',
@@ -468,17 +471,17 @@ function ArtistPro() {
                   </Stack>
 
                   <Typography variant="h3" fontWeight={950} sx={{ mb: 2, letterSpacing: '-1px', fontSize: { xs: '1.9rem', sm: '2.4rem', lg: '2.8rem' }, lineHeight: 1.2 }}>
-                    Biến Studio Của Bạn Thành Cỗ Máy Sáng Tác Toàn Năng
+                    {t('artistPortal.pro.heroTitle', 'Biến Studio Của Bạn Thành Cỗ Máy Sáng Tác Toàn Năng')}
                   </Typography>
 
                   <Typography variant="body1" sx={{ color: 'rgba(255, 255, 255, 0.8)', lineHeight: 1.7, fontSize: { xs: '0.95rem', sm: '1.05rem' }, mb: 3 }}>
-                    Gói tài nguyên tối thượng độc quyền dành riêng cho Nghệ sĩ: Nâng cấp Trợ lý AI Studio lên <strong>70 yêu cầu/ngày</strong>, đăng tải bản master dung lượng cao tới <strong>150MB</strong>, kho lưu trữ <strong>5GB</strong> và sở hữu <strong>Huy hiệu PRO</strong> khẳng định thương hiệu.
+                    {t('artistPortal.pro.heroDesc', 'Gói tài nguyên tối thượng độc quyền dành riêng cho Nghệ sĩ: Nâng cấp Trợ lý AI Studio lên 20 yêu cầu/ngày, đăng tải bản master dung lượng cao tới 150MB, kho lưu trữ 5GB và sở hữu Huy hiệu PRO khẳng định thương hiệu.')}
                   </Typography>
 
                   {/* Micro Highlights Pill */}
                   <Stack direction="row" spacing={1.5} flexWrap="wrap" sx={{ gap: 1.2 }}>
                     {[
-                      { label: '70 AI Prompts / ngày', icon: <SparklesIcon sx={{ fontSize: 16, color: '#f59e0b' }} /> },
+                      { label: t('artistPortal.pro.pillPrompts', '20 AI Prompts / ngày'), icon: <SparklesIcon sx={{ fontSize: 16, color: '#f59e0b' }} /> },
                       { label: '150MB Lossless Audio', icon: <UploadIcon sx={{ fontSize: 16, color: '#06b6d4' }} /> },
                       { label: '5GB Cloud Storage', icon: <StorageIcon sx={{ fontSize: 16, color: '#10b981' }} /> },
                       { label: 'PRO Golden Badge', icon: <ProIcon sx={{ fontSize: 16, color: '#ef4444' }} /> },
@@ -520,18 +523,18 @@ function ArtistPro() {
                   }}
                 >
                   <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.65)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px' }}>
-                    Chi phí đầu tư Studio
+                    {t('artistPortal.pro.pricingLabel', 'Chi phí đầu tư Studio')}
                   </Typography>
                   <Box sx={{ my: 1.5 }}>
                     <Typography variant="h3" fontWeight={950} color="#f59e0b" sx={{ display: 'inline', letterSpacing: '-1px' }}>
                       {proPlan?.price ? `${Number(proPlan.price).toLocaleString('vi-VN')} đ` : '79.000 đ'}
                     </Typography>
                     <Typography variant="caption" color="rgba(255, 255, 255, 0.6)" sx={{ ml: 0.75 }}>
-                      / 30 ngày
+                      {t('artistPortal.pro.per30Days', '/ 30 ngày')}
                     </Typography>
                   </Box>
                   <Typography variant="caption" sx={{ display: 'block', color: 'rgba(255, 255, 255, 0.55)', mb: 2.5 }}>
-                    Chỉ ~{proPlan?.price ? `${Math.round(proPlan.price / 30).toLocaleString('vi-VN')} đ` : '2.600 đ'} / ngày • Không ràng buộc tự gia hạn
+                    {t('artistPortal.pro.pricePerDayNote', { defaultValue: 'Chỉ ~{{price}} / ngày • Không ràng buộc tự gia hạn', price: proPlan?.price ? `${Math.round(proPlan.price / 30).toLocaleString('vi-VN')} đ` : '2.600 đ' })}
                   </Typography>
 
                   <Button
@@ -556,7 +559,7 @@ function ArtistPro() {
                       transition: 'all 0.25s ease',
                     }}
                   >
-                    Nâng Cấp Studio Pro
+                    {t('artistPortal.pro.upgradeBtn', 'Nâng Cấp Studio Pro')}
                   </Button>
                 </Paper>
               </Grid>
@@ -580,7 +583,7 @@ function ArtistPro() {
                   CORE ADVANTAGES
                 </Typography>
                 <Typography variant="h5" fontWeight={900} sx={{ mt: 0.25, letterSpacing: '-0.3px' }}>
-                  4 Đặc Quyền Vượt Trội Của Studio Pro
+                  {t('artistPortal.pro.bentoHeading', '4 Đặc Quyền Vượt Trội Của Studio Pro')}
                 </Typography>
               </Box>
 
@@ -614,15 +617,15 @@ function ArtistPro() {
                         <SparklesIcon sx={{ fontSize: 26 }} />
                       </Box>
                       <Typography variant="subtitle1" fontWeight={850} sx={{ mb: 1 }}>
-                        Trợ Lý AI Studio 70x
+                        {t('artistPortal.pro.bento1Title', 'Trợ Lý AI Studio 20x')}
                       </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-                        Được cấp <strong>70 lượt yêu cầu/24h</strong> (thay vì 10 lượt). Mô hình Gemini thế hệ mới giúp gợi ý giai điệu, sáng tác lyrics và cố vấn chiến lược marketing bài hát.
+                        {t('artistPortal.pro.bento1Desc', 'Được cấp 20 lượt yêu cầu/ngày (thay vì 5 lượt). Mô hình Gemini thế hệ mới giúp gợi ý giai điệu, sáng tác lyrics và cố vấn chiến lược marketing bài hát.')}
                       </Typography>
                     </Box>
                     <Box sx={{ mt: 2.5, pt: 1.5, borderTop: '1px dashed', borderColor: 'divider' }}>
                       <Typography variant="caption" sx={{ color: '#f59e0b', fontWeight: 800 }}>
-                        +600% Hạn mức sáng tác
+                        {t('artistPortal.pro.bento1Footer', '+300% Hạn mức sáng tác')}
                       </Typography>
                     </Box>
                   </Paper>
@@ -657,15 +660,15 @@ function ArtistPro() {
                         <UploadIcon sx={{ fontSize: 26 }} />
                       </Box>
                       <Typography variant="subtitle1" fontWeight={850} sx={{ mb: 1 }}>
-                        Tải Lên Tối Đa 150MB
+                        {t('artistPortal.pro.bento2Title', 'Tải Lên Tối Đa 150MB')}
                       </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-                        Phá bỏ giới hạn 50MB. Thoải mái phát hành các bản thu Master âm thanh độ phân giải cao chuẩn <strong>WAV / FLAC 24-bit</strong> nguyên bản không nén méo tiếng.
+                        {t('artistPortal.pro.bento2Desc', 'Phá bỏ giới hạn 50MB. Thoải mái phát hành các bản thu Master âm thanh độ phân giải cao chuẩn WAV / FLAC 24-bit nguyên bản không nén méo tiếng.')}
                       </Typography>
                     </Box>
                     <Box sx={{ mt: 2.5, pt: 1.5, borderTop: '1px dashed', borderColor: 'divider' }}>
                       <Typography variant="caption" sx={{ color: '#06b6d4', fontWeight: 800 }}>
-                        Chuẩn Hi-Res Lossless
+                        {t('artistPortal.pro.bento2Footer', 'Chuẩn Hi-Res Lossless')}
                       </Typography>
                     </Box>
                   </Paper>
@@ -700,15 +703,15 @@ function ArtistPro() {
                         <StorageIcon sx={{ fontSize: 26 }} />
                       </Box>
                       <Typography variant="subtitle1" fontWeight={850} sx={{ mb: 1 }}>
-                        Kho Đám Mây 5GB
+                        {t('artistPortal.pro.bento3Title', 'Kho Đám Mây 5GB')}
                       </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-                        Mở rộng dung lượng lưu trữ lên tới <strong>5.120 MB (5GB)</strong> so với 500MB ban đầu. Tự do lưu trữ hàng trăm ca khúc và album hoàn chỉnh an toàn tuyệt đối.
+                        {t('artistPortal.pro.bento3Desc', 'Mở rộng dung lượng lưu trữ lên tới 5.120 MB (5GB) so với 500MB ban đầu. Tự do lưu trữ hàng trăm ca khúc và album hoàn chỉnh an toàn tuyệt đối.')}
                       </Typography>
                     </Box>
                     <Box sx={{ mt: 2.5, pt: 1.5, borderTop: '1px dashed', borderColor: 'divider' }}>
                       <Typography variant="caption" sx={{ color: '#10b981', fontWeight: 800 }}>
-                        Dung lượng gấp 10 lần
+                        {t('artistPortal.pro.bento3Footer', 'Dung lượng gấp 10 lần')}
                       </Typography>
                     </Box>
                   </Paper>
@@ -743,15 +746,15 @@ function ArtistPro() {
                         <DiamondIcon sx={{ fontSize: 26 }} />
                       </Box>
                       <Typography variant="subtitle1" fontWeight={850} sx={{ mb: 1 }}>
-                        Huy Hiệu PRO Độc Quyền
+                        {t('artistPortal.pro.bento4Title', 'Huy Hiệu PRO Độc Quyền')}
                       </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-                        Gắn huy hiệu <strong>PRO</strong> sắc vàng hổ phách sang trọng cạnh tên của bạn trên mọi sản phẩm, nâng tầm uy tín cá nhân và thu hút thêm lượng người theo dõi mới.
+                        {t('artistPortal.pro.bento4Desc', 'Gắn huy hiệu PRO sắc vàng hổ phách sang trọng cạnh tên của bạn trên mọi sản phẩm, nâng tầm uy tín cá nhân và thu hút thêm lượng người theo dõi mới.')}
                       </Typography>
                     </Box>
                     <Box sx={{ mt: 2.5, pt: 1.5, borderTop: '1px dashed', borderColor: 'divider' }}>
                       <Typography variant="caption" sx={{ color: '#ef4444', fontWeight: 800 }}>
-                        Nhận diện Creator VIP
+                        {t('artistPortal.pro.bento4Footer', 'Nhận diện Creator VIP')}
                       </Typography>
                     </Box>
                   </Paper>
@@ -800,7 +803,7 @@ function ArtistPro() {
                     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
                       <Chip
                         icon={<StarIcon sx={{ fontSize: 15, color: '#f59e0b !important' }} />}
-                        label="GÓI ĐỀ XUẤT CHO NGHỆ SĨ"
+                        label={t('artistPortal.pro.recommendedBadge', 'GÓI ĐỀ XUẤT CHO NGHỆ SĨ')}
                         size="small"
                         sx={{
                           fontWeight: 850,
@@ -811,7 +814,7 @@ function ArtistPro() {
                         }}
                       />
                       <Chip
-                        label="30 NGÀY"
+                        label={t('artistPortal.pro.duration30Days', '30 NGÀY')}
                         size="small"
                         sx={{ fontWeight: 800, bgcolor: 'action.hover' }}
                       />
@@ -822,7 +825,7 @@ function ArtistPro() {
                     </Typography>
 
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
-                      Bộ công cụ hoàn hảo dành cho nghệ sĩ độc lập, ban nhạc và nhà sản xuất muốn mở rộng tầm ảnh hưởng.
+                      {t('artistPortal.pro.planDescription', 'Bộ công cụ hoàn hảo dành cho nghệ sĩ độc lập, ban nhạc và nhà sản xuất muốn mở rộng tầm ảnh hưởng.')}
                     </Typography>
 
                     <Box sx={{ mb: 3, p: 2, borderRadius: 2.5, bgcolor: 'action.hover' }}>
@@ -830,25 +833,25 @@ function ArtistPro() {
                         {proPlan?.price ? `${Number(proPlan.price).toLocaleString('vi-VN')} đ` : '79.000 đ'}
                       </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ display: 'inline', ml: 1, fontWeight: 600 }}>
-                        / chu kỳ 30 ngày
+                        {t('artistPortal.pro.per30DayCycle', '/ chu kỳ 30 ngày')}
                       </Typography>
                       <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mt: 0.5 }}>
-                        Tương đương ~{proPlan?.price ? `${Math.round(proPlan.price / 30).toLocaleString('vi-VN')} đ` : '2.600 đ'} / ngày (Đã bao gồm VAT)
+                        {t('artistPortal.pro.dailyEquivalentVat', { defaultValue: 'Tương đương ~{{price}} / ngày (Đã bao gồm VAT)', price: proPlan?.price ? `${Math.round(proPlan.price / 30).toLocaleString('vi-VN')} đ` : '2.600 đ' })}
                       </Typography>
                     </Box>
 
                     <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', mb: 2 }}>
-                      Tất cả đặc quyền bao gồm:
+                      {t('artistPortal.pro.allPerksIncluded', 'Tất cả đặc quyền bao gồm:')}
                     </Typography>
 
                     <Stack spacing={1.75} sx={{ mb: 3.5 }}>
                       {[
-                        { text: '70 lượt tương tác Trợ lý AI Studio mỗi 24h', icon: <SparklesIcon sx={{ color: '#f59e0b', fontSize: 19 }} /> },
-                        { text: 'Đăng tải bản ghi âm tối đa 150MB / bài hát', icon: <UploadIcon sx={{ color: '#06b6d4', fontSize: 19 }} /> },
-                        { text: 'Mở rộng kho lưu trữ đám mây Studio lên 5GB', icon: <StorageIcon sx={{ color: '#10b981', fontSize: 19 }} /> },
-                        { text: 'Huy hiệu PRO ánh kim trên hồ sơ & bài hát', icon: <ProIcon sx={{ color: '#ef4444', fontSize: 19 }} /> },
-                        { text: 'Ưu tiên băng thông AI phản hồi siêu tốc', icon: <SpeedIcon sx={{ color: '#8b5cf6', fontSize: 19 }} /> },
-                        { text: 'Hỗ trợ kỹ thuật ưu tiên 24/7 từ MusicFlow', icon: <ShieldIcon sx={{ color: '#3b82f6', fontSize: 19 }} /> },
+                        { text: t('artistPortal.pro.perk1', '20 lượt tương tác Trợ lý AI Studio mỗi ngày'), icon: <SparklesIcon sx={{ color: '#f59e0b', fontSize: 19 }} /> },
+                        { text: t('artistPortal.pro.perk2', 'Đăng tải bản ghi âm tối đa 150MB / bài hát'), icon: <UploadIcon sx={{ color: '#06b6d4', fontSize: 19 }} /> },
+                        { text: t('artistPortal.pro.perk3', 'Mở rộng kho lưu trữ đám mây Studio lên 5GB'), icon: <StorageIcon sx={{ color: '#10b981', fontSize: 19 }} /> },
+                        { text: t('artistPortal.pro.perk4', 'Huy hiệu PRO ánh kim trên hồ sơ & bài hát'), icon: <ProIcon sx={{ color: '#ef4444', fontSize: 19 }} /> },
+                        { text: t('artistPortal.pro.perk5', 'Ưu tiên băng thông AI phản hồi siêu tốc'), icon: <SpeedIcon sx={{ color: '#8b5cf6', fontSize: 19 }} /> },
+                        { text: t('artistPortal.pro.perk6', 'Hỗ trợ kỹ thuật ưu tiên 24/7 từ MusicFlow'), icon: <ShieldIcon sx={{ color: '#3b82f6', fontSize: 19 }} /> },
                       ].map((item, i) => (
                         <Stack key={i} direction="row" spacing={1.5} alignItems="center">
                           {item.icon}
@@ -880,12 +883,12 @@ function ArtistPro() {
                         },
                       }}
                     >
-                      {isProActive ? 'Gia Hạn Gói Studio Pro' : 'Nâng Cấp Ngay Hôm Nay'}
+                      {isProActive ? t('artistPortal.pro.renewPlanBtn', 'Gia Hạn Gói Studio Pro') : t('artistPortal.pro.upgradeTodayBtn', 'Nâng Cấp Ngay Hôm Nay')}
                     </Button>
                     <Stack direction="row" spacing={1} justifyContent="center" alignItems="center" sx={{ mt: 1.5 }}>
                       <LockIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
                       <Typography variant="caption" color="text.secondary">
-                        Thanh toán bảo mật mã hóa qua VNPay
+                        {t('artistPortal.pro.vnpayEncryptedNote', 'Thanh toán bảo mật mã hóa qua VNPay')}
                       </Typography>
                     </Stack>
                   </Box>
@@ -912,41 +915,41 @@ function ArtistPro() {
                     <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 1 }}>
                       <WaveformIcon sx={{ color: '#6c63ff', fontSize: 24 }} />
                       <Typography variant="h6" fontWeight={850}>
-                        Bảng So Sánh Quyền Lợi Nghệ Sĩ
+                        {t('artistPortal.pro.comparisonTitle', 'Bảng So Sánh Quyền Lợi Nghệ Sĩ')}
                       </Typography>
                     </Stack>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
-                      Xem nhanh sự khác biệt giữa tài khoản Artist tiêu chuẩn và đặc quyền mở rộng của Studio Pro.
+                      {t('artistPortal.pro.comparisonSubtitle', 'Xem nhanh sự khác biệt giữa tài khoản Artist tiêu chuẩn và đặc quyền mở rộng của Studio Pro.')}
                     </Typography>
 
                     <TableContainer sx={{ borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
                       <Table size="medium">
                         <TableHead sx={{ bgcolor: 'action.hover' }}>
                           <TableRow>
-                            <TableCell sx={{ fontWeight: 800, fontSize: '0.88rem' }}>Tính năng & Tài nguyên</TableCell>
-                            <TableCell align="center" sx={{ fontWeight: 800, fontSize: '0.88rem', color: 'text.secondary' }}>Artist Tiêu chuẩn</TableCell>
+                            <TableCell sx={{ fontWeight: 800, fontSize: '0.88rem' }}>{t('artistPortal.pro.colFeature', 'Tính năng & Tài nguyên')}</TableCell>
+                            <TableCell align="center" sx={{ fontWeight: 800, fontSize: '0.88rem', color: 'text.secondary' }}>{t('artistPortal.pro.colStandard', 'Artist Tiêu chuẩn')}</TableCell>
                             <TableCell align="center" sx={{ fontWeight: 900, fontSize: '0.88rem', color: '#f59e0b' }}>Artist Studio Pro</TableCell>
                           </TableRow>
                         </TableHead>
                         <TableBody>
                           <TableRow hover>
                             <TableCell sx={{ fontWeight: 650 }}>
-                              Lượt dùng Trợ lý AI Studio
+                              {t('artistPortal.pro.rowAiUsage', 'Lượt dùng Trợ lý AI Studio')}
                               <Typography variant="caption" color="text.secondary" display="block">
-                                Phân tích nhạc & viết lyrics
+                                {t('artistPortal.pro.rowAiUsageSub', 'Phân tích nhạc & viết lyrics')}
                               </Typography>
                             </TableCell>
-                            <TableCell align="center" sx={{ color: 'text.secondary' }}>10 req / 24h</TableCell>
+                            <TableCell align="center" sx={{ color: 'text.secondary' }}>{t('artistPortal.pro.val5ReqDay', '5 req / ngày')}</TableCell>
                             <TableCell align="center" sx={{ fontWeight: 800, color: '#f59e0b' }}>
-                              70 req / 24h
+                              {t('artistPortal.pro.val20ReqDay', '20 req / ngày')}
                             </TableCell>
                           </TableRow>
 
                           <TableRow hover>
                             <TableCell sx={{ fontWeight: 650 }}>
-                              Dung lượng tối đa mỗi bài hát
+                              {t('artistPortal.pro.rowMaxFileSize', 'Dung lượng tối đa mỗi bài hát')}
                               <Typography variant="caption" color="text.secondary" display="block">
-                                Chuẩn tệp tải lên hệ thống
+                                {t('artistPortal.pro.rowMaxFileSizeSub', 'Chuẩn tệp tải lên hệ thống')}
                               </Typography>
                             </TableCell>
                             <TableCell align="center" sx={{ color: 'text.secondary' }}>50 MB</TableCell>
@@ -957,9 +960,9 @@ function ArtistPro() {
 
                           <TableRow hover>
                             <TableCell sx={{ fontWeight: 650 }}>
-                              Tổng kho lưu trữ Studio
+                              {t('artistPortal.pro.rowTotalStorage', 'Tổng kho lưu trữ Studio')}
                               <Typography variant="caption" color="text.secondary" display="block">
-                                Đám mây bảo toàn file gốc
+                                {t('artistPortal.pro.rowTotalStorageSub', 'Đám mây bảo toàn file gốc')}
                               </Typography>
                             </TableCell>
                             <TableCell align="center" sx={{ color: 'text.secondary' }}>500 MB</TableCell>
@@ -970,9 +973,9 @@ function ArtistPro() {
 
                           <TableRow hover>
                             <TableCell sx={{ fontWeight: 650 }}>
-                              Huy hiệu trên Hồ sơ cá nhân
+                              {t('artistPortal.pro.rowProfileBadge', 'Huy hiệu trên Hồ sơ cá nhân')}
                               <Typography variant="caption" color="text.secondary" display="block">
-                                Khẳng định vị thế chuyên nghiệp
+                                {t('artistPortal.pro.rowProfileBadgeSub', 'Khẳng định vị thế chuyên nghiệp')}
                               </Typography>
                             </TableCell>
                             <TableCell align="center" sx={{ color: 'text.secondary' }}>-</TableCell>
@@ -993,24 +996,24 @@ function ArtistPro() {
 
                           <TableRow hover>
                             <TableCell sx={{ fontWeight: 650 }}>
-                              Tốc độ xử lý AI Studio
+                              {t('artistPortal.pro.rowAiSpeed', 'Tốc độ xử lý AI Studio')}
                               <Typography variant="caption" color="text.secondary" display="block">
-                                Ưu tiên luồng máy chủ xử lý
+                                {t('artistPortal.pro.rowAiSpeedSub', 'Ưu tiên luồng máy chủ xử lý')}
                               </Typography>
                             </TableCell>
-                            <TableCell align="center" sx={{ color: 'text.secondary' }}>Tiêu chuẩn</TableCell>
+                            <TableCell align="center" sx={{ color: 'text.secondary' }}>{t('artistPortal.pro.valStandard', 'Tiêu chuẩn')}</TableCell>
                             <TableCell align="center" sx={{ fontWeight: 800, color: '#f59e0b' }}>
-                              Ưu tiên cao nhất
+                              {t('artistPortal.pro.valHighestPriority', 'Ưu tiên cao nhất')}
                             </TableCell>
                           </TableRow>
 
                           <TableRow hover>
                             <TableCell sx={{ fontWeight: 650 }}>
-                              Hỗ trợ kỹ thuật Creator
+                              {t('artistPortal.pro.rowSupport', 'Hỗ trợ kỹ thuật Creator')}
                             </TableCell>
-                            <TableCell align="center" sx={{ color: 'text.secondary' }}>Cộng đồng</TableCell>
+                            <TableCell align="center" sx={{ color: 'text.secondary' }}>{t('artistPortal.pro.valCommunity', 'Cộng đồng')}</TableCell>
                             <TableCell align="center" sx={{ fontWeight: 800, color: '#4ade80' }}>
-                              Kênh ưu tiên 24/7
+                              {t('artistPortal.pro.valPriority247', 'Kênh ưu tiên 24/7')}
                             </TableCell>
                           </TableRow>
                         </TableBody>
@@ -1028,7 +1031,7 @@ function ArtistPro() {
                       borderColor: 'info.light',
                     }}
                   >
-                    <strong>Lưu ý:</strong> Huy hiệu <strong>PRO</strong> là biểu tượng đặc quyền cho tài khoản nâng cấp gói sản xuất Artist Studio Pro. Huy hiệu <strong>Nghệ sĩ xác thực (Verified Artist <VerifiedIcon sx={{ fontSize: 15, verticalAlign: 'text-bottom', color: '#0ea5e9' }} />)</strong> tuân theo quy trình định danh riêng của ban quản trị MusicFlow.
+                    {t('artistPortal.pro.proVsVerifiedNote', 'Lưu ý: Huy hiệu PRO là biểu tượng đặc quyền cho tài khoản nâng cấp gói sản xuất Artist Studio Pro. Huy hiệu Nghệ sĩ xác thực (Verified Artist) tuân theo quy trình định danh riêng của ban quản trị MusicFlow.')}
                   </Alert>
                 </Paper>
               </Grid>
@@ -1054,12 +1057,12 @@ function ArtistPro() {
                     <Stack direction="row" spacing={1.5} alignItems="center">
                       <HistoryIcon sx={{ color: 'primary.main', fontSize: 24 }} />
                       <Typography variant="h6" fontWeight={850}>
-                        Lịch Sử Giao Dịch Gói Studio
+                        {t('artistPortal.pro.historyTitle', 'Lịch Sử Giao Dịch Gói Studio')}
                       </Typography>
                     </Stack>
                     {history.length > 0 && (
                       <Chip
-                        label={`${history.length} giao dịch`}
+                        label={t('artistPortal.pro.historyCount', { defaultValue: '{{count}} giao dịch', count: history.length })}
                         size="small"
                         sx={{ fontWeight: 750 }}
                       />
@@ -1069,7 +1072,7 @@ function ArtistPro() {
                   {history.length === 0 ? (
                     <Box sx={{ py: 6, textAlign: 'center' }}>
                       <Typography variant="body2" color="text.secondary">
-                        Chưa có giao dịch nâng cấp nào được ghi nhận.
+                        {t('artistPortal.pro.historyEmpty', 'Chưa có giao dịch nâng cấp nào được ghi nhận.')}
                       </Typography>
                     </Box>
                   ) : (
@@ -1077,12 +1080,12 @@ function ArtistPro() {
                       <Table size="small">
                         <TableHead sx={{ bgcolor: 'action.hover' }}>
                           <TableRow>
-                            <TableCell sx={{ fontWeight: 800 }}>Mã giao dịch</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Gói dịch vụ</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Số tiền</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Phương thức</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Ngày tạo</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Trạng thái</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('artistPortal.pro.colTxRef', 'Mã giao dịch')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('artistPortal.pro.colPlan', 'Gói dịch vụ')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('artistPortal.pro.colAmount', 'Số tiền')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('artistPortal.pro.colMethod', 'Phương thức')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('artistPortal.pro.colCreatedAt', 'Ngày tạo')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('artistPortal.pro.colStatus', 'Trạng thái')}</TableCell>
                           </TableRow>
                         </TableHead>
                         <TableBody>
@@ -1091,7 +1094,7 @@ function ArtistPro() {
                               <TableCell sx={{ fontFamily: 'monospace', fontWeight: 650 }}>
                                 <Stack direction="row" spacing={0.5} alignItems="center">
                                   <span>{tx.transactionRef}</span>
-                                  <Tooltip title="Sao chép mã giao dịch">
+                                  <Tooltip title={t('artistPortal.pro.tooltipCopyRef', 'Sao chép mã giao dịch')}>
                                     <IconButton size="small" onClick={() => handleCopyRef(tx.transactionRef)}>
                                       <CopyIcon sx={{ fontSize: 13 }} />
                                     </IconButton>
@@ -1110,7 +1113,7 @@ function ArtistPro() {
                               </TableCell>
                               <TableCell>
                                 <Chip
-                                  label={tx.status === 'success' ? 'Thành công' : tx.status === 'pending' ? 'Đang xử lý' : 'Thất bại'}
+                                  label={tx.status === 'success' ? t('artistPortal.pro.txSuccess', 'Thành công') : tx.status === 'pending' ? t('artistPortal.pro.txPending', 'Đang xử lý') : t('artistPortal.pro.txFailed', 'Thất bại')}
                                   size="small"
                                   sx={{
                                     height: 22,
@@ -1144,12 +1147,12 @@ function ArtistPro() {
                   <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2 }}>
                     <FaqIcon sx={{ color: 'text.secondary', fontSize: 24 }} />
                     <Typography variant="h6" fontWeight={850}>
-                      Câu Hỏi Thường Gặp Của Nghệ Sĩ
+                      {t('artistPortal.pro.faqTitle', 'Câu Hỏi Thường Gặp Của Nghệ Sĩ')}
                     </Typography>
                   </Stack>
 
                   <Stack spacing={1.25}>
-                    {FAQ_ITEMS.map((item, idx) => (
+                    {faqItems.map((item, idx) => (
                       <Accordion
                         key={idx}
                         elevation={0}
@@ -1199,7 +1202,7 @@ function ArtistPro() {
           <Stack direction="row" spacing={1} alignItems="center">
             <ProIcon sx={{ color: '#f59e0b' }} />
             <Typography variant="h6" fontWeight={900}>
-              Nâng Cấp Studio Pro
+              {t('artistPortal.pro.checkoutTitle', 'Nâng Cấp Studio Pro')}
             </Typography>
           </Stack>
           <IconButton onClick={handleCloseCheckout} size="small" disabled={submitting}>
@@ -1221,17 +1224,17 @@ function ArtistPro() {
           >
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
               <Typography variant="body2" color="text.secondary">
-                Gói bản quyền:
+                {t('artistPortal.pro.checkoutLicenseLabel', 'Gói bản quyền:')}
               </Typography>
               <Chip label="ARTIST PRO" size="small" sx={{ fontWeight: 800, height: 20, fontSize: '0.65rem', bgcolor: '#f59e0b', color: '#fff' }} />
             </Stack>
             <Typography variant="subtitle1" fontWeight={900}>
-              Artist Studio Pro (Chu kỳ 30 ngày)
+              {t('artistPortal.pro.checkoutPlanName', 'Artist Studio Pro (Chu kỳ 30 ngày)')}
             </Typography>
             <Divider sx={{ my: 1.5, borderColor: 'rgba(245, 158, 11, 0.15)' }} />
             <Stack direction="row" justifyContent="space-between" alignItems="baseline">
               <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                Tổng thanh toán (đã có VAT):
+                {t('artistPortal.pro.checkoutTotalLabel', 'Tổng thanh toán (đã có VAT):')}
               </Typography>
               <Typography variant="h5" fontWeight={950} color="#f59e0b">
                 {proPlan?.price ? `${Number(proPlan.price).toLocaleString('vi-VN')} đ` : '79.000 đ'}
@@ -1240,7 +1243,7 @@ function ArtistPro() {
           </Paper>
 
           <Typography variant="subtitle2" fontWeight={800} sx={{ mb: 1.5 }}>
-            Phương thức thanh toán bảo mật:
+            {t('artistPortal.pro.checkoutMethodLabel', 'Phương thức thanh toán bảo mật:')}
           </Typography>
 
           <RadioGroup value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
@@ -1259,10 +1262,10 @@ function ArtistPro() {
                 label={
                   <Box>
                     <Typography variant="body2" fontWeight={800}>
-                      Cổng thanh toán VNPay
+                      {t('artistPortal.pro.vnpayTitle', 'Cổng thanh toán VNPay')}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" display="block">
-                      Quét mã VNPAY-QR, Thẻ ATM / Internet Banking, Visa / Mastercard
+                      {t('artistPortal.pro.vnpayDesc', 'Quét mã VNPAY-QR, Thẻ ATM / Internet Banking, Visa / Mastercard')}
                     </Typography>
                   </Box>
                 }
@@ -1274,14 +1277,14 @@ function ArtistPro() {
           <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 2.5, px: 0.5 }}>
             <ShieldIcon sx={{ fontSize: 16, color: '#10b981' }} />
             <Typography variant="caption" color="text.secondary">
-              Giao dịch được bảo vệ bởi cổng thanh toán bảo mật chuẩn quốc tế.
+              {t('artistPortal.pro.checkoutSecurityNote', 'Giao dịch được bảo vệ bởi cổng thanh toán bảo mật chuẩn quốc tế.')}
             </Typography>
           </Stack>
         </DialogContent>
 
         <DialogActions sx={{ px: 3, py: 2 }}>
           <Button onClick={handleCloseCheckout} disabled={submitting} sx={{ fontWeight: 700, borderRadius: 2 }}>
-            Hủy
+            {t('artistPortal.pro.cancel', 'Hủy')}
           </Button>
           <Button
             variant="contained"
@@ -1300,7 +1303,7 @@ function ArtistPro() {
               },
             }}
           >
-            {submitting ? <CircularProgress size={22} color="inherit" /> : 'Tiến Hành Thanh Toán'}
+            {submitting ? <CircularProgress size={22} color="inherit" /> : t('artistPortal.pro.proceedCheckout', 'Tiến Hành Thanh Toán')}
           </Button>
         </DialogActions>
       </Dialog>

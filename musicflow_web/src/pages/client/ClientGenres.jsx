@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   Alert,
   Avatar,
@@ -397,15 +397,19 @@ function findMatchingDbTopic(item, topicsList) {
   return null;
 }
 
-function formatFollowerCount(count) {
-  if (count === undefined || count === null) return '0 quan tâm';
+function formatFollowerCount(count, t) {
+  if (count === undefined || count === null) {
+    return t('genres.followerCount', { count: '0', defaultValue: '0 quan tâm' });
+  }
   if (count >= 1000000) {
-    return `${(count / 1000000).toFixed(1).replace(/\.0$/, '')}M quan tâm`;
+    const formatted = `${(count / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+    return t('genres.followerCount', { count: formatted, defaultValue: `${formatted} quan tâm` });
   }
   if (count >= 1000) {
-    return `${(count / 1000).toFixed(1).replace(/\.0$/, '')}K quan tâm`;
+    const formatted = `${(count / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+    return t('genres.followerCount', { count: formatted, defaultValue: `${formatted} quan tâm` });
   }
-  return `${count} quan tâm`;
+  return t('genres.followerCount', { count: String(count), defaultValue: `${count} quan tâm` });
 }
 
 function getSongKey(song) {
@@ -455,7 +459,7 @@ function getNextHotSongBatch(sourceSongs, usedSongKeys, currentSongs = [], limit
 }
 
 function ClientGenres() {
-  const { t } = useTranslation();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { playSong, currentSong, isPlaying } = useClientPlayer();
   const { showToast } = useAppToast();
@@ -472,7 +476,7 @@ function ClientGenres() {
   const [error, setError] = useState('');
   
   const [selectedTopic, setSelectedTopic] = useState(null);
-  const [selectedTitle, setSelectedTitle] = useState('Gợi ý cho bạn');
+  const [selectedTitle, setSelectedTitle] = useState(() => t('genres.suggestedForYou', 'Gợi ý cho bạn'));
   const [activeSlide, setActiveSlide] = useState(0);
   const [followedArtists, setFollowedArtists] = useState({});
   const [artistFollowersState, setArtistFollowersState] = useState({});
@@ -495,11 +499,11 @@ function ClientGenres() {
       setSongs(nextSongs);
       setSuggestions(nextSongs.slice(0, 6));
     } catch (err) {
-      setError(err.response?.data?.message || 'Không thể tải dữ liệu thể loại.');
+      setError(err.response?.data?.message || t('genres.loadError', 'Không thể tải dữ liệu thể loại.'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadDefault();
@@ -529,15 +533,15 @@ function ClientGenres() {
       setSongs(nextSongs);
       setSuggestions(nextSongs.slice(0, 6));
     } catch (err) {
-      setError(err.response?.data?.message || 'Lỗi khi tìm kiếm bài hát.');
+      setError(err.response?.data?.message || t('genres.searchError', 'Lỗi khi tìm kiếm bài hát.'));
     } finally {
       if (withLoading) setLoading(false);
     }
-  }, [defaultSongs]);
+  }, [defaultSongs, t]);
 
   const handleSearch = async () => {
     setSelectedTopic(null);
-    setSelectedTitle(`Tìm kiếm: "${query}"`);
+    setSelectedTitle(t('genres.searchTitle', { query, defaultValue: `Tìm kiếm: "${query}"` }));
     
     const newParams = new URLSearchParams(searchParams);
     newParams.delete('topic');
@@ -552,10 +556,10 @@ function ClientGenres() {
     if (routeQuery && routeQuery !== query) {
       setQuery(routeQuery);
       setSelectedTopic(null);
-      setSelectedTitle(`Tìm kiếm: "${routeQuery}"`);
+      setSelectedTitle(t('genres.searchTitle', { query: routeQuery, defaultValue: `Tìm kiếm: "${routeQuery}"` }));
       runSearch(routeQuery, { withLoading: true });
     }
-  }, [searchParams, defaultSongs, query, runSearch]);
+  }, [searchParams, defaultSongs, query, runSearch, t]);
 
   useEffect(() => {
     const normalized = query.trim();
@@ -590,7 +594,8 @@ function ClientGenres() {
   }, []);
 
   const fetchTopicSongs = useCallback(async (item, activeSlug) => {
-    const itemName = item.title || item.name || item.topicName || 'Chủ đề';
+    const rawItemName = item.title || item.name || item.topicName || t('genres.topicFallback', 'Chủ đề');
+    const itemName = item.id ? t(`genres.items.${item.id}.title`, rawItemName) : rawItemName;
     const slugKey = activeSlug || getTopicSlug(item) || item._id;
 
     setSelectedTopic(slugKey);
@@ -642,12 +647,12 @@ function ClientGenres() {
         setSongs([]);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Không thể tải bài hát cho chủ đề này.');
+      setError(err.response?.data?.message || t('genres.loadTopicError', 'Không thể tải bài hát cho chủ đề này.'));
       setSongs([]);
     } finally {
       setLoading(false);
     }
-  }, [topics, getTopicSlug]);
+  }, [topics, getTopicSlug, t]);
 
   const handleSelectCategory = useCallback((item) => {
     const slug = getTopicSlug(item);
@@ -715,17 +720,17 @@ function ClientGenres() {
     } else {
       if (selectedTopic !== null) {
         setSelectedTopic(null);
-        setSelectedTitle('Gợi ý cho bạn');
+        setSelectedTitle(t('genres.suggestedForYou', 'Gợi ý cho bạn'));
         setSongs(defaultSongs);
       }
     }
-  }, [searchParams, topics, defaultSongs, selectedTopic, fetchTopicSongs, setSearchParams]);
+  }, [searchParams, topics, defaultSongs, selectedTopic, fetchTopicSongs, setSearchParams, t]);
 
   const activeTopicTab = searchParams.get('tab') || 'all';
 
   const handleBack = () => {
     setSelectedTopic(null);
-    setSelectedTitle('Gợi ý cho bạn');
+    setSelectedTitle(t('genres.suggestedForYou', 'Gợi ý cho bạn'));
     setSongs(defaultSongs);
     setQuery('');
     setSearchParams({});
@@ -768,7 +773,7 @@ function ClientGenres() {
   const handleToggleFollow = async (artist) => {
     const isLoggedIn = !!localStorage.getItem('userId');
     if (!isLoggedIn) {
-      showToast({ message: 'Vui lòng đăng nhập để quan tâm nghệ sĩ.', severity: 'warning' });
+      showToast({ message: t('genres.loginToFollow', 'Vui lòng đăng nhập để quan tâm nghệ sĩ.'), severity: 'warning' });
       navigate('/?auth=login');
       return;
     }
@@ -778,10 +783,15 @@ function ClientGenres() {
         const { isFollowing, followers, message } = response.data;
         setFollowedArtists(prev => ({ ...prev, [artist._id]: isFollowing }));
         setArtistFollowersState(prev => ({ ...prev, [artist._id]: followers }));
-        showToast({ message: message || (isFollowing ? `Đã theo dõi ${artist.name}` : `Đã bỏ theo dõi ${artist.name}`), severity: 'success' });
+        showToast({
+          message: message || (isFollowing
+            ? t('genres.followedToast', { name: artist.name, defaultValue: `Đã theo dõi ${artist.name}` })
+            : t('genres.unfollowedToast', { name: artist.name, defaultValue: `Đã bỏ theo dõi ${artist.name}` })),
+          severity: 'success',
+        });
       }
     } catch (err) {
-      showToast({ message: err.response?.data?.message || 'Có lỗi xảy ra, vui lòng thử lại.', severity: 'error' });
+      showToast({ message: err.response?.data?.message || t('genres.genericError', 'Có lỗi xảy ra, vui lòng thử lại.'), severity: 'error' });
     }
   };
 
@@ -995,8 +1005,8 @@ function ClientGenres() {
                             <MusicIcon sx={{ fontSize: 18 }} />
                           </Avatar>
                           <ListItemText
-                            primary={song.title || 'Unknown song'}
-                            secondary={Array.isArray(song.artists) ? song.artists.map((artist) => artist?.name).filter(Boolean).join(', ') : 'Nghệ sĩ ẩn danh'}
+                            primary={song.title || t('genres.unknownSong', 'Bài hát chưa rõ tên')}
+                            secondary={Array.isArray(song.artists) ? song.artists.map((artist) => artist?.name).filter(Boolean).join(', ') : t('genres.unknownArtist', 'Nghệ sĩ ẩn danh')}
                             primaryTypographyProps={{ noWrap: true, fontWeight: 750, fontSize: 13 }}
                             secondaryTypographyProps={{ noWrap: true, fontSize: 11 }}
                           />
@@ -1038,20 +1048,20 @@ function ClientGenres() {
             <Stack spacing={2} sx={{ maxWidth: { xs: '100%', md: '65%' }, position: 'relative', zIndex: 2 }}>
               <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, px: 2, py: 0.5, borderRadius: '9999px', bgcolor: 'rgba(0, 0, 0, 0.45)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.3)', width: 'fit-content' }}>
                 <SparklesIcon sx={{ fontSize: 15, color: '#00e5ff' }} />
-                <Typography sx={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: 1.2, color: '#00e5ff' }}>TÂM ĐIỂM SÓNG THỂ LOẠI</Typography>
+                <Typography sx={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: 1.2, color: '#00e5ff' }}>{t('genres.heroBadge', 'TÂM ĐIỂM SÓNG THỂ LOẠI')}</Typography>
               </Box>
               <Typography variant="h3" sx={{ fontWeight: 950, letterSpacing: '-0.04em', fontSize: { xs: '1.7rem', sm: '2.4rem', md: '2.8rem' }, lineHeight: 1.15 }}>
-                {slide.icon} {slide.title}
+                {slide.icon} {t(`genres.items.${slide.id}.title`, slide.title)}
               </Typography>
               <Typography variant="body1" sx={{ opacity: 0.92, fontWeight: 550, maxWidth: 540, fontSize: { xs: 13.5, sm: 15 } }}>
-                {slide.subtitle}
+                {t(`genres.items.${slide.id}.subtitle`, slide.subtitle)}
               </Typography>
               <Button
                 variant="contained"
                 startIcon={<PlayIcon sx={{ fontSize: 22 }} />}
                 sx={{ width: 'fit-content', bgcolor: '#fff', color: '#090d1a', fontWeight: 900, borderRadius: '9999px', px: 4, py: 1.2, textTransform: 'none', fontSize: 14, boxShadow: '0 6px 20px rgba(0, 0, 0, 0.3)', '&:hover': { bgcolor: '#fff', transform: 'scale(1.05)' }, transition: 'all 0.2s ease' }}
               >
-                Kích Hoạt Không Gian
+                {t('genres.activateSpace', 'Kích Hoạt Không Gian')}
               </Button>
             </Stack>
             <Stack direction="row" spacing={1} sx={{ position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)', zIndex: 3 }}>
@@ -1069,7 +1079,7 @@ function ClientGenres() {
           <Box>
             <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2.5 }}>
               <FireIcon sx={{ color: '#ec4899', fontSize: 26 }} />
-              <Typography sx={{ fontWeight: 900, fontSize: { xs: 20, sm: 23 }, letterSpacing: '-0.03em' }}>Thể Loại Nổi Bật</Typography>
+              <Typography sx={{ fontWeight: 900, fontSize: { xs: 20, sm: 23 }, letterSpacing: '-0.03em' }}>{t('genres.featuredSectionTitle', 'Thể Loại Nổi Bật')}</Typography>
             </Stack>
             <Grid container spacing={2.5}>
               {FEATURED_ITEMS.map((item) => (
@@ -1102,15 +1112,15 @@ function ClientGenres() {
                   >
                     <Box sx={{ position: 'relative', zIndex: 1 }}>
                       <Typography variant="h5" sx={{ fontWeight: 950, fontSize: '1.35rem', mb: 0.5, textShadow: '0 2px 8px rgba(0,0,0,0.6)' }}>
-                        {item.title}
+                        {t(`genres.items.${item.id}.title`, item.title)}
                       </Typography>
                       <Typography variant="body2" sx={{ opacity: 0.92, fontWeight: 550, fontSize: 13, textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}>
-                        {item.description}
+                        {t(`genres.items.${item.id}.description`, item.description)}
                       </Typography>
                     </Box>
                     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ position: 'relative', zIndex: 1 }}>
                       <Typography variant="caption" sx={{ fontWeight: 850, textTransform: 'uppercase', letterSpacing: 1, opacity: 0.9, textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>
-                        Khám Phá Sóng
+                        {t('genres.exploreWave', 'Khám Phá Sóng')}
                       </Typography>
                       <IconButton sx={{ p: 0.6, color: '#fff', bgcolor: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(6px)', border: '1px solid rgba(255,255,255,0.2)', '&:hover': { bgcolor: '#fff', color: '#090d1a' } }}>
                         <PlayIcon sx={{ fontSize: 18 }} />
@@ -1126,7 +1136,7 @@ function ClientGenres() {
           <Box>
             <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2.5 }}>
               <GlobeIcon sx={{ color: '#3b82f6', fontSize: 26 }} />
-              <Typography sx={{ fontWeight: 900, fontSize: { xs: 20, sm: 23 }, letterSpacing: '-0.03em' }}>Không Gian Quốc Gia Âm Nhạc</Typography>
+              <Typography sx={{ fontWeight: 900, fontSize: { xs: 20, sm: 23 }, letterSpacing: '-0.03em' }}>{t('genres.nationsSectionTitle', 'Không Gian Quốc Gia Âm Nhạc')}</Typography>
             </Stack>
             <Grid container spacing={2.5}>
               {NATIONS_ITEMS.map((item) => (
@@ -1160,9 +1170,9 @@ function ClientGenres() {
                     }}
                   >
                     <Typography sx={{ fontSize: 28, mb: 0.5, filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.6))' }}>{item.flag}</Typography>
-                    <Typography sx={{ fontWeight: 900, fontSize: 15, textShadow: '0 2px 6px rgba(0,0,0,0.7)' }}>{item.title}</Typography>
+                    <Typography sx={{ fontWeight: 900, fontSize: 15, textShadow: '0 2px 6px rgba(0,0,0,0.7)' }}>{t(`genres.items.${item.id}.title`, item.title)}</Typography>
                     <Typography variant="caption" sx={{ opacity: 0.9, fontWeight: 600, display: { xs: 'none', sm: 'block' }, textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>
-                      {item.subtitle}
+                      {t(`genres.items.${item.id}.subtitle`, item.subtitle)}
                     </Typography>
                   </Box>
                 </Grid>
@@ -1174,7 +1184,7 @@ function ClientGenres() {
           <Box>
             <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2.5 }}>
               <WavesIcon sx={{ color: '#10b981', fontSize: 26 }} />
-              <Typography sx={{ fontWeight: 900, fontSize: { xs: 20, sm: 23 }, letterSpacing: '-0.03em' }}>Tâm Trạng & Không Gian Sống</Typography>
+              <Typography sx={{ fontWeight: 900, fontSize: { xs: 20, sm: 23 }, letterSpacing: '-0.03em' }}>{t('genres.moodsSectionTitle', 'Tâm Trạng & Không Gian Sống')}</Typography>
             </Stack>
             <Grid container spacing={2.5}>
               {MOODS_ITEMS.map((item) => (
@@ -1208,9 +1218,9 @@ function ClientGenres() {
                     }}
                   >
                     <Typography sx={{ fontSize: 28, mb: 0.5, filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.6))' }}>{item.icon}</Typography>
-                    <Typography sx={{ fontWeight: 900, fontSize: 15, textShadow: '0 2px 6px rgba(0,0,0,0.7)' }}>{item.title}</Typography>
+                    <Typography sx={{ fontWeight: 900, fontSize: 15, textShadow: '0 2px 6px rgba(0,0,0,0.7)' }}>{t(`genres.items.${item.id}.title`, item.title)}</Typography>
                     <Typography variant="caption" sx={{ opacity: 0.9, fontWeight: 600, display: { xs: 'none', sm: 'block' }, textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>
-                      {item.subtitle}
+                      {t(`genres.items.${item.id}.subtitle`, item.subtitle)}
                     </Typography>
                   </Box>
                 </Grid>
@@ -1230,7 +1240,7 @@ function ClientGenres() {
               }}
             >
               <Typography sx={{ fontWeight: 900, fontSize: 20, mb: 2.5, letterSpacing: '-0.02em' }}>
-                Khám Phá Tất Cả Thể Loại ({topics.length} Chủ Đề)
+                {t('genres.allTopicsTitle', { count: topics.length, defaultValue: `Khám Phá Tất Cả Thể Loại (${topics.length} Chủ Đề)` })}
               </Typography>
 
               <Grid container spacing={2}>
@@ -1269,7 +1279,7 @@ function ClientGenres() {
                           {topic.name}
                         </Typography>
                         <Typography variant="caption" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.9, textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>
-                          Khám phá →
+                          {t('genres.exploreArrow', 'Khám phá →')}
                         </Typography>
                       </Box>
                     </Grid>
@@ -1303,7 +1313,7 @@ function ClientGenres() {
               }
             }}
           >
-            Quay Lại
+            {t('genres.back', 'Quay Lại')}
           </Button>
 
           {loading ? (
@@ -1339,7 +1349,7 @@ function ClientGenres() {
                       <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, px: 1.75, py: 0.4, borderRadius: '9999px', bgcolor: 'rgba(0, 0, 0, 0.5)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.25)', mb: 2 }}>
                         <SparklesIcon sx={{ fontSize: 14, color: '#00e5ff' }} />
                         <Typography sx={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: 1, color: '#00e5ff' }}>
-                          KHÔNG GIAN THỂ LOẠI • {songs.length} BÀI HÁT
+                          {t('genres.genreSpaceBadge', { count: songs.length, defaultValue: `KHÔNG GIAN THỂ LOẠI • ${songs.length} BÀI HÁT` })}
                         </Typography>
                       </Box>
 
@@ -1348,7 +1358,7 @@ function ClientGenres() {
                       </Typography>
                       
                       <Typography variant="body2" sx={{ opacity: 0.92, maxWidth: 520, fontWeight: 550, fontSize: { xs: 13, sm: 14 }, textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>
-                        Thưởng thức những tác phẩm âm nhạc tuyển chọn xuất sắc nhất thuộc chủ đề {selectedTitle}.
+                        {t('genres.genreSpaceDesc', { title: selectedTitle, defaultValue: `Thưởng thức những tác phẩm âm nhạc tuyển chọn xuất sắc nhất thuộc chủ đề ${selectedTitle}.` })}
                       </Typography>
                     </Box>
 
@@ -1373,7 +1383,7 @@ function ClientGenres() {
                               transition: 'all 0.2s ease',
                             }}
                           >
-                            Phát Toàn Bộ ({songs.length})
+                            {t('genres.playAllCount', { count: songs.length, defaultValue: `Phát Toàn Bộ (${songs.length})` })}
                           </Button>
                           <Button
                             variant="outlined"
@@ -1393,7 +1403,7 @@ function ClientGenres() {
                               '&:hover': { borderColor: '#fff', bgcolor: 'rgba(0, 0, 0, 0.5)' }
                             }}
                           >
-                            Trộn Bài
+                            {t('genres.shufflePlay', 'Trộn Bài')}
                           </Button>
                         </Stack>
                       )}
@@ -1401,27 +1411,27 @@ function ClientGenres() {
                       {/* Sub-tabs pills */}
                       <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
                         {[
-                          { id: 'all', label: '✨ Tất Cả' },
-                          { id: 'songs', label: `🎧 Bài Hát (${songs.length})` },
-                          ...(relatedPlaylists.length > 0 ? [{ id: 'playlists', label: `📻 Tuyển Tập (${relatedPlaylists.length})` }] : []),
-                          ...(relatedArtists.length > 0 ? [{ id: 'artists', label: `🪐 Nghệ Sĩ (${relatedArtists.length})` }] : []),
-                        ].map((t) => (
+                          { id: 'all', label: t('genres.tabAll', '✨ Tất Cả') },
+                          { id: 'songs', label: t('genres.tabSongs', { count: songs.length, defaultValue: `🎧 Bài Hát (${songs.length})` }) },
+                          ...(relatedPlaylists.length > 0 ? [{ id: 'playlists', label: t('genres.tabPlaylists', { count: relatedPlaylists.length, defaultValue: `📻 Tuyển Tập (${relatedPlaylists.length})` }) }] : []),
+                          ...(relatedArtists.length > 0 ? [{ id: 'artists', label: t('genres.tabArtists', { count: relatedArtists.length, defaultValue: `🪐 Nghệ Sĩ (${relatedArtists.length})` }) }] : []),
+                        ].map((tabItem) => (
                           <Chip
-                            key={t.id}
-                            label={t.label}
-                            onClick={() => handleSelectTopicTab(t.id)}
+                            key={tabItem.id}
+                            label={tabItem.label}
+                            onClick={() => handleSelectTopicTab(tabItem.id)}
                             sx={{
                               fontWeight: 850,
                               fontSize: 12,
                               cursor: 'pointer',
                               borderRadius: '9999px',
-                              color: activeTopicTab === t.id ? '#090d1a' : '#fff',
-                              bgcolor: activeTopicTab === t.id ? '#fff' : 'rgba(0, 0, 0, 0.4)',
+                              color: activeTopicTab === tabItem.id ? '#090d1a' : '#fff',
+                              bgcolor: activeTopicTab === tabItem.id ? '#fff' : 'rgba(0, 0, 0, 0.4)',
                               border: '1px solid',
-                              borderColor: activeTopicTab === t.id ? '#fff' : 'rgba(255, 255, 255, 0.25)',
+                              borderColor: activeTopicTab === tabItem.id ? '#fff' : 'rgba(255, 255, 255, 0.25)',
                               backdropFilter: 'blur(8px)',
                               '&:hover': {
-                                bgcolor: activeTopicTab === t.id ? '#fff' : 'rgba(0, 0, 0, 0.6)',
+                                bgcolor: activeTopicTab === tabItem.id ? '#fff' : 'rgba(0, 0, 0, 0.6)',
                               },
                             }}
                           />
@@ -1466,11 +1476,11 @@ function ClientGenres() {
                         <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.35, borderRadius: '9999px', bgcolor: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.4)' }}>
                           <FireIcon sx={{ fontSize: 15, color: '#f59e0b' }} />
                           <Typography sx={{ fontSize: 11, fontWeight: 900, color: '#f59e0b' }}>
-                            #01 BÀI HÁT TIÊU BIỂU
+                            {t('genres.spotlightBadge', '#01 BÀI HÁT TIÊU BIỂU')}
                           </Typography>
                         </Box>
                         <Chip
-                          label="Phát ngay"
+                          label={t('genres.playNow', 'Phát ngay')}
                           size="small"
                           icon={<PlayIcon sx={{ color: '#00e5ff !important', fontSize: 16 }} />}
                           sx={{ fontWeight: 900, bgcolor: 'rgba(0, 229, 255, 0.15)', color: '#00e5ff', border: '1px solid rgba(0, 229, 255, 0.35)' }}
@@ -1505,23 +1515,23 @@ function ClientGenres() {
                             {songs[0].title}
                           </Typography>
                           <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600, mb: 1 }} noWrap>
-                            {Array.isArray(songs[0].artists) ? songs[0].artists.map((a) => a?.name).filter(Boolean).join(', ') : (songs[0].artistText || 'Nhiều nghệ sĩ')}
+                            {Array.isArray(songs[0].artists) ? songs[0].artists.map((a) => a?.name).filter(Boolean).join(', ') : (songs[0].artistText || t('genres.variousArtists', 'Nhiều nghệ sĩ'))}
                           </Typography>
                           <Stack direction="row" spacing={2} alignItems="center">
                             <Typography sx={{ fontSize: 12, fontWeight: 750, color: '#8c85ff' }}>
-                              🎧 {Number(songs[0].playCount || 1280).toLocaleString()} lượt nghe
+                              🎧 {t('genres.playsCount', { count: Number(songs[0].playCount || 1280).toLocaleString(), defaultValue: `${Number(songs[0].playCount || 1280).toLocaleString()} lượt nghe` })}
                             </Typography>
                           </Stack>
                         </Box>
                       </Stack>
 
                       <Typography variant="caption" color="text.secondary" sx={{ fontStyle: 'italic', fontWeight: 550 }}>
-                        Giai điệu nổi bật được nghe nhiều nhất trong tuần này.
+                        {t('genres.spotlightDesc', 'Giai điệu nổi bật được nghe nhiều nhất trong tuần này.')}
                       </Typography>
                     </Box>
                   ) : (
                     <Box sx={{ p: 4, height: '100%', borderRadius: '14px', border: '1px dashed rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Typography variant="body2" color="text.secondary">Chưa có giai điệu nào</Typography>
+                      <Typography variant="body2" color="text.secondary">{t('genres.noMelody', 'Chưa có giai điệu nào')}</Typography>
                     </Box>
                   )}
                 </Grid>
@@ -1530,10 +1540,10 @@ function ClientGenres() {
               {songs.length === 0 ? (
                 <Box sx={{ p: 6, textAlign: 'center', borderRadius: '14px', border: '1px dashed rgba(255,255,255,0.15)', bgcolor: 'rgba(255,255,255,0.02)' }}>
                   <Typography variant="h6" fontWeight={800} sx={{ mb: 0.5 }}>
-                    Chủ đề này chưa có bài hát nào
+                    {t('genres.emptyTopicTitle', 'Chủ đề này chưa có bài hát nào')}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    Hệ thống sẽ sớm cập nhật thêm các ca khúc mới cho chủ đề này.
+                    {t('genres.emptyTopicDesc', 'Hệ thống sẽ sớm cập nhật thêm các ca khúc mới cho chủ đề này.')}
                   </Typography>
                 </Box>
               ) : (
@@ -1558,7 +1568,7 @@ function ClientGenres() {
                             <Stack direction="row" spacing={1.25} alignItems="center">
                               <MusicIcon sx={{ color: '#00e5ff', fontSize: 24 }} />
                               <Typography sx={{ fontWeight: 900, fontSize: 20, letterSpacing: '-0.02em' }}>
-                                Danh Sách Bài Hát Tiêu Biểu
+                                {t('genres.featuredTracklistTitle', 'Danh Sách Bài Hát Tiêu Biểu')}
                               </Typography>
                             </Stack>
                             <Button
@@ -1577,7 +1587,7 @@ function ClientGenres() {
                                 '&:hover': { borderColor: '#00e5ff', bgcolor: 'rgba(0, 229, 255, 0.1)' },
                               }}
                             >
-                              Đổi Bài
+                              {t('genres.refreshHotSongs', 'Đổi Bài')}
                             </Button>
                           </Stack>
 
@@ -1624,7 +1634,7 @@ function ClientGenres() {
                                         {Boolean(song.isPremium) && <PremiumBadge sx={{ flexShrink: 0 }} />}
                                       </Stack>
                                       <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }} noWrap display="block">
-                                        {Array.isArray(song.artists) ? song.artists.map(a => a?.name).filter(Boolean).join(', ') : (song.artistText || 'Nhiều nghệ sĩ')}
+                                        {Array.isArray(song.artists) ? song.artists.map(a => a?.name).filter(Boolean).join(', ') : (song.artistText || t('genres.variousArtists', 'Nhiều nghệ sĩ'))}
                                       </Typography>
                                     </Box>
                                     <IconButton size="small" sx={{ color: isPlay ? '#00e5ff' : 'text.secondary' }}>
@@ -1652,7 +1662,7 @@ function ClientGenres() {
                               }}
                             >
                               <Typography sx={{ fontWeight: 900, fontSize: 16, mb: 2 }}>
-                                🪐 Nghệ Sĩ Tiêu Biểu
+                                🪐 {t('genres.featuredArtistsTitle', 'Nghệ Sĩ Tiêu Biểu')}
                               </Typography>
                               <Stack spacing={1.5}>
                                 {relatedArtists.slice(0, 3).map((artist) => {
@@ -1679,7 +1689,7 @@ function ClientGenres() {
                                             {artist.name}
                                           </Typography>
                                           <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                                            {formatFollowerCount(artistFollowersState[artist._id] ?? artist.followers)}
+                                            {formatFollowerCount(artistFollowersState[artist._id] ?? artist.followers, t)}
                                           </Typography>
                                         </Box>
                                       </Stack>
@@ -1697,7 +1707,7 @@ function ClientGenres() {
                                           bgcolor: isFollowed ? 'transparent' : '#6c63ff',
                                         }}
                                       >
-                                        {isFollowed ? 'Đã theo dõi' : 'Quan tâm'}
+                                        {isFollowed ? t('genres.followedBtn', 'Đã theo dõi') : t('genres.followBtn', 'Quan tâm')}
                                       </Button>
                                     </Stack>
                                   );
@@ -1724,13 +1734,13 @@ function ClientGenres() {
                               }}
                             >
                               <Typography sx={{ fontSize: 11, fontWeight: 900, color: '#00e5ff', textTransform: 'uppercase', mb: 1 }}>
-                                📻 PLAYLIST GỢI Ý ĐẶC BIỆT
+                                📻 {t('genres.suggestedPlaylistBadge', 'PLAYLIST GỢI Ý ĐẶC BIỆT')}
                               </Typography>
                               <Typography variant="subtitle1" sx={{ fontWeight: 900, mb: 0.5 }} noWrap>
                                 {relatedPlaylists[0].name}
                               </Typography>
                               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', mb: 1.5 }}>
-                                Tuyển tập {relatedPlaylists[0].songCount || 0} bài hát
+                                {t('genres.collectionSongsCount', { count: relatedPlaylists[0].songCount || 0, defaultValue: `Tuyển tập ${relatedPlaylists[0].songCount || 0} bài hát` })}
                               </Typography>
                               <Button
                                 size="small"
@@ -1746,7 +1756,7 @@ function ClientGenres() {
                                   '&:hover': { bgcolor: '#0891b2' }
                                 }}
                               >
-                                Khám phá Playlist
+                                {t('genres.explorePlaylistBtn', 'Khám phá Playlist')}
                               </Button>
                             </Box>
                           )}
@@ -1759,7 +1769,7 @@ function ClientGenres() {
                   {activeTopicTab === 'songs' && (
                     <Box>
                       <Typography sx={{ fontWeight: 900, fontSize: 20, mb: 2.5, letterSpacing: '-0.02em' }}>
-                        Toàn Bộ Danh Sách Bài Hát ({songs.length})
+                        {t('genres.allSongsTabTitle', { count: songs.length, defaultValue: `Toàn Bộ Danh Sách Bài Hát (${songs.length})` })}
                       </Typography>
                       <Grid container spacing={2}>
                         {songs.map((song) => (
@@ -1783,7 +1793,7 @@ function ClientGenres() {
                       <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2 }}>
                         <LibraryMusicIcon sx={{ color: '#06b6d4', fontSize: 24 }} />
                         <Typography sx={{ fontWeight: 900, fontSize: 20, letterSpacing: '-0.02em' }}>
-                          Tuyển Tập & Playlist Liên Quan
+                          {t('genres.relatedPlaylistsTitle', 'Tuyển Tập & Playlist Liên Quan')}
                         </Typography>
                       </Stack>
                       <Grid container spacing={2}>
@@ -1810,7 +1820,7 @@ function ClientGenres() {
                       <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2 }}>
                         <RadioIcon sx={{ color: '#6366f1', fontSize: 24 }} />
                         <Typography sx={{ fontWeight: 900, fontSize: 20, letterSpacing: '-0.02em' }}>
-                          Nghệ Sĩ Nổi Bật Thuộc Thể Loại
+                          {t('genres.featuredGenreArtistsTitle', 'Nghệ Sĩ Nổi Bật Thuộc Thể Loại')}
                         </Typography>
                       </Stack>
                       <Grid container spacing={2}>
@@ -1844,7 +1854,7 @@ function ClientGenres() {
                                   {artist.name}
                                 </Typography>
                                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, mb: 1.5 }} display="block">
-                                  {formatFollowerCount(followers)}
+                                  {formatFollowerCount(followers, t)}
                                 </Typography>
                                 <Button
                                   size="small"
@@ -1866,7 +1876,7 @@ function ClientGenres() {
                                     borderColor: isFollowed ? 'rgba(255,255,255,0.2)' : 'transparent',
                                   }}
                                 >
-                                  {isFollowed ? 'Đã quan tâm' : 'Quan tâm'}
+                                  {isFollowed ? t('genres.followingBtn', 'Đã quan tâm') : t('genres.followBtn', 'Quan tâm')}
                                 </Button>
                               </Box>
                             </Grid>

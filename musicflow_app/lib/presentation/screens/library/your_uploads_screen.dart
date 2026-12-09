@@ -1318,11 +1318,13 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => Container(
+      builder: (modalContext) {
+        final isDark = Theme.of(modalContext).brightness == Brightness.dark;
+        return Container(
         padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Color(0xFF1E1435),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1B233D) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1331,7 +1333,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: isDark ? Colors.white24 : Colors.black12,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -1339,7 +1341,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFB300).withOpacity(0.18),
+                color: const Color(0xFFFFB300).withValues(alpha: 0.18),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -1349,11 +1351,11 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Dung lượng lưu trữ đã đầy',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white,
+                color: isDark ? Colors.white : AppColors.lightTextPrimary,
                 fontSize: 18.5,
                 fontWeight: FontWeight.w800,
               ),
@@ -1365,7 +1367,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                   : '🔒 Dung lượng lưu trữ đã đầy — nâng cấp gói để tiếp tục tải nhạc lên.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white.withOpacity(0.7),
+                color: isDark ? Colors.white.withValues(alpha: 0.72) : AppColors.lightTextSecondary,
                 fontSize: 13.5,
                 height: 1.4,
               ),
@@ -1375,7 +1377,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  Navigator.pop(context);
+                  Navigator.pop(modalContext);
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const PremiumScreen()),
                   );
@@ -1399,18 +1401,19 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
             ),
             const SizedBox(height: 10),
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(modalContext),
               child: Text(
                 'Để sau',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.5),
+                  color: isDark ? Colors.white.withValues(alpha: 0.6) : AppColors.lightTextSecondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
           ],
         ),
-      ),
+      );
+      },
     );
   }
 

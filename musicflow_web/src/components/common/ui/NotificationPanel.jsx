@@ -132,20 +132,20 @@ function getNotificationVisuals(noti = {}) {
   };
 }
 
-function formatRelativeTime(dateString) {
-  if (!dateString) return 'Vừa xong';
+function formatRelativeTime(dateString, t) {
+  if (!dateString) return t('notifications.justNow', 'Vừa xong');
   const date = new Date(dateString);
   const now = new Date();
   const diffSec = Math.floor((now - date) / 1000);
 
-  if (diffSec < 60) return 'Vừa xong';
+  if (diffSec < 60) return t('notifications.justNow', 'Vừa xong');
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} phút trước`;
+  if (diffMin < 60) return `${diffMin} ${t('notifications.minutesAgo', 'phút trước')}`;
   const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} giờ trước`;
+  if (diffHour < 24) return `${diffHour} ${t('notifications.hoursAgo', 'giờ trước')}`;
   const diffDay = Math.floor(diffHour / 24);
-  if (diffDay < 7) return `${diffDay} ngày trước`;
-  return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+  if (diffDay < 7) return `${diffDay} ${t('notifications.daysAgo', 'ngày trước')}`;
+  return date.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' });
 }
 
 export default function NotificationPanel({
@@ -227,7 +227,7 @@ export default function NotificationPanel({
           {displayedNotifications.map((noti, index) => {
             const grad = GRADIENTS[index % GRADIENTS.length];
             const visuals = getNotificationVisuals(noti);
-            const timeText = formatRelativeTime(noti.createdAt);
+            const timeText = formatRelativeTime(noti.createdAt, t);
 
             return (
               <li

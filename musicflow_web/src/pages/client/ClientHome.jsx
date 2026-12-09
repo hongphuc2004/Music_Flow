@@ -1296,10 +1296,10 @@ function ClientHome() {
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
               <Box>
                 <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-                  Top 3 Thịnh Hành Tuần Này
+                  {t('home.top3Weekly', 'Top 3 Thịnh Hành Tuần Này')}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
-                  Những ca khúc dẫn đầu bảng xếp hạng âm nhạc hiện tại
+                  {t('home.top3WeeklySub', 'Những ca khúc dẫn đầu bảng xếp hạng âm nhạc hiện tại')}
                 </Typography>
               </Box>
               <Button
@@ -1308,7 +1308,7 @@ function ClientHome() {
                 endIcon={<ArrowIcon />}
                 sx={{ color: '#8c85ff', fontWeight: 800, textTransform: 'none' }}
               >
-                Xem Toàn Bộ BXH
+                {t('home.viewFullCharts', 'Xem Toàn Bộ BXH')}
               </Button>
             </Stack>
 
@@ -1475,10 +1475,10 @@ function ClientHome() {
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
               <Box>
                 <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-                  Khám Phá Thể Loại Âm Nhạc
+                  {t('home.exploreGenresTitle', 'Khám Phá Thể Loại Âm Nhạc')}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
-                  Khám phá các giai điệu yêu thích theo từng phong cách và thể loại
+                  {t('home.exploreGenresSub', 'Khám phá các giai điệu yêu thích theo từng phong cách và thể loại')}
                 </Typography>
               </Box>
               <Button
@@ -1487,7 +1487,7 @@ function ClientHome() {
                 endIcon={<ArrowIcon />}
                 sx={{ color: '#8c85ff', fontWeight: 800, textTransform: 'none' }}
               >
-                Tất Cả Thể Loại
+                {t('home.allGenres', 'Tất Cả Thể Loại')}
               </Button>
             </Stack>
 
@@ -1532,10 +1532,10 @@ function ClientHome() {
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
               <Box>
                 <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-                  Nghệ Sĩ Nổi Bật
+                  {t('home.featuredArtistsTitle', 'Nghệ Sĩ Nổi Bật')}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
-                  Những gương mặt định hình xu hướng âm nhạc
+                  {t('home.featuredArtistsSub', 'Những gương mặt định hình xu hướng âm nhạc')}
                 </Typography>
               </Box>
               {topArtists.length > 6 && (
@@ -1619,7 +1619,7 @@ function ClientHome() {
                         },
                       }}
                     >
-                      {isFollowed ? 'Đang Theo' : 'Theo Dõi'}
+                      {isFollowed ? t('home.following', 'Đang Theo') : t('home.follow', 'Theo Dõi')}
                     </Button>
                   </Grid>
                 );
@@ -1634,10 +1634,10 @@ function ClientHome() {
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
               <Box>
                 <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-                  Tuyển Tập Playlist Đặc Sắc
+                  {t('home.featuredPlaylistsTitle', 'Tuyển Tập Playlist Đặc Sắc')}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
-                  Bộ sưu tập được chọn lọc theo từng cung bậc cảm xúc
+                  {t('home.featuredPlaylistsSub', 'Bộ sưu tập được chọn lọc theo từng cung bậc cảm xúc')}
                 </Typography>
               </Box>
               {playlists.length > 6 && (
@@ -1666,7 +1666,7 @@ function ClientHome() {
         {/* ── 9. 🎧 ĐỀ XUẤT TOÀN DIỆN CHO BẠN (Infinite Stream Feed) ── */}
         <Box>
           <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em', mb: 2.5 }}>
-            Gợi Ý Dành Riêng Cho Bạn
+            {t('discover.forYouTitle', 'Gợi Ý Dành Riêng Cho Bạn')}
           </Typography>
           {loading ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>

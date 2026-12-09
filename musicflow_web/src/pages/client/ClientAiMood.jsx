@@ -43,14 +43,15 @@ import useClientSession from '../../hooks/useClientSession';
 import useVoiceRecognition from '../../hooks/useVoiceRecognition';
 import useAssistantTTS from '../../hooks/useAssistantTTS';
 import FormattedBotContent from '../../features/assistant/FormattedBotContent';
+import { useLanguage } from '../../context/LanguageContext';
 
 const QUICK_PROMPTS = [
-  { emoji: '🌧️', label: 'Nhạc buồn lofi', prompt: 'Nhạc buồn lofi cho đêm mưa' },
-  { emoji: '⚡', label: 'Nhạc hứng khởi', prompt: 'Nhạc sôi động năng lượng cao' },
-  { emoji: '☕', label: 'Nhạc thư giãn', prompt: 'Nhạc chill nhẹ nhàng thư giãn' },
-  { emoji: '🎯', label: 'Nhạc tập trung', prompt: 'Nhạc tập trung học bài làm việc' },
-  { emoji: '💜', label: 'Nhạc lãng mạn', prompt: 'Nhạc tình yêu lãng mạn ngọt ngào' },
-  { emoji: '🎉', label: 'Nhạc party', prompt: 'Nhạc sàn EDM party bùng nổ' },
+  { key: 'lofi', emoji: '🌧️', label: 'Nhạc buồn lofi', prompt: 'Nhạc buồn lofi cho đêm mưa' },
+  { key: 'energetic', emoji: '⚡', label: 'Nhạc hứng khởi', prompt: 'Nhạc sôi động năng lượng cao' },
+  { key: 'chill', emoji: '☕', label: 'Nhạc thư giãn', prompt: 'Nhạc chill nhẹ nhàng thư giãn' },
+  { key: 'focus', emoji: '🎯', label: 'Nhạc tập trung', prompt: 'Nhạc tập trung học bài làm việc' },
+  { key: 'romantic', emoji: '💜', label: 'Nhạc lãng mạn', prompt: 'Nhạc tình yêu lãng mạn ngọt ngào' },
+  { key: 'party', emoji: '🎉', label: 'Nhạc party', prompt: 'Nhạc sàn EDM party bùng nổ' },
 ];
 
 function _formatSongDuration(seconds) {
@@ -61,6 +62,7 @@ function _formatSongDuration(seconds) {
 }
 
 function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
+  const { t } = useLanguage();
   if (!playlist) return null;
   const isFallback = playlist.matchStatus === 'fallback';
   const songs = playlist.songs || [];
@@ -74,11 +76,11 @@ function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
         overflow: 'hidden',
         border: '1px solid',
         borderColor: (theme) =>
-          theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.35)' : 'rgba(139, 92, 246, 0.25)',
+          theme.palette.mode === 'dark' ? 'rgba(56, 189, 248, 0.3)' : 'rgba(14, 165, 233, 0.25)',
         background: (theme) =>
           theme.palette.mode === 'dark'
-            ? 'linear-gradient(135deg, rgba(26, 20, 56, 0.75) 0%, rgba(15, 23, 42, 0.9) 100%)'
-            : 'linear-gradient(135deg, #ffffff 0%, #f5f3ff 100%)',
+            ? 'linear-gradient(135deg, rgba(24, 34, 62, 0.92) 0%, rgba(17, 24, 46, 0.96) 100%)'
+            : 'linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%)',
         backdropFilter: 'blur(16px)',
         boxShadow: '0 8px 30px rgba(0, 0, 0, 0.25)',
       }}
@@ -93,8 +95,8 @@ function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
           py: 1.5,
           background: (theme) =>
             theme.palette.mode === 'dark'
-              ? 'linear-gradient(90deg, rgba(124, 58, 237, 0.25) 0%, rgba(6, 182, 212, 0.1) 100%)'
-              : 'linear-gradient(90deg, rgba(124, 58, 237, 0.12) 0%, rgba(6, 182, 212, 0.05) 100%)',
+              ? 'linear-gradient(90deg, rgba(6, 182, 212, 0.22) 0%, rgba(108, 99, 255, 0.16) 100%)'
+              : 'linear-gradient(90deg, rgba(6, 182, 212, 0.12) 0%, rgba(108, 99, 255, 0.08) 100%)',
           borderBottom: '1px solid',
           borderColor: 'divider',
         }}
@@ -105,11 +107,11 @@ function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
               width: 32,
               height: 32,
               borderRadius: '8px',
-              background: 'linear-gradient(135deg, #8b5cf6, #6366f1)',
+              background: 'linear-gradient(135deg, #06b6d4, #6c63ff)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 2px 8px rgba(139, 92, 246, 0.4)',
+              boxShadow: '0 2px 10px rgba(6, 182, 212, 0.38)',
             }}
           >
             <PlaylistIcon sx={{ fontSize: 18, color: '#fff' }} />
@@ -119,7 +121,7 @@ function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
               {playlist.title || 'Mood Playlist'}
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 11 }}>
-              {songs.length} bài hát được gợi ý
+              {songs.length} {t('aiMood.recommendedCount', 'bài hát được gợi ý')}
             </Typography>
           </Box>
         </Stack>
@@ -127,16 +129,21 @@ function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
         <Stack direction="row" spacing={1} alignItems="center">
           {isFallback && (
             <Chip
-              label="Gợi ý gần nhất"
+              label={t('aiMood.closestMatch', 'Gợi ý gần nhất')}
               size="small"
               sx={{ bgcolor: 'rgba(251,191,36,0.18)', color: '#f59e0b', fontWeight: 800, fontSize: 10.5 }}
             />
           )}
           {!isFallback && songs.length > 0 && (
             <Chip
-              label="Khớp tâm trạng"
+              label={t('aiMood.moodMatch', 'Khớp tâm trạng')}
               size="small"
-              sx={{ bgcolor: 'rgba(139,92,246,0.2)', color: '#a78bfa', fontWeight: 800, fontSize: 10.5 }}
+              sx={{
+                bgcolor: 'rgba(34, 211, 238, 0.18)',
+                color: (theme) => (theme.palette.mode === 'dark' ? '#38bdf8' : '#0284c7'),
+                fontWeight: 800,
+                fontSize: 10.5,
+              }}
             />
           )}
           {songs.length > 0 && (
@@ -147,22 +154,22 @@ function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
               onClick={() => onPlayAll(songs)}
               sx={{
                 borderRadius: '20px',
-                background: 'linear-gradient(135deg, #7c3aed, #6366f1)',
+                background: 'linear-gradient(135deg, #06b6d4 0%, #6c63ff 100%)',
                 color: '#fff',
                 fontSize: 12,
                 fontWeight: 700,
                 textTransform: 'none',
                 px: 1.75,
                 py: 0.5,
-                boxShadow: '0 4px 12px rgba(124, 58, 237, 0.4)',
+                boxShadow: '0 4px 14px rgba(6, 182, 212, 0.35)',
                 '&:hover': {
-                  background: 'linear-gradient(135deg, #6d28d9, #4f46e5)',
-                  boxShadow: '0 6px 16px rgba(124, 58, 237, 0.6)',
+                  background: 'linear-gradient(135deg, #0891b2 0%, #5b52f0 100%)',
+                  boxShadow: '0 6px 18px rgba(6, 182, 212, 0.5)',
                   transform: 'scale(1.02)',
                 },
               }}
             >
-              Phát tất cả
+              {t('rankings.playAll', 'Phát tất cả')}
             </Button>
           )}
         </Stack>
@@ -283,11 +290,11 @@ function MessageBubble({ message, playlists, onPlaySong, onPlayAll, onSpeak, isS
             height: 40,
             flexShrink: 0,
             background: isUser
-              ? 'linear-gradient(135deg, #7c3aed, #4f46e5)'
+              ? 'linear-gradient(135deg, #06b6d4, #6c63ff)'
               : 'transparent',
             boxShadow: isUser
-              ? '0 4px 14px rgba(124, 58, 237, 0.35)'
-              : '0 4px 18px rgba(139, 92, 246, 0.45)',
+              ? '0 4px 14px rgba(6, 182, 212, 0.35)'
+              : '0 4px 18px rgba(56, 189, 248, 0.35)',
             border: isUser ? '2px solid rgba(255,255,255,0.2)' : '2px solid rgba(255, 255, 255, 0.4)',
           }}
         >
@@ -302,19 +309,19 @@ function MessageBubble({ message, playlists, onPlaySong, onPlayAll, onSpeak, isS
               p: imageUrl ? 1.75 : 2.25,
               borderRadius: isUser ? '22px 4px 22px 22px' : '4px 22px 22px 22px',
               background: isUser
-                ? 'linear-gradient(135deg, #7c3aed 0%, #6366f1 100%)'
+                ? 'linear-gradient(135deg, #06b6d4 0%, #6c63ff 100%)'
                 : (theme) =>
                     theme.palette.mode === 'dark'
-                      ? 'linear-gradient(135deg, rgba(22, 27, 46, 0.85) 0%, rgba(15, 23, 42, 0.95) 100%)'
+                      ? 'linear-gradient(135deg, rgba(27, 35, 61, 0.95) 0%, rgba(20, 27, 48, 0.98) 100%)'
                       : 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
               border: isUser ? 'none' : '1px solid',
               borderColor: (theme) =>
-                theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.25)' : 'rgba(226, 232, 240, 0.85)',
+                theme.palette.mode === 'dark' ? 'rgba(56, 189, 248, 0.26)' : 'rgba(203, 213, 225, 0.9)',
               boxShadow: (theme) =>
                 isUser
-                  ? '0 6px 20px rgba(124, 58, 237, 0.3)'
+                  ? '0 6px 20px rgba(6, 182, 212, 0.3)'
                   : theme.palette.mode === 'dark'
-                  ? '0 10px 30px rgba(0, 0, 0, 0.35), 0 0 12px rgba(139, 92, 246, 0.08)'
+                  ? '0 10px 28px rgba(0, 0, 0, 0.28), 0 0 12px rgba(56, 189, 248, 0.08)'
                   : '0 4px 20px rgba(0, 0, 0, 0.06)',
               backdropFilter: 'blur(16px)',
             }}
@@ -624,6 +631,7 @@ export default function ClientAiMood() {
     deleteConversation,
   } = useAssistant();
 
+  const { t } = useLanguage();
   const [prompt, setPrompt] = useState('');
   const [isHistoryLoading, setIsHistoryLoading] = useState(true);
   const [error, setError] = useState('');
@@ -909,10 +917,10 @@ export default function ClientAiMood() {
                 <HistoryIcon sx={{ color: '#fff', fontSize: 18 }} />
               </Box>
               <Typography fontWeight={800} fontSize={14.5} sx={{ flexGrow: 1, letterSpacing: -0.2 }}>
-                Lịch sử cuộc trò chuyện
+                {t('aiMood.historyTitle', 'Lịch sử cuộc trò chuyện')}
               </Typography>
 
-              <Tooltip title="Thu gọn danh sách">
+              <Tooltip title={t('aiMood.collapseHistory', 'Thu gọn danh sách')}>
                 <IconButton
                   size="small"
                   onClick={() => setHistoryPanelVisibility(false)}
@@ -937,21 +945,21 @@ export default function ClientAiMood() {
                 sx={{
                   py: 1.1,
                   borderRadius: 3,
-                  background: 'linear-gradient(135deg, #7c3aed 0%, #6366f1 100%)',
+                  background: 'linear-gradient(135deg, #06b6d4 0%, #6c63ff 100%)',
                   color: '#ffffff',
                   fontWeight: 700,
                   fontSize: 13,
                   textTransform: 'none',
-                  boxShadow: '0 4px 16px rgba(124, 58, 237, 0.35)',
+                  boxShadow: '0 4px 16px rgba(6, 182, 212, 0.32)',
                   transition: 'all 0.25s ease',
                   '&:hover': {
-                    background: 'linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%)',
+                    background: 'linear-gradient(135deg, #0891b2 0%, #5b52f0 100%)',
                     transform: 'translateY(-1px)',
-                    boxShadow: '0 6px 20px rgba(124, 58, 237, 0.5)',
+                    boxShadow: '0 6px 20px rgba(6, 182, 212, 0.45)',
                   },
                 }}
               >
-                Cuộc trò chuyện mới
+                {t('aiMood.newConversation', 'Cuộc trò chuyện mới')}
               </Button>
             </Box>
 
@@ -975,7 +983,7 @@ export default function ClientAiMood() {
               ) : conversations.length === 0 ? (
                 <Stack alignItems="center" justifyContent="center" sx={{ height: '60%', textAlign: 'center', px: 2 }}>
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: 12 }}>
-                    Chưa có cuộc trò chuyện nào. Hãy bắt đầu chia sẻ tâm trạng của bạn!
+                    {t('aiMood.emptyHistory', 'Chưa có cuộc trò chuyện nào. Hãy bắt đầu chia sẻ tâm trạng của bạn!')}
                   </Typography>
                 </Stack>
               ) : (
@@ -996,18 +1004,18 @@ export default function ClientAiMood() {
                           bgcolor: isActive
                             ? (theme) =>
                                 theme.palette.mode === 'dark'
-                                  ? 'rgba(139, 92, 246, 0.2)'
-                                  : 'rgba(139, 92, 246, 0.12)'
+                                  ? 'rgba(56, 189, 248, 0.16)'
+                                  : 'rgba(14, 165, 233, 0.1)'
                             : 'transparent',
                           border: '1px solid',
-                          borderColor: isActive ? 'rgba(139, 92, 246, 0.45)' : 'transparent',
+                          borderColor: isActive ? 'rgba(56, 189, 248, 0.45)' : 'transparent',
                           transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                           '&:hover': {
                             bgcolor: isActive
-                              ? 'rgba(139, 92, 246, 0.25)'
+                              ? 'rgba(56, 189, 248, 0.22)'
                               : (theme) =>
                                   theme.palette.mode === 'dark'
-                                    ? 'rgba(255, 255, 255, 0.05)'
+                                    ? 'rgba(255, 255, 255, 0.06)'
                                     : 'rgba(0, 0, 0, 0.04)',
                             transform: 'translateX(2px)',
                           },
@@ -1016,7 +1024,7 @@ export default function ClientAiMood() {
                         <MusicIcon
                           sx={{
                             fontSize: 16,
-                            color: isActive ? '#a78bfa' : 'text.secondary',
+                            color: isActive ? '#38bdf8' : 'text.secondary',
                             mr: 1,
                             flexShrink: 0,
                           }}
@@ -1028,7 +1036,7 @@ export default function ClientAiMood() {
                           sx={{
                             flexGrow: 1,
                             fontSize: 13,
-                            color: isActive ? (theme) => (theme.palette.mode === 'dark' ? '#c084fc' : '#6b21a8') : 'text.primary',
+                            color: isActive ? (theme) => (theme.palette.mode === 'dark' ? '#7dd3fc' : '#0369a1') : 'text.primary',
                           }}
                         >
                           {conv.title || 'Mood Music'}
@@ -1072,10 +1080,10 @@ export default function ClientAiMood() {
               border: '1px solid',
               borderColor: 'divider',
               bgcolor: (theme) =>
-                theme.palette.mode === 'dark' ? 'rgba(13, 17, 31, 0.85)' : 'rgba(255, 255, 255, 0.85)',
+                theme.palette.mode === 'dark' ? 'rgba(18, 24, 43, 0.9)' : 'rgba(255, 255, 255, 0.92)',
               backdropFilter: 'blur(20px)',
               overflow: 'hidden',
-              boxShadow: '0 12px 40px rgba(0, 0, 0, 0.3)',
+              boxShadow: '0 12px 40px rgba(0, 0, 0, 0.28)',
             }}
           >
             {/* Chat header */}
@@ -1088,15 +1096,15 @@ export default function ClientAiMood() {
                 py: 2,
                 background: (theme) =>
                   theme.palette.mode === 'dark'
-                    ? 'linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(6, 182, 212, 0.08) 100%)'
-                    : 'linear-gradient(135deg, rgba(124, 58, 237, 0.08) 0%, rgba(6, 182, 212, 0.04) 100%)',
+                    ? 'linear-gradient(135deg, rgba(6, 182, 212, 0.16) 0%, rgba(108, 99, 255, 0.14) 100%)'
+                    : 'linear-gradient(135deg, rgba(6, 182, 212, 0.1) 0%, rgba(108, 99, 255, 0.06) 100%)',
                 borderBottom: '1px solid',
                 borderColor: 'divider',
                 flexShrink: 0,
               }}
             >
               {!historyPanelOpen && (
-                <Tooltip title="Mở lịch sử trò chuyện">
+                <Tooltip title={t('aiMood.openHistory', 'Mở lịch sử trò chuyện')}>
                   <IconButton
                     size="small"
                     onClick={() => setHistoryPanelVisibility(true)}
@@ -1157,14 +1165,14 @@ export default function ClientAiMood() {
                   AI Mood Music DJ
                 </Typography>
                 <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: 12, mt: 0.2 }}>
-                  Mô tả cảm xúc · AI gợi ý nhạc chuẩn xác từ kho MusicFlow theo thời gian thực
+                  {t('aiMood.headerSubtitle', 'Mô tả cảm xúc · AI gợi ý nhạc chuẩn xác từ kho MusicFlow theo thời gian thực')}
                 </Typography>
               </Box>
 
-              <Tooltip title={autoTTS ? 'Tự động phát giọng đọc khi dùng Voice: BẬT' : 'Tự động phát giọng đọc: TẮT'}>
+              <Tooltip title={autoTTS ? t('aiMood.voiceAutoOnTip', 'Tự động phát giọng đọc khi dùng Voice: BẬT') : t('aiMood.voiceAutoOffTip', 'Tự động phát giọng đọc: TẮT')}>
                 <Chip
                   icon={autoTTS ? <VolumeUpIcon sx={{ fontSize: '16px !important' }} /> : <VolumeOffIcon sx={{ fontSize: '16px !important' }} />}
-                  label={autoTTS ? 'Giọng nói: BẬT' : 'Giọng nói: TẮT'}
+                  label={autoTTS ? t('aiMood.voiceOn', 'Giọng nói: BẬT') : t('aiMood.voiceOff', 'Giọng nói: TẮT')}
                   size="small"
                   onClick={toggleAutoTTS}
                   clickable
@@ -1185,7 +1193,7 @@ export default function ClientAiMood() {
                 />
               </Tooltip>
 
-              <Tooltip title="Bắt đầu phiên trò chuyện mới">
+              <Tooltip title={t('aiMood.startNewSession', 'Bắt đầu phiên trò chuyện mới')}>
                 <Button
                   size="small"
                   variant="outlined"
@@ -1193,20 +1201,20 @@ export default function ClientAiMood() {
                   onClick={handleNewConversation}
                   sx={{
                     borderRadius: 20,
-                    borderColor: 'rgba(139, 92, 246, 0.4)',
-                    color: (theme) => (theme.palette.mode === 'dark' ? '#c084fc' : '#7c3aed'),
+                    borderColor: 'rgba(56, 189, 248, 0.45)',
+                    color: (theme) => (theme.palette.mode === 'dark' ? '#38bdf8' : '#0284c7'),
                     textTransform: 'none',
                     fontWeight: 700,
                     fontSize: 12,
                     px: 1.75,
                     display: { xs: 'none', sm: 'inline-flex' },
                     '&:hover': {
-                      borderColor: '#7c3aed',
-                      bgcolor: 'rgba(139, 92, 246, 0.1)',
+                      borderColor: '#38bdf8',
+                      bgcolor: 'rgba(56, 189, 248, 0.12)',
                     },
                   }}
                 >
-                  Đoạn chat mới
+                  {t('aiMood.newChatShort', 'Đoạn chat mới')}
                 </Button>
               </Tooltip>
             </Stack>
@@ -1269,11 +1277,11 @@ export default function ClientAiMood() {
                   </Box>
 
                   <Typography variant="h5" fontWeight={900} gutterBottom sx={{ letterSpacing: -0.5 }}>
-                    Hôm nay tâm trạng của bạn thế nào?
+                    {t('aiMood.heroTitle', 'Hôm nay tâm trạng của bạn thế nào?')}
                   </Typography>
 
                   <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 520, mb: 4, lineHeight: 1.6, fontSize: '0.96rem' }}>
-                    Hãy chia sẻ một câu chuyện, cảm xúc hoặc giai điệu bạn đang nhớ — AI DJ sẽ lắng nghe và gợi ý những bản nhạc chạm đúng trái tim bạn.
+                    {t('aiMood.heroSubtitle', 'Hãy chia sẻ một câu chuyện, cảm xúc hoặc giai điệu bạn đang nhớ — AI DJ sẽ lắng nghe và gợi ý những bản nhạc chạm đúng trái tim bạn.')}
                   </Typography>
 
                   {/* Quick Prompts Grid */}
@@ -1286,10 +1294,13 @@ export default function ClientAiMood() {
                       width: '100%',
                     }}
                   >
-                    {QUICK_PROMPTS.map((qp) => (
+                    {QUICK_PROMPTS.map((qp) => {
+                      const qpLabel = t(`aiMood.prompts.${qp.key}.label`, qp.label);
+                      const qpPrompt = t(`aiMood.prompts.${qp.key}.prompt`, qp.prompt);
+                      return (
                       <Paper
-                        key={qp.label}
-                        onClick={() => handleSend(qp.prompt)}
+                        key={qp.key}
+                        onClick={() => handleSend(qpPrompt)}
                         elevation={0}
                         sx={{
                           p: 1.75,
@@ -1317,14 +1328,15 @@ export default function ClientAiMood() {
                         <Typography sx={{ fontSize: 24 }}>{qp.emoji}</Typography>
                         <Box sx={{ textAlign: 'left', minWidth: 0 }}>
                           <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: 13.5 }}>
-                            {qp.label}
+                            {qpLabel}
                           </Typography>
                           <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 11, display: 'block' }} noWrap>
-                            {qp.prompt}
+                            {qpPrompt}
                           </Typography>
                         </Box>
                       </Paper>
-                    ))}
+                      );
+                    })}
                   </Box>
                 </Stack>
               ) : (
@@ -1368,19 +1380,29 @@ export default function ClientAiMood() {
                 flexShrink: 0,
                 background: (theme) =>
                   theme.palette.mode === 'dark'
-                    ? 'linear-gradient(180deg, rgba(13, 17, 31, 0.4) 0%, rgba(13, 17, 31, 0.95) 100%)'
-                    : 'linear-gradient(180deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.95) 100%)',
+                    ? 'linear-gradient(180deg, rgba(18, 24, 43, 0.55) 0%, rgba(18, 24, 43, 0.96) 100%)'
+                    : 'linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.98) 100%)',
               }}
             >
               {/* Quick Mood Pills while in active conversation */}
               {!isEmpty && (
                 <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: 'wrap', gap: 0.75 }}>
-                  {QUICK_PROMPTS.slice(0, 4).map((qp) => (
+                  {QUICK_PROMPTS.slice(0, 4).map((qp, index) => {
+                    const qpLabel = t(`aiMood.prompts.${qp.key}.label`, qp.label);
+                    const qpPrompt = t(`aiMood.prompts.${qp.key}.prompt`, qp.prompt);
+                    const pillAccents = [
+                      { color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.35)' },
+                      { color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.14)', border: 'rgba(251, 191, 36, 0.35)' },
+                      { color: '#34d399', bg: 'rgba(52, 211, 153, 0.14)', border: 'rgba(52, 211, 153, 0.35)' },
+                      { color: '#a78bfa', bg: 'rgba(167, 139, 250, 0.14)', border: 'rgba(167, 139, 250, 0.35)' },
+                    ];
+                    const accent = pillAccents[index % pillAccents.length];
+                    return (
                     <Chip
-                      key={qp.label}
-                      label={`${qp.emoji} ${qp.label}`}
+                      key={qp.key}
+                      label={`${qp.emoji} ${qpLabel}`}
                       size="small"
-                      onClick={() => handleSend(qp.prompt)}
+                      onClick={() => handleSend(qpPrompt)}
                       clickable
                       disabled={isLoading}
                       sx={{
@@ -1390,19 +1412,20 @@ export default function ClientAiMood() {
                         px: 0.5,
                         borderRadius: '9999px',
                         border: '1px solid',
-                        borderColor: (theme) =>
-                          theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.3)' : 'rgba(139, 92, 246, 0.2)',
-                        bgcolor: (theme) =>
-                          theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.08)' : 'rgba(139, 92, 246, 0.05)',
+                        borderColor: accent.border,
+                        bgcolor: accent.bg,
+                        color: (theme) => (theme.palette.mode === 'dark' ? '#f8fafc' : 'text.primary'),
                         transition: 'all 0.2s ease',
                         '&:hover': {
-                          borderColor: '#8b5cf6',
-                          bgcolor: 'rgba(139, 92, 246, 0.18)',
+                          borderColor: accent.color,
+                          bgcolor: accent.bg,
                           transform: 'translateY(-1px)',
+                          boxShadow: `0 4px 12px ${accent.bg}`,
                         },
                       }}
                     />
-                  ))}
+                    );
+                  })}
                 </Stack>
               )}
 
@@ -1470,16 +1493,16 @@ export default function ClientAiMood() {
                   p: '6px 8px 6px 14px',
                   borderRadius: 4,
                   bgcolor: (theme) =>
-                    theme.palette.mode === 'dark' ? 'rgba(25, 30, 50, 0.7)' : 'rgba(241, 245, 249, 0.9)',
+                    theme.palette.mode === 'dark' ? 'rgba(27, 35, 61, 0.88)' : 'rgba(241, 245, 249, 0.95)',
                   border: '1.5px solid',
                   borderColor: (theme) =>
-                    theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.3)' : 'rgba(139, 92, 246, 0.2)',
+                    theme.palette.mode === 'dark' ? 'rgba(56, 189, 248, 0.3)' : 'rgba(14, 165, 233, 0.25)',
                   transition: 'all 0.25s ease',
                   '&:focus-within': {
-                    borderColor: '#8b5cf6',
+                    borderColor: '#22d3ee',
                     bgcolor: (theme) =>
-                      theme.palette.mode === 'dark' ? 'rgba(25, 30, 50, 0.95)' : '#ffffff',
-                    boxShadow: '0 0 20px rgba(139, 92, 246, 0.3)',
+                      theme.palette.mode === 'dark' ? 'rgba(30, 41, 70, 0.98)' : '#ffffff',
+                    boxShadow: '0 0 20px rgba(34, 211, 238, 0.25)',
                   },
                 }}
               >
@@ -1502,8 +1525,8 @@ export default function ClientAiMood() {
                   disabled={isLoading}
                   placeholder={
                     isVoiceListening
-                      ? 'Đang nhận diện giọng nói của bạn...'
-                      : 'Ví dụ: Nhạc buồn lofi cho đêm mưa, hoặc bài hát có lời Điều anh hối tiếc nhất...'
+                      ? t('aiMood.voiceListeningPlaceholder', 'Đang nhận diện giọng nói của bạn...')
+                      : t('aiMood.inputPlaceholder', 'Ví dụ: Nhạc buồn lofi cho đêm mưa, hoặc bài hát có lời Điều anh hối tiếc nhất...')
                   }
                   variant="standard"
                   InputProps={{
@@ -1516,7 +1539,7 @@ export default function ClientAiMood() {
                 />
 
                 {/* Voice Mic Button */}
-                <Tooltip title={isVoiceListening ? 'Đang nghe... Bấm để dừng' : 'Trò chuyện bằng giọng nói'}>
+                <Tooltip title={isVoiceListening ? t('aiMood.voiceStopTip', 'Đang nghe... Bấm để dừng') : t('aiMood.voiceStartTip', 'Trò chuyện bằng giọng nói')}>
                   <IconButton
                     onClick={handleToggleVoice}
                     disabled={isLoading}
@@ -1534,8 +1557,8 @@ export default function ClientAiMood() {
                       '&:hover': {
                         background: isVoiceListening
                           ? 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)'
-                          : 'rgba(139, 92, 246, 0.18)',
-                        color: isVoiceListening ? '#fff' : '#8b5cf6',
+                          : 'rgba(56, 189, 248, 0.18)',
+                        color: isVoiceListening ? '#fff' : '#38bdf8',
                         transform: 'scale(1.06)',
                       },
                     }}
@@ -1553,17 +1576,17 @@ export default function ClientAiMood() {
                     height: 44,
                     background:
                       prompt.trim() && !isLoading
-                        ? 'linear-gradient(135deg, #7c3aed 0%, #6366f1 100%)'
+                        ? 'linear-gradient(135deg, #06b6d4 0%, #6c63ff 100%)'
                         : 'action.disabledBackground',
                     color: '#ffffff',
                     borderRadius: 3,
                     flexShrink: 0,
                     transition: 'all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                    boxShadow: prompt.trim() && !isLoading ? '0 4px 16px rgba(124, 58, 237, 0.45)' : 'none',
+                    boxShadow: prompt.trim() && !isLoading ? '0 4px 16px rgba(6, 182, 212, 0.35)' : 'none',
                     '&:hover': {
-                      background: 'linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%)',
+                      background: 'linear-gradient(135deg, #0891b2 0%, #5b52f0 100%)',
                       transform: 'scale(1.08) rotate(-4deg)',
-                      boxShadow: '0 6px 22px rgba(124, 58, 237, 0.6)',
+                      boxShadow: '0 6px 22px rgba(6, 182, 212, 0.5)',
                     },
                     '&.Mui-disabled': { color: 'action.disabled' },
                   }}

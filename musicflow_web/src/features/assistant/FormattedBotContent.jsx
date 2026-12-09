@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Box, IconButton, Stack, Typography } from '@mui/material';
+import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
 import {
+  OpenInNewRounded as OpenInNewIcon,
   PlayArrowRounded as PlayIcon,
   MusicNoteRounded as MusicIcon,
 } from '@mui/icons-material';
@@ -15,6 +16,22 @@ function normalizeSongSearch(str) {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]/g, '');
+}
+
+function isTrustedExternalMusicUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && [
+      'music.youtube.com',
+      'www.youtube.com',
+      'youtube.com',
+      'open.spotify.com',
+      'music.apple.com',
+      'itunes.apple.com',
+    ].includes(url.hostname);
+  } catch {
+    return false;
+  }
 }
 
 export function BotSongItem({ num, title, rawArtist, matchedSong, onPlaySong, allSongs }) {
@@ -243,6 +260,9 @@ export default function FormattedBotContent({ content, metadata, playlists, link
       if (Array.isArray(pl.songs)) availableSongs.push(...pl.songs);
     }
   }
+  const externalLinks = Array.isArray(metadata?.externalLinks)
+    ? metadata.externalLinks.filter((link) => isTrustedExternalMusicUrl(link?.url))
+    : [];
 
   return (
     <Stack spacing={0.85} sx={{ width: '100%' }}>
@@ -361,6 +381,24 @@ export default function FormattedBotContent({ content, metadata, playlists, link
           </Typography>
         );
       })}
+      {externalLinks.length > 0 && (
+        <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ pt: 0.5 }}>
+          {externalLinks.map((link) => (
+            <Button
+              key={link.provider}
+              component="a"
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              size="small"
+              variant="outlined"
+              endIcon={<OpenInNewIcon />}
+            >
+              {link.label}
+            </Button>
+          ))}
+        </Stack>
+      )}
     </Stack>
   );
 }

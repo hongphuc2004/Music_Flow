@@ -17,6 +17,7 @@ import {
   CheckCircleRounded as CheckCircleIcon,
   PhotoCameraRounded as CameraIcon,
 } from '@mui/icons-material';
+import { useLanguage } from '../../context/LanguageContext';
 
 function ArtistProfileDialog({
   open,
@@ -28,6 +29,7 @@ function ArtistProfileDialog({
   avatarFile,
   onAvatarFileChange,
 }) {
+  const { t } = useLanguage();
   return (
     <Dialog 
       open={open} 
@@ -49,17 +51,17 @@ function ArtistProfileDialog({
         color: '#fff',
       }}>
         <Typography variant="h5" fontWeight={900}>
-          Cập nhật hồ sơ Nghệ sĩ
+          {t('artistPortal.profileDialog.title', 'Cập nhật hồ sơ Nghệ sĩ')}
         </Typography>
         <Typography variant="body2" sx={{ opacity: 0.85, mt: 0.5 }}>
-          Thay đổi các thông tin nhận diện cốt lõi của bạn hiển thị trên toàn hệ thống.
+          {t('artistPortal.profileDialog.subtitle', 'Thay đổi các thông tin nhận diện cốt lõi của bạn hiển thị trên toàn hệ thống.')}
         </Typography>
       </Box>
 
       <DialogContent sx={{ p: 4, pt: 3.5 }}>
         <Stack spacing={3}>
           <TextField 
-            label="Tên nghệ sĩ hiển thị *" 
+            label={t('artistPortal.profileDialog.nameLabel', 'Tên nghệ sĩ hiển thị *')}
             value={form.name} 
             onChange={onFieldChange('name')} 
             fullWidth 
@@ -67,7 +69,7 @@ function ArtistProfileDialog({
           />
           
           <TextField 
-            label="Địa chỉ Email *" 
+            label={t('artistPortal.profileDialog.emailLabel', 'Địa chỉ Email *')}
             type="email" 
             value={form.email} 
             onChange={onFieldChange('email')} 
@@ -78,7 +80,7 @@ function ArtistProfileDialog({
           {/* Custom Avatar Upload Area */}
           <Box>
             <Typography variant="subtitle2" fontWeight={800} color="text.secondary" sx={{ mb: 1.25 }}>
-              Hình đại diện (Avatar)
+              {t('artistPortal.profileDialog.avatarLabel', 'Hình đại diện (Avatar)')}
             </Typography>
             <Button
               variant="outlined"
@@ -107,7 +109,7 @@ function ArtistProfileDialog({
                     {avatarFile.name}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    Nhấn để chọn file ảnh khác
+                    {t('artistPortal.profileDialog.clickToChangeImage', 'Nhấn để chọn file ảnh khác')}
                   </Typography>
                 </>
               ) : form.avatarUrl ? (
@@ -119,10 +121,10 @@ function ArtistProfileDialog({
                   />
                   <Box sx={{ textAlign: 'left' }}>
                     <Typography variant="body2" fontWeight={750} color="text.primary">
-                      Ảnh đại diện hiện tại
+                      {t('artistPortal.profileDialog.currentAvatar', 'Ảnh đại diện hiện tại')}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      Nhấn để tải lên file hình ảnh mới
+                      {t('artistPortal.profileDialog.clickToUploadNewImage', 'Nhấn để tải lên file hình ảnh mới')}
                     </Typography>
                   </Box>
                 </Stack>
@@ -130,10 +132,10 @@ function ArtistProfileDialog({
                 <>
                   <CameraIcon sx={{ fontSize: 28, color: 'text.disabled' }} />
                   <Typography variant="body2" fontWeight={700}>
-                    Tải lên file hình ảnh mới
+                    {t('artistPortal.profileDialog.uploadNewImage', 'Tải lên file hình ảnh mới')}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    Định dạng hỗ trợ: JPG, PNG, WEBP
+                    {t('artistPortal.profileDialog.supportedFormats', 'Định dạng hỗ trợ: JPG, PNG, WEBP')}
                   </Typography>
                 </>
               )}
@@ -145,7 +147,7 @@ function ArtistProfileDialog({
               />
             </Button>
             <TextField
-              label="Hoặc dán link ảnh đại diện (URL)"
+              label={t('artistPortal.profileDialog.avatarUrlLabel', 'Hoặc dán link ảnh đại diện (URL)')}
               value={form.avatarUrl || ''}
               onChange={(event) => {
                 if (avatarFile) onAvatarFileChange(null);
@@ -160,13 +162,13 @@ function ArtistProfileDialog({
           </Box>
 
           <TextField
-            label="Tiểu sử / Giới thiệu bản thân (Bio)"
+            label={t('artistPortal.profileDialog.bioLabel', 'Tiểu sử / Giới thiệu bản thân (Bio)')}
             value={form.bio}
             onChange={onFieldChange('bio')}
             multiline
             minRows={4}
             fullWidth
-            helperText="Chia sẻ câu chuyện âm nhạc, phong cách chủ đạo hoặc gửi gắm lời chào tới người hâm mộ."
+            helperText={t('artistPortal.profileDialog.bioHelper', 'Chia sẻ câu chuyện âm nhạc, phong cách chủ đạo hoặc gửi gắm lời chào tới người hâm mộ.')}
             InputProps={{ sx: { borderRadius: 2.5 } }}
           />
         </Stack>
@@ -174,7 +176,7 @@ function ArtistProfileDialog({
       
       <DialogActions sx={{ p: 4, pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
         <Button onClick={onClose} disabled={loading} sx={{ borderRadius: 3, textTransform: 'none', fontWeight: 700, px: 3 }}>
-          Hủy bỏ
+          {t('artistPortal.profileDialog.cancel', 'Hủy bỏ')}
         </Button>
         <Button 
           variant="contained" 
@@ -190,7 +192,7 @@ function ArtistProfileDialog({
             '&:hover': { bgcolor: '#534bae' }
           }}
         >
-          {loading ? <CircularProgress size={24} color="inherit" /> : 'Lưu hồ sơ'}
+          {loading ? <CircularProgress size={24} color="inherit" /> : t('artistPortal.profileDialog.save', 'Lưu hồ sơ')}
         </Button>
       </DialogActions>
     </Dialog>

@@ -8,9 +8,9 @@ import {
   Card,
   CardContent,
   Chip,
-  CircularProgress,
   Divider,
   Grid,
+  Skeleton,
   Stack,
   Typography,
   IconButton,
@@ -224,8 +224,23 @@ function ArtistDashboard() {
       )}
 
       {loading ? (
-        <Box sx={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <CircularProgress color="primary" size={48} />
+        <Box sx={{ display: 'grid', gap: 3, pb: 6 }}>
+          <Skeleton variant="rounded" height={200} sx={{ borderRadius: 3.5 }} />
+          <Grid container spacing={2.5}>
+            {[1, 2, 3, 4].map((item) => (
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }} key={item}>
+                <Skeleton variant="rounded" height={128} sx={{ borderRadius: 3 }} />
+              </Grid>
+            ))}
+          </Grid>
+          <Grid container spacing={3}>
+            <Grid size={{ xs: 12, lg: 7 }}>
+              <Skeleton variant="rounded" height={320} sx={{ borderRadius: 3 }} />
+            </Grid>
+            <Grid size={{ xs: 12, lg: 5 }}>
+              <Skeleton variant="rounded" height={320} sx={{ borderRadius: 3 }} />
+            </Grid>
+          </Grid>
         </Box>
       ) : (
         <Box sx={{ display: 'grid', gap: 4, pb: 6 }}>

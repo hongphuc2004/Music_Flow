@@ -49,6 +49,7 @@ import { playlistsApi } from '../../services/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
 import SongPickerDialog from '../../components/common/ui/admin/SongPickerDialog';
+import { useLanguage } from '../../context/LanguageContext';
 
 const INITIAL_FORM_DATA = {
   name: '',
@@ -60,6 +61,7 @@ const INITIAL_FORM_DATA = {
 
 function Playlists() {
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
   const [playlists, setPlaylists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -283,7 +285,7 @@ function Playlists() {
               Playlists Hub
             </Typography>
             <Typography variant="body2" color="text.secondary" fontWeight={500}>
-              Thiết lập danh sách phát (Playlists) hệ thống được phân phối công khai tới trang khách hàng.
+              {t('adminPortal.playlists.subtitle', 'Thiết lập danh sách phát (Playlists) hệ thống được phân phối công khai tới trang khách hàng.')}
             </Typography>
           </Stack>
           <Stack direction="row" spacing={1.5}>
@@ -300,7 +302,7 @@ function Playlists() {
                 '&:hover': { bgcolor: '#e68a00' },
               }}
             >
-              Tạo Playlist
+              {t('adminPortal.playlists.createBtn', 'Tạo Playlist')}
             </Button>
             <IconButton onClick={fetchPlaylists} disabled={loading} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5 }}>
               <RefreshIcon />
@@ -334,7 +336,7 @@ function Playlists() {
               </Box>
               <Box>
                 <Typography variant="caption" color="text.secondary" fontWeight={700}>PUBLIC PLATFORMS</Typography>
-                <Typography variant="h5" fontWeight={900}>{stats.publicCount} (trang)</Typography>
+                <Typography variant="h5" fontWeight={900}>{stats.publicCount} ({t('adminPortal.playlists.pageUnit', 'trang')})</Typography>
               </Box>
             </Paper>
           </Grid>
@@ -345,7 +347,7 @@ function Playlists() {
               </Box>
               <Box>
                 <Typography variant="caption" color="text.secondary" fontWeight={700}>PRIVATE CHANNELS</Typography>
-                <Typography variant="h5" fontWeight={900}>{stats.privateCount} (trang)</Typography>
+                <Typography variant="h5" fontWeight={900}>{stats.privateCount} ({t('adminPortal.playlists.pageUnit', 'trang')})</Typography>
               </Box>
             </Paper>
           </Grid>
@@ -356,7 +358,7 @@ function Playlists() {
               </Box>
               <Box>
                 <Typography variant="caption" color="text.secondary" fontWeight={700}>SONGS MAPPED</Typography>
-                <Typography variant="h5" fontWeight={900}>{stats.totalSongs} bài hát</Typography>
+                <Typography variant="h5" fontWeight={900}>{stats.totalSongs} {t('adminPortal.playlists.songsUnit', 'bài hát')}</Typography>
               </Box>
             </Paper>
           </Grid>
@@ -367,7 +369,7 @@ function Playlists() {
           <TextField
             fullWidth
             size="small"
-            placeholder="Tìm kiếm danh sách phát theo tên gọi..."
+            placeholder={t('adminPortal.playlists.searchPlaceholder', 'Tìm kiếm danh sách phát theo tên gọi...')}
             value={searchQuery}
             onChange={handleSearchChange}
             InputProps={{
@@ -390,7 +392,7 @@ function Playlists() {
             {loading ? (
               <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 8, gap: 2 }}>
                 <CircularProgress size={36} sx={{ color: '#ff9800' }} />
-                <Typography variant="body2" color="text.secondary" fontWeight={600}>Đang tải danh sách phát...</Typography>
+                <Typography variant="body2" color="text.secondary" fontWeight={600}>{t('adminPortal.playlists.loadingPlaylists', 'Đang tải danh sách phát...')}</Typography>
               </Box>
             ) : (
               <Table sx={{ minWidth: 800 }}>
@@ -421,7 +423,7 @@ function Playlists() {
                           '& .MuiTableSortLabel-icon': { color: '#ff9800 !important' },
                         }}
                       >
-                        Số lượng bài hát
+                        {t('adminPortal.playlists.colSongCount', 'Số lượng bài hát')}
                       </TableSortLabel>
                     </TableCell>
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
@@ -435,7 +437,7 @@ function Playlists() {
                           '& .MuiTableSortLabel-icon': { color: '#ff9800 !important' },
                         }}
                       >
-                        Chế độ hiển thị
+                        {t('adminPortal.playlists.colVisibility', 'Chế độ hiển thị')}
                       </TableSortLabel>
                     </TableCell>
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
@@ -449,7 +451,7 @@ function Playlists() {
                           '& .MuiTableSortLabel-icon': { color: '#ff9800 !important' },
                         }}
                       >
-                        Tác giả tạo
+                        {t('adminPortal.playlists.colAuthor', 'Tác giả tạo')}
                       </TableSortLabel>
                     </TableCell>
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
@@ -463,17 +465,17 @@ function Playlists() {
                           '& .MuiTableSortLabel-icon': { color: '#ff9800 !important' },
                         }}
                       >
-                        Ngày khởi tạo
+                        {t('adminPortal.playlists.colCreatedAt', 'Ngày khởi tạo')}
                       </TableSortLabel>
                     </TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 800, color: 'text.secondary', pr: 3 }}>Hành động</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 800, color: 'text.secondary', pr: 3 }}>{t('adminPortal.playlists.colActions', 'Hành động')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {sortedPlaylists.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} align="center" sx={{ py: 8, color: 'text.secondary' }}>
-                        Không tìm thấy playlist nào phù hợp.
+                        {t('adminPortal.playlists.emptyPlaylists', 'Không tìm thấy playlist nào phù hợp.')}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -524,7 +526,7 @@ function Playlists() {
                         </TableCell>
                         <TableCell align="right" sx={{ pr: 3 }}>
                           <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                            <Tooltip title="Hiệu chỉnh playlist" arrow>
+                            <Tooltip title={t('adminPortal.playlists.editTooltip', 'Hiệu chỉnh playlist')} arrow>
                               <IconButton
                                 size="small"
                                 color="primary"
@@ -534,7 +536,7 @@ function Playlists() {
                                 <EditIcon fontSize="small" />
                               </IconButton>
                             </Tooltip>
-                            <Tooltip title="Xóa playlist" arrow>
+                            <Tooltip title={t('adminPortal.playlists.deleteTooltip', 'Xóa playlist')} arrow>
                               <IconButton
                                 size="small"
                                 color="error"
@@ -569,14 +571,14 @@ function Playlists() {
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteDialog.open} onClose={() => setDeleteDialog({ open: false, playlist: null })}>
-        <DialogTitle sx={{ fontWeight: 800, color: 'error.main' }}>Xác nhận xóa playlist</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 800, color: 'error.main' }}>{t('adminPortal.playlists.deleteDialogTitle', 'Xác nhận xóa playlist')}</DialogTitle>
         <DialogContent>
-          Bạn có chắc chắn muốn xóa playlist <b>{deleteDialog.playlist?.name}</b>?
-          Hành động này sẽ không thể hoàn tác. Các bài hát thuộc playlist sẽ không bị ảnh hưởng.
+          {t('adminPortal.playlists.deleteConfirmPrefix', 'Bạn có chắc chắn muốn xóa playlist')} <b>{deleteDialog.playlist?.name}</b>?{' '}
+          {t('adminPortal.playlists.deleteConfirmNote', 'Hành động này sẽ không thể hoàn tác. Các bài hát thuộc playlist sẽ không bị ảnh hưởng.')}
         </DialogContent>
         <DialogActions sx={{ p: 3 }}>
           <Button onClick={() => setDeleteDialog({ open: false, playlist: null })} disabled={deleteLoading} sx={{ borderRadius: 1.5, fontWeight: 700 }}>
-            Hủy bỏ
+            {t('adminPortal.playlists.cancelBtn', 'Hủy bỏ')}
           </Button>
           <Button 
             color="error" 
@@ -585,7 +587,7 @@ function Playlists() {
             disabled={deleteLoading}
             sx={{ borderRadius: 1.5, fontWeight: 800 }}
           >
-            {deleteLoading ? <CircularProgress size={20} color="inherit" /> : 'Xác nhận xóa'}
+            {deleteLoading ? <CircularProgress size={20} color="inherit" /> : t('adminPortal.playlists.confirmDeleteBtn', 'Xác nhận xóa')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -600,17 +602,17 @@ function Playlists() {
       >
         <Box sx={{ background: 'linear-gradient(135deg, #ff9800 0%, #6c63ff 100%)', p: 3.5, color: '#fff' }}>
           <Typography variant="h5" fontWeight={900}>
-            {formDialog.mode === 'edit' ? 'Cập nhật Playlist' : 'Tạo Playlist mới'}
+            {formDialog.mode === 'edit' ? t('adminPortal.playlists.editDialogTitle', 'Cập nhật Playlist') : t('adminPortal.playlists.createDialogTitle', 'Tạo Playlist mới')}
           </Typography>
           <Typography variant="body2" sx={{ opacity: 0.85, mt: 0.5 }}>
-            Cấu hình tên gọi, mô tả chi tiết, hình ảnh đại diện và tuyển tập danh sách bài hát đi kèm.
+            {t('adminPortal.playlists.dialogSubtitle', 'Cấu hình tên gọi, mô tả chi tiết, hình ảnh đại diện và tuyển tập danh sách bài hát đi kèm.')}
           </Typography>
         </Box>
 
         <DialogContent sx={{ p: 4, pt: 3.5 }}>
           <Stack spacing={2.5} sx={{ mt: 1 }}>
             <TextField
-              label="Tên Playlist *"
+              label={t('adminPortal.playlists.nameLabel', 'Tên Playlist *')}
               value={formData.name}
               onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
               required
@@ -618,7 +620,7 @@ function Playlists() {
               InputProps={{ sx: { borderRadius: 1.5 } }}
             />
             <TextField
-              label="Mô tả Playlist"
+              label={t('adminPortal.playlists.descriptionLabel', 'Mô tả Playlist')}
               value={formData.description}
               onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
               multiline
@@ -630,7 +632,7 @@ function Playlists() {
             {/* Custom Cover Image Zone */}
             <Box>
               <Typography variant="subtitle2" fontWeight={800} color="text.secondary" sx={{ mb: 1.25 }}>
-                Ảnh đại diện (Artwork Cover)
+                {t('adminPortal.playlists.coverImageLabel', 'Ảnh đại diện (Artwork Cover)')}
               </Typography>
               <Grid container spacing={2}>
                 <Grid size={{ xs: coverImageFile || formData.coverImage ? 8 : 12 }}>
@@ -665,7 +667,7 @@ function Playlists() {
                     ) : (
                       <>
                         <ImageIcon sx={{ fontSize: 24, color: 'text.disabled' }} />
-                        <Typography variant="body2" fontWeight={700}>Tải ảnh lên từ thiết bị</Typography>
+                        <Typography variant="body2" fontWeight={700}>{t('adminPortal.playlists.uploadCoverBtn', 'Tải ảnh lên từ thiết bị')}</Typography>
                       </>
                     )}
                     <input
@@ -698,23 +700,23 @@ function Playlists() {
                 onClick={() => setCoverImageFile(null)}
                 sx={{ alignSelf: 'flex-start', textTransform: 'none', fontWeight: 700 }}
               >
-                Gỡ ảnh đã chọn
+                {t('adminPortal.playlists.removeImageBtn', 'Gỡ ảnh đã chọn')}
               </Button>
             )}
 
             <FormControl fullWidth>
-              <InputLabel id="playlist-visibility-label">Chế độ hiển thị</InputLabel>
+              <InputLabel id="playlist-visibility-label">{t('adminPortal.playlists.visibilityLabel', 'Chế độ hiển thị')}</InputLabel>
               <Select
                 labelId="playlist-visibility-label"
                 value={formData.isPublic ? 'public' : 'private'}
-                label="Chế độ hiển thị"
+                label={t('adminPortal.playlists.visibilityLabel', 'Chế độ hiển thị')}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, isPublic: e.target.value === 'public' }))
                 }
                 sx={{ borderRadius: 1.5 }}
               >
-                <MenuItem value="public">Công khai (Public)</MenuItem>
-                <MenuItem value="private">Riêng tư (Private)</MenuItem>
+                <MenuItem value="public">{t('adminPortal.playlists.visibilityPublic', 'Công khai (Public)')}</MenuItem>
+                <MenuItem value="private">{t('adminPortal.playlists.visibilityPrivate', 'Riêng tư (Private)')}</MenuItem>
               </Select>
             </FormControl>
 
@@ -723,8 +725,8 @@ function Playlists() {
             <Box>
               <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
                 <Box>
-                  <Typography variant="subtitle2" fontWeight={850}>Bài hát trong playlist</Typography>
-                  <Typography variant="caption" color="text.secondary">Liên kết tuyển tập bài nhạc vào danh sách phát.</Typography>
+                  <Typography variant="subtitle2" fontWeight={850}>{t('adminPortal.playlists.songsInPlaylist', 'Bài hát trong playlist')}</Typography>
+                  <Typography variant="caption" color="text.secondary">{t('adminPortal.playlists.songsInPlaylistDesc', 'Liên kết tuyển tập bài nhạc vào danh sách phát.')}</Typography>
                 </Box>
                 <Chip label={`${formData.songs.length} selected`} size="small" color="primary" sx={{ fontWeight: 700, borderRadius: 1 }} />
               </Stack>
@@ -733,7 +735,7 @@ function Playlists() {
                 onClick={handleOpenSongPicker}
                 sx={{ borderRadius: 1.5, textTransform: 'none', fontWeight: 700 }}
               >
-                Lựa chọn bài hát
+                {t('adminPortal.playlists.chooseSongsBtn', 'Lựa chọn bài hát')}
               </Button>
             </Box>
           </Stack>
@@ -741,7 +743,7 @@ function Playlists() {
 
         <DialogActions sx={{ p: 4, pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
           <Button onClick={closeFormDialog} disabled={saveLoading} sx={{ borderRadius: 1.5, fontWeight: 700 }}>
-            Hủy bỏ
+            {t('adminPortal.playlists.cancelBtn', 'Hủy bỏ')}
           </Button>
           <Button
             variant="contained"
@@ -749,7 +751,7 @@ function Playlists() {
             disabled={saveLoading}
             sx={{ borderRadius: 1.5, fontWeight: 800, px: 4, bgcolor: '#ff9800', '&:hover': { bgcolor: '#e68a00' } }}
           >
-            {saveLoading ? <CircularProgress size={20} color="inherit" /> : 'Lưu'}
+            {saveLoading ? <CircularProgress size={20} color="inherit" /> : t('adminPortal.playlists.saveBtn', 'Lưu')}
           </Button>
         </DialogActions>
       </Dialog>

@@ -23,6 +23,12 @@ import 'package:musicflow_app/presentation/widgets/ad_banner_widget.dart';
 import 'package:musicflow_app/presentation/widgets/voice_ai_dj_sheet.dart';
 import 'package:musicflow_app/presentation/screens/ai_dj/ai_dj_screen.dart';
 import 'package:musicflow_app/core/services/app_tab_service.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
+import 'package:musicflow_app/data/models/album_model.dart';
+import 'package:musicflow_app/data/models/mv_model.dart';
+import 'package:musicflow_app/data/services/album_api_service.dart';
+import 'package:musicflow_app/data/services/mv_api_service.dart';
+import 'package:musicflow_app/presentation/screens/album/albums_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final Function(Song)? onSongTap;
@@ -40,6 +46,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Song> recommendedSongs = [];
   List<Song> recentHistory = [];
   List<Topic> topics = [];
+  List<AlbumItem> officialAlbums = [];
+  List<MvItem> featuredMvs = [];
   final Map<String, String> _artistAvatarByName = {};
   User? _currentUser;
   bool isLoading = true;
@@ -128,6 +136,8 @@ class _HomeScreenState extends State<HomeScreen> {
         SongApiService.fetchRecommendedSongs(limit: 12),
         PlaylistApiService.getSystemPlaylists(limit: 12),
         TopicApiService.fetchTopics(),
+        AlbumApiService.fetchAlbums(limit: 8).catchError((_) => <AlbumItem>[]),
+        MvApiService.fetchMvs(limit: 8).catchError((_) => <MvItem>[]),
       ]);
 
       final systemPlaylistResult = results[2] as PlaylistResult;
@@ -142,6 +152,8 @@ class _HomeScreenState extends State<HomeScreen> {
         recommendedSongs = results[1] as List<Song>;
         systemPlaylists = systemPlaylistResult.playlists ?? [];
         topics = results[3] as List<Topic>;
+        officialAlbums = results[4] as List<AlbumItem>;
+        featuredMvs = results[5] as List<MvItem>;
         recentHistory = history;
         isLoading = false;
       });
@@ -581,6 +593,174 @@ class _HomeScreenState extends State<HomeScreen> {
                     HomeNewReleasesSection(
                       playlists: systemPlaylists,
                       onPlaylistTap: _onAlbumTap,
+                    ),
+                  ],
+
+                  // Official Albums
+                  if (officialAlbums.isNotEmpty) ...[
+                    const SizedBox(height: 28),
+                    HomeSectionHeader(
+                      title: LanguageService().tr('albums.title'),
+                      subtitle: '${officialAlbums.length} ${LanguageService().tr('albums.tracks')}',
+                      trailing: TextButton(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AlbumsScreen(
+                                onSongTap: widget.onSongTap,
+                                onPlayAll: widget.onPlayAll,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Text(LanguageService().tr('albums.seeAll')),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 196,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: officialAlbums.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 14),
+                        itemBuilder: (context, index) {
+                          final album = officialAlbums[index];
+                          return SizedBox(
+                            width: 142,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => OfficialAlbumDetailScreen(
+                                      albumId: album.id,
+                                      initialAlbum: album,
+                                      onSongTap: widget.onSongTap,
+                                      onPlayAll: widget.onPlayAll,
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: album.coverImage.isNotEmpty
+                                        ? Image.network(
+                                            album.coverImage,
+                                            width: 142,
+                                            height: 142,
+                                            fit: BoxFit.cover,
+                                          )
+                                        : Container(
+                                            width: 142,
+                                            height: 142,
+                                            color: HomePalette.card(context),
+                                            child: const Icon(Icons.album_rounded, size: 40),
+                                          ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    album.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                                  ),
+                                  Text(
+                                    album.artistNames,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+
+                  // Featured MVs
+                  if (featuredMvs.isNotEmpty) ...[
+                    const SizedBox(height: 28),
+                    HomeSectionHeader(
+                      title: LanguageService().tr('mv.featured'),
+                      subtitle: LanguageService().tr('mv.watchOnYoutube'),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 184,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: featuredMvs.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 14),
+                        itemBuilder: (context, index) {
+                          final mv = featuredMvs[index];
+                          return SizedBox(
+                            width: 224,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => MvApiService.showMvSheet(
+                                context,
+                                mv,
+                                onPlaySong: widget.onSongTap,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        Image.network(
+                                          mv.resolvedThumbnail,
+                                          width: 224,
+                                          height: 126,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Container(
+                                            width: 224,
+                                            height: 126,
+                                            color: HomePalette.card(context),
+                                            child: const Icon(Icons.music_video_rounded),
+                                          ),
+                                        ),
+                                        Container(
+                                          width: 40,
+                                          height: 40,
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.6),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.play_arrow_rounded,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    mv.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                                  ),
+                                  Text(
+                                    mv.artistNames,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ],
                 ],

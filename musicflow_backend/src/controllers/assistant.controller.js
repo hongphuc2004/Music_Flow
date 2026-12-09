@@ -41,6 +41,7 @@ exports.sendMessage = async (req, res) => {
         clientActions: result.clientActions,
         pendingConfirmations: result.pendingConfirmations || [],
         assistantMessage: result.assistantMessage,
+        metadata: result.metadata,
       },
     });
   } catch (error) {
@@ -248,11 +249,16 @@ exports.getQuota = async (req, res) => {
     if (actorRole === "artist") {
       const quotaInfo = await aiQuotaService.checkArtistQuota(actorId).catch((err) => {
         if (err.status === 403) {
-          const limit = err.isPro ? 70 : 10;
+          if (err.quotaInfo) return { ...err.quotaInfo, isExhausted: true };
+          const limit = err.limit || (err.isPro ? 70 : 10);
           return {
             role: "artist",
             isPro: Boolean(err.isPro),
             unlimited: false,
+            tierLimit: err.tierLimit || (err.isPro ? 70 : 10),
+            customAiLimit: err.customAiLimit,
+            bonusAiQuota: err.bonusAiQuota || 0,
+            effectiveLimit: limit,
             usedToday: limit,
             used24h: limit,
             remaining: 0,
@@ -280,7 +286,7 @@ exports.getQuota = async (req, res) => {
     if (error.status === 403) {
       return res.json({
         success: true,
-        data: {
+        data: error.quotaInfo || {
           role: req.userRole || "user",
           unlimited: false,
           remaining: 0,

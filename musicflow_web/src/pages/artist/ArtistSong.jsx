@@ -65,6 +65,7 @@ import useAppToast from '../../components/common/js/useAppToast';
 import FileUploader from '../../components/common/ui/FileUploader';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';
 import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
+import { useLanguage } from '../../context/LanguageContext';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -74,6 +75,7 @@ const Transition = forwardRef(function Transition(props, ref) {
 
 function ArtistSong() {
   const { showToast, updateToast } = useAppToast();
+  const { t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const editSongIdParam = searchParams.get('editSongId') || location.state?.editSongId;
@@ -132,7 +134,7 @@ function ArtistSong() {
       );
       setSongs(res.data.songs || []);
     } catch (err) {
-      setError(err.response?.data?.message || 'Không thể tải danh sách bài hát.');
+      setError(err.response?.data?.message || t('artistPortal.songs.loadError', 'Không thể tải danh sách bài hát.'));
     } finally {
       if (!isSilent) setLoading(false);
     }
@@ -185,10 +187,10 @@ function ArtistSong() {
         setMvs((prev) => [res.data.data, ...prev]);
         setMvDialogOpen(false);
         setMvForm({ title: '', youtubeUrl: '', songId: '' });
-        showToast({ message: 'Đã thêm MV thành công!', severity: 'success' });
+        showToast({ message: t('artistPortal.songs.mvCreateSuccess', 'Đã thêm MV thành công!'), severity: 'success' });
       }
     } catch (err) {
-      showToast({ message: err.response?.data?.message || 'Không thể thêm MV.', severity: 'error' });
+      showToast({ message: err.response?.data?.message || t('artistPortal.songs.mvCreateError', 'Không thể thêm MV.'), severity: 'error' });
     } finally {
       setMvLoading(false);
     }
@@ -198,9 +200,9 @@ function ArtistSong() {
     try {
       await artistApi.deleteMv(mvId);
       setMvs((prev) => prev.filter((item) => item._id !== mvId));
-      showToast({ message: 'Đã xóa MV.', severity: 'info' });
+      showToast({ message: t('artistPortal.songs.mvDeleteSuccess', 'Đã xóa MV.'), severity: 'info' });
     } catch (err) {
-      showToast({ message: err.response?.data?.message || 'Không thể xóa MV.', severity: 'error' });
+      showToast({ message: err.response?.data?.message || t('artistPortal.songs.mvDeleteError', 'Không thể xóa MV.'), severity: 'error' });
     }
   };
 
@@ -268,23 +270,23 @@ function ArtistSong() {
 
   const handleCreateSong = async () => {
     if (!formData.title.trim()) {
-      const message = 'Tiêu đề bài hát không được để trống.';
+      const message = t('artistPortal.songs.titleRequired', 'Tiêu đề bài hát không được để trống.');
       setError(message);
-      showToast({ severity: 'warning', title: 'Thiếu thông tin', message });
+      showToast({ severity: 'warning', title: t('artistPortal.songs.missingInfoTitle', 'Thiếu thông tin'), message });
       setDialogTab(0); // Switch to General Tab
       return;
     }
     if (!editingSong && !audioFile) {
-      const message = 'File audio (mp3) là bắt buộc khi thêm bài hát.';
+      const message = t('artistPortal.songs.audioRequired', 'File audio (mp3) là bắt buộc khi thêm bài hát.');
       setError(message);
-      showToast({ severity: 'warning', title: 'Thiếu file audio', message });
+      showToast({ severity: 'warning', title: t('artistPortal.songs.missingAudioTitle', 'Thiếu file audio'), message });
       setDialogTab(1); // Switch to Files Tab
       return;
     }
 
     const isEditing = Boolean(editingSong?._id);
-    const loadingTitle = isEditing ? 'Đang cập nhật' : 'Đang tải lên';
-    const loadingMessage = isEditing ? 'Bài hát của bạn đang được cập nhật...' : 'Bài hát của bạn đang được tải lên...';
+    const loadingTitle = isEditing ? t('artistPortal.songs.updatingTitle', 'Đang cập nhật') : t('artistPortal.songs.uploadingTitle', 'Đang tải lên');
+    const loadingMessage = isEditing ? t('artistPortal.songs.updatingMessage', 'Bài hát của bạn đang được cập nhật...') : t('artistPortal.songs.uploadingMessage', 'Bài hát của bạn đang được tải lên...');
     let visualProgress = 0;
     let progressTimer = null;
     
@@ -306,7 +308,7 @@ function ArtistSong() {
       }, 450);
 
       const artistId = localStorage.getItem('artistId');
-      if (!artistId) throw new Error('Không tìm thấy thông tin Artist hiện tại.');
+      if (!artistId) throw new Error(t('artistPortal.songs.artistNotFound', 'Không tìm thấy thông tin Artist hiện tại.'));
 
       const uploadData = new FormData();
       uploadData.append('title', formData.title.trim());
@@ -335,16 +337,16 @@ function ArtistSong() {
       await wait(350);
       showToast({
         severity: 'success',
-        title: 'Thành công!',
-        message: isEditing ? 'Đã cập nhật bài hát thành công.' : 'Đã thêm bài hát mới thành công.',
+        title: t('artistPortal.songs.successTitle', 'Thành công!'),
+        message: isEditing ? t('artistPortal.songs.updateSuccess', 'Đã cập nhật bài hát thành công.') : t('artistPortal.songs.createSuccess', 'Đã thêm bài hát mới thành công.'),
       });
       setCreateDialogOpen(false);
       fetchSongs();
     } catch (err) {
       console.error(err);
-      const message = err.response?.data?.message || err.message || 'Không thể lưu bài hát.';
+      const message = err.response?.data?.message || err.message || t('artistPortal.songs.saveError', 'Không thể lưu bài hát.');
       setError(message);
-      showToast({ severity: 'error', title: 'Lưu thất bại', message });
+      showToast({ severity: 'error', title: t('artistPortal.songs.saveFailedTitle', 'Lưu thất bại'), message });
     } finally {
       if (progressTimer) window.clearInterval(progressTimer);
       setCreateLoading(false);
@@ -358,12 +360,12 @@ function ArtistSong() {
     try {
       await api.delete(`/songs/${deleteDialog.song._id}`);
       setDeleteDialog({ open: false, song: null });
-      showToast({ severity: 'success', title: 'Thành công!', message: 'Đã xóa bài hát thành công.' });
+      showToast({ severity: 'success', title: t('artistPortal.songs.successTitle', 'Thành công!'), message: t('artistPortal.songs.deleteSuccess', 'Đã xóa bài hát thành công.') });
       fetchSongs();
     } catch (err) {
-      const message = err.response?.data?.message || 'Không thể xóa bài hát.';
+      const message = err.response?.data?.message || t('artistPortal.songs.deleteError', 'Không thể xóa bài hát.');
       setError(message);
-      showToast({ severity: 'error', title: 'Xóa thất bại', message });
+      showToast({ severity: 'error', title: t('artistPortal.songs.deleteFailedTitle', 'Xóa thất bại'), message });
     } finally {
       setDeleteLoading(false);
     }
@@ -438,22 +440,22 @@ function ArtistSong() {
                     My Studio Catalog
                   </Typography>
                   <Typography variant="body1" sx={{ opacity: 0.9, fontWeight: 500, maxWidth: 520, lineHeight: 1.6 }}>
-                    Quản lý toàn bộ thư viện âm nhạc của bạn tại đây. Đăng tải sản phẩm mới, chỉnh sửa thông tin metadata, lời bài hát, và cập nhật trạng thái phân phối.
+                    {t('artistPortal.songs.heroDescription', 'Quản lý toàn bộ thư viện âm nhạc của bạn tại đây. Đăng tải sản phẩm mới, chỉnh sửa thông tin metadata, lời bài hát, và cập nhật trạng thái phân phối.')}
                   </Typography>
                 </Stack>
                 
                 {/* Stats row */}
                 <Stack direction="row" spacing={3} sx={{ mt: 4 }} flexWrap="wrap" gap={1.5}>
                   <Box sx={{ bgcolor: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(10px)', px: 2.5, py: 1.5, borderRadius: 4, border: '1px solid rgba(255,255,255,0.2)' }}>
-                    <Typography variant="caption" sx={{ display: 'block', opacity: 0.8, fontWeight: 600 }}>TỔNG BÀI HÁT</Typography>
+                    <Typography variant="caption" sx={{ display: 'block', opacity: 0.8, fontWeight: 600 }}>{t('artistPortal.songs.statTotal', 'TỔNG BÀI HÁT')}</Typography>
                     <Typography variant="h4" fontWeight={900}>{stats.total}</Typography>
                   </Box>
                   <Box sx={{ bgcolor: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(10px)', px: 2.5, py: 1.5, borderRadius: 4, border: '1px solid rgba(255,255,255,0.2)' }}>
-                    <Typography variant="caption" sx={{ display: 'block', opacity: 0.8, fontWeight: 600 }}>CÔNG KHAI</Typography>
+                    <Typography variant="caption" sx={{ display: 'block', opacity: 0.8, fontWeight: 600 }}>{t('artistPortal.songs.statPublic', 'CÔNG KHAI')}</Typography>
                     <Typography variant="h4" fontWeight={900}>{stats.publicSongs}</Typography>
                   </Box>
                   <Box sx={{ bgcolor: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(10px)', px: 2.5, py: 1.5, borderRadius: 4, border: '1px solid rgba(255,255,255,0.2)' }}>
-                    <Typography variant="caption" sx={{ display: 'block', opacity: 0.8, fontWeight: 600 }}>RIÊNG TƯ</Typography>
+                    <Typography variant="caption" sx={{ display: 'block', opacity: 0.8, fontWeight: 600 }}>{t('artistPortal.songs.statPrivate', 'RIÊNG TƯ')}</Typography>
                     <Typography variant="h4" fontWeight={900}>{stats.privateSongs}</Typography>
                   </Box>
                 </Stack>
@@ -482,7 +484,7 @@ function ArtistSong() {
                     },
                   }}
                 >
-                  Làm mới
+                  {t('artistPortal.songs.refresh', 'Làm mới')}
                 </Button>
                 <Button
                   variant="outlined"
@@ -504,7 +506,7 @@ function ArtistSong() {
                     },
                   }}
                 >
-                  Thêm MV
+                  {t('artistPortal.songs.addMv', 'Thêm MV')}
                 </Button>
                 <Button
                   variant="contained"
@@ -560,7 +562,7 @@ function ArtistSong() {
 
             <TextField
               size="small"
-              placeholder="Tìm kiếm theo tiêu đề bài hát..."
+              placeholder={t('artistPortal.songs.searchPlaceholder', 'Tìm kiếm theo tiêu đề bài hát...')}
               value={searchQuery}
               onChange={handleSearchChange}
               sx={{ minWidth: { xs: '100%', sm: 360 } }}
@@ -588,18 +590,18 @@ function ArtistSong() {
             {loading ? (
               <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 10, gap: 2 }}>
                 <CircularProgress size={40} thickness={4.5} sx={{ color: '#6c63ff' }} />
-                <Typography color="text.secondary" fontWeight={600}>Đang tải kho nhạc...</Typography>
+                <Typography color="text.secondary" fontWeight={600}>{t('artistPortal.songs.loadingCatalog', 'Đang tải kho nhạc...')}</Typography>
               </Box>
             ) : (
               <Table sx={{ minWidth: 650 }}>
                 <TableHead>
                   <TableRow sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : '#f8fafc' }}>
                     <TableCell sx={{ fontWeight: 800, py: 2.5, pl: 3, color: 'text.secondary' }}>Track</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Thời lượng</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Ngày tải</TableCell>
-                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Phân phối</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>{t('artistPortal.songs.colDuration', 'Thời lượng')}</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>{t('artistPortal.songs.colUploadDate', 'Ngày tải')}</TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>{t('artistPortal.songs.colDistribution', 'Phân phối')}</TableCell>
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>Premium (VIP)</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 800, pr: 3, color: 'text.secondary' }}>Hành động</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 800, pr: 3, color: 'text.secondary' }}>{t('artistPortal.songs.colActions', 'Hành động')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -611,10 +613,10 @@ function ArtistSong() {
                             <QueueMusicIcon sx={{ fontSize: 44, color: 'text.disabled' }} />
                           </Box>
                           <Typography variant="subtitle1" fontWeight={700} color="text.secondary">
-                            {searchQuery ? 'Không tìm thấy kết quả phù hợp' : 'Chưa có bài hát nào'}
+                            {searchQuery ? t('artistPortal.songs.emptySearchTitle', 'Không tìm thấy kết quả phù hợp') : t('artistPortal.songs.emptyCatalogTitle', 'Chưa có bài hát nào')}
                           </Typography>
                           <Typography variant="body2" color="text.disabled" sx={{ maxWidth: 300 }}>
-                            {searchQuery ? 'Hãy thử tìm kiếm với từ khóa hoặc tên bài hát khác.' : 'Đăng tải bản thu âm MP3 đầu tiên của bạn để giới thiệu tài năng.'}
+                            {searchQuery ? t('artistPortal.songs.emptySearchSubtitle', 'Hãy thử tìm kiếm với từ khóa hoặc tên bài hát khác.') : t('artistPortal.songs.emptyCatalogSubtitle', 'Đăng tải bản thu âm MP3 đầu tiên của bạn để giới thiệu tài năng.')}
                           </Typography>
                         </Stack>
                       </TableCell>
@@ -692,16 +694,16 @@ function ArtistSong() {
                                     await api.put(`/songs/${song._id}`, { isPublic: newStatus });
                                     showToast({
                                       severity: 'success',
-                                      title: 'Đã cập nhật',
-                                      message: newStatus ? 'Bản nhạc đã được công khai trên nền tảng.' : 'Bản nhạc đã chuyển sang trạng thái lưu trữ riêng tư.',
+                                      title: t('artistPortal.songs.statusUpdatedTitle', 'Đã cập nhật'),
+                                      message: newStatus ? t('artistPortal.songs.madePublicMessage', 'Bản nhạc đã được công khai trên nền tảng.') : t('artistPortal.songs.madePrivateMessage', 'Bản nhạc đã chuyển sang trạng thái lưu trữ riêng tư.'),
                                     });
                                   } catch (err) {
                                     console.error("Failed to update status", err);
                                     setSongs(songs.map(s => s._id === song._id ? { ...s, isPublic: !newStatus } : s));
                                     showToast({
                                       severity: 'error',
-                                      title: 'Cập nhật thất bại',
-                                      message: err.response?.data?.message || 'Không thể đổi trạng thái bài hát.',
+                                      title: t('artistPortal.songs.updateFailedTitle', 'Cập nhật thất bại'),
+                                      message: err.response?.data?.message || t('artistPortal.songs.togglePublicError', 'Không thể đổi trạng thái bài hát.'),
                                     });
                                   }
                                 }}
@@ -744,16 +746,16 @@ function ArtistSong() {
                                     await api.put(`/songs/${song._id}`, { isPremium: newPremium });
                                     showToast({
                                       severity: 'success',
-                                      title: 'Đã cập nhật',
-                                      message: newPremium ? 'Bản nhạc đã được chuyển vào Kho nhạc Premium (VIP).' : 'Bản nhạc đã chuyển sang chế độ Miễn phí.',
+                                      title: t('artistPortal.songs.statusUpdatedTitle', 'Đã cập nhật'),
+                                      message: newPremium ? t('artistPortal.songs.madePremiumMessage', 'Bản nhạc đã được chuyển vào Kho nhạc Premium (VIP).') : t('artistPortal.songs.madeFreeMessage', 'Bản nhạc đã chuyển sang chế độ Miễn phí.'),
                                     });
                                   } catch (err) {
                                     console.error("Failed to update premium status", err);
                                     setSongs(songs.map(s => s._id === song._id ? { ...s, isPremium: !newPremium } : s));
                                     showToast({
                                       severity: 'error',
-                                      title: 'Cập nhật thất bại',
-                                      message: err.response?.data?.message || 'Không thể đổi trạng thái Premium.',
+                                      title: t('artistPortal.songs.updateFailedTitle', 'Cập nhật thất bại'),
+                                      message: err.response?.data?.message || t('artistPortal.songs.togglePremiumError', 'Không thể đổi trạng thái Premium.'),
                                     });
                                   }
                                 }}
@@ -773,7 +775,7 @@ function ArtistSong() {
                           {/* Actions */}
                           <TableCell align="right" sx={{ pr: 3 }}>
                             <Stack direction="row" justifyContent="flex-end" spacing={1}>
-                              <Tooltip title="Nghe thử" arrow>
+                              <Tooltip title={t('artistPortal.songs.tooltipPreview', 'Nghe thử')} arrow>
                                 <IconButton
                                   size="small"
                                   onClick={() => window.open(song.audioUrl, '_blank')}
@@ -790,7 +792,7 @@ function ArtistSong() {
                                   <PlayIcon fontSize="small" />
                                 </IconButton>
                               </Tooltip>
-                              <Tooltip title="Chỉnh sửa thông tin" arrow>
+                              <Tooltip title={t('artistPortal.songs.tooltipEdit', 'Chỉnh sửa thông tin')} arrow>
                                 <IconButton
                                   size="small"
                                   color="primary"
@@ -806,7 +808,7 @@ function ArtistSong() {
                                   <EditIcon fontSize="small" />
                                 </IconButton>
                               </Tooltip>
-                              <Tooltip title="Quản lý Lời bài hát (Lyrics & LRC)" arrow>
+                              <Tooltip title={t('artistPortal.songs.tooltipLyrics', 'Quản lý Lời bài hát (Lyrics & LRC)')} arrow>
                                 <IconButton
                                   size="small"
                                   onClick={() => setLyricsDialog({ open: true, song })}
@@ -822,7 +824,7 @@ function ArtistSong() {
                                   <LyricsIcon fontSize="small" />
                                 </IconButton>
                               </Tooltip>
-                              <Tooltip title="Xóa bài hát" arrow>
+                              <Tooltip title={t('artistPortal.songs.tooltipDelete', 'Xóa bài hát')} arrow>
                                 <IconButton
                                   size="small"
                                   color="error"
@@ -859,7 +861,7 @@ function ArtistSong() {
                 setPage(0);
               }}
               rowsPerPageOptions={[10, 25, 50]}
-              itemLabel="bài hát"
+              itemLabel={t('artistPortal.songs.paginationItemLabel', 'bài hát')}
             />
           )}
         </Card>
@@ -878,7 +880,7 @@ function ArtistSong() {
             <Stack direction="row" spacing={1} alignItems="center">
               <MvIcon color="primary" />
               <Typography variant="h6" fontWeight={800}>
-                MV của bạn ({mvs.length})
+                {t('artistPortal.songs.yourMvsTitle', { defaultValue: 'MV của bạn ({{count}})', count: mvs.length })}
               </Typography>
             </Stack>
             <Button
@@ -888,13 +890,13 @@ function ArtistSong() {
               onClick={() => setMvDialogOpen(true)}
               sx={{ borderRadius: 3, fontWeight: 700, textTransform: 'none' }}
             >
-              Thêm MV
+              {t('artistPortal.songs.addMv', 'Thêm MV')}
             </Button>
           </Stack>
 
           {mvs.length === 0 ? (
             <Typography variant="body2" color="text.secondary">
-              Chưa có MV nào. Bấm &quot;Thêm MV&quot; và dán link YouTube để hiển thị trên trang nghệ sĩ.
+              {t('artistPortal.songs.emptyMvs', 'Chưa có MV nào. Bấm "Thêm MV" và dán link YouTube để hiển thị trên trang nghệ sĩ.')}
             </Typography>
           ) : (
             <Grid container spacing={2}>
@@ -921,10 +923,10 @@ function ArtistSong() {
                           {mv.title}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
-                          {(mv.viewCount || 0).toLocaleString('vi-VN')} lượt xem
+                          {(mv.viewCount || 0).toLocaleString('vi-VN')} {t('artistPortal.songs.viewsLabel', 'lượt xem')}
                         </Typography>
                       </Box>
-                      <Tooltip title="Xóa MV">
+                      <Tooltip title={t('artistPortal.songs.tooltipDeleteMv', 'Xóa MV')}>
                         <IconButton size="small" color="error" onClick={() => handleDeleteMv(mv._id)}>
                           <DeleteIcon fontSize="small" />
                         </IconButton>
@@ -969,12 +971,12 @@ function ArtistSong() {
           </Box>
           <Box sx={{ flexGrow: 1 }}>
             <Typography variant="h6" fontWeight={900} sx={{ color: '#fff', letterSpacing: '-0.5px', lineHeight: 1.2 }}>
-              {editingSong ? 'Hiệu chỉnh tác phẩm' : 'Đăng tải bài hát mới'}
+              {editingSong ? t('artistPortal.songs.dialogEditTitle', 'Hiệu chỉnh tác phẩm') : t('artistPortal.songs.dialogCreateTitle', 'Đăng tải bài hát mới')}
             </Typography>
             <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.85)', fontWeight: 500 }}>
               {editingSong
-                ? 'Cập nhật lại thông tin mô tả, nghệ sĩ đồng hành hoặc thay mới files media.'
-                : 'Chia sẻ giai điệu chất lượng cao định dạng MP3 cùng hình ảnh artwork nổi bật.'}
+                ? t('artistPortal.songs.dialogEditSubtitle', 'Cập nhật lại thông tin mô tả, nghệ sĩ đồng hành hoặc thay mới files media.')
+                : t('artistPortal.songs.dialogCreateSubtitle', 'Chia sẻ giai điệu chất lượng cao định dạng MP3 cùng hình ảnh artwork nổi bật.')}
             </Typography>
           </Box>
           <IconButton 
@@ -1001,7 +1003,7 @@ function ArtistSong() {
             }}
           >
             <Tab 
-              label="Thông tin chung" 
+              label={t('artistPortal.songs.tabGeneral', 'Thông tin chung')}
               sx={{
                 minHeight: 36,
                 textTransform: 'none',
@@ -1058,11 +1060,11 @@ function ArtistSong() {
             <Stack spacing={2.5} sx={{ mt: 1.5 }}>
               <TextField
                 fullWidth
-                label="Tiêu đề bài hát"
+                label={t('artistPortal.songs.fieldTitleLabel', 'Tiêu đề bài hát')}
                 required
                 value={formData.title}
                 onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
-                placeholder="Nhập tên bài hát..."
+                placeholder={t('artistPortal.songs.fieldTitlePlaceholder', 'Nhập tên bài hát...')}
                 InputProps={{
                   sx: { borderRadius: 2.5 }
                 }}
@@ -1130,9 +1132,9 @@ function ArtistSong() {
                 renderInput={(params) => (
                   <TextField
                     {...params}
-                    label="Nghệ sĩ cộng tác"
-                    placeholder="Chọn hoặc nhập nghệ sĩ..."
-                    helperText="Chọn từ danh sách gợi ý hoặc nhập tên nghệ sĩ mới rồi nhấn Enter."
+                    label={t('artistPortal.songs.fieldCollaboratorsLabel', 'Nghệ sĩ cộng tác')}
+                    placeholder={t('artistPortal.songs.fieldCollaboratorsPlaceholder', 'Chọn hoặc nhập nghệ sĩ...')}
+                    helperText={t('artistPortal.songs.fieldCollaboratorsHelper', 'Chọn từ danh sách gợi ý hoặc nhập tên nghệ sĩ mới rồi nhấn Enter.')}
                     InputProps={{
                       ...params.InputProps,
                       startAdornment: (
@@ -1152,13 +1154,13 @@ function ArtistSong() {
               <Box sx={{ position: 'relative' }}>
                 <TextField
                   fullWidth
-                  label="Lời bài hát"
+                  label={t('artistPortal.songs.fieldLyricsLabel', 'Lời bài hát')}
                   multiline
                   minRows={6}
                   maxRows={showFullLyrics ? 20 : 8}
                   value={formData.lyrics}
                   onChange={(e) => setFormData((prev) => ({ ...prev, lyrics: e.target.value }))}
-                  placeholder="Nhập lời bài hát hoặc cấu trúc LRC..."
+                  placeholder={t('artistPortal.songs.fieldLyricsPlaceholder', 'Nhập lời bài hát hoặc cấu trúc LRC...')}
                   InputProps={{
                     sx: { 
                       borderRadius: 2.5,
@@ -1188,7 +1190,7 @@ function ArtistSong() {
                     }}
                     onClick={() => setShowFullLyrics(v => !v)}
                   >
-                    {showFullLyrics ? 'Thu gọn' : 'Xem đầy đủ'}
+                    {showFullLyrics ? t('artistPortal.songs.collapseLyrics', 'Thu gọn') : t('artistPortal.songs.expandLyrics', 'Xem đầy đủ')}
                   </Button>
                 )}
               </Box>
@@ -1207,7 +1209,7 @@ function ArtistSong() {
                   }
                   label={
                     <Stack direction="row" alignItems="center" spacing={1}>
-                      <Typography variant="body2" fontWeight={700}>Phát hành dưới dạng nhạc Premium (VIP)</Typography>
+                      <Typography variant="body2" fontWeight={700}>{t('artistPortal.songs.fieldPremiumLabel', 'Phát hành dưới dạng nhạc Premium (VIP)')}</Typography>
                       <PremiumBadge />
                     </Stack>
                   }
@@ -1221,23 +1223,23 @@ function ArtistSong() {
               {/* Audio Upload Area */}
               <Box>
                 <Typography variant="subtitle2" fontWeight={800} color="text.secondary" sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  File âm thanh (Audio File) <span style={{ color: '#ef5350' }}>*</span>
+                  {t('artistPortal.songs.fieldAudioLabel', 'File âm thanh (Audio File)')} <span style={{ color: '#ef5350' }}>*</span>
                 </Typography>
                 <FileUploader
                   file={audioFile}
                   onFileSelect={(file) => setAudioFile(file)}
                   onFileRemove={() => setAudioFile(null)}
                   accept="audio/*"
-                  title={editingSong ? 'Thay đổi file âm thanh hoặc' : 'Kéo thả file âm thanh vào đây hoặc'}
-                  browseText="chọn file MP3/WAV"
-                  subtitle="MP3, WAV, FLAC · Tối đa 50 MB"
+                  title={editingSong ? t('artistPortal.songs.audioUploadEditTitle', 'Thay đổi file âm thanh hoặc') : t('artistPortal.songs.audioUploadCreateTitle', 'Kéo thả file âm thanh vào đây hoặc')}
+                  browseText={t('artistPortal.songs.audioBrowseText', 'chọn file MP3/WAV')}
+                  subtitle={t('artistPortal.songs.audioSubtitle', 'MP3, WAV, FLAC · Tối đa 50 MB')}
                 />
               </Box>
 
               {/* Cover Artwork Area */}
               <Box>
                 <Typography variant="subtitle2" fontWeight={800} color="text.secondary" sx={{ mb: 1 }}>
-                  Hình đại diện (Artwork Image)
+                  {t('artistPortal.songs.fieldArtworkLabel', 'Hình đại diện (Artwork Image)')}
                 </Typography>
                 <Grid container spacing={2} alignItems="center">
                   <Grid size={{ xs: (imageFile || formData.imageUrl || editingSong?.imageUrl) ? 8 : 12 }}>
@@ -1246,9 +1248,9 @@ function ArtistSong() {
                       onFileSelect={(file) => setImageFile(file)}
                       onFileRemove={() => setImageFile(null)}
                       accept="image/*"
-                      title="Kéo thả hình đại diện hoặc"
-                      browseText="chọn ảnh từ máy"
-                      subtitle="JPG, PNG, WEBP · Tối đa 10 MB"
+                      title={t('artistPortal.songs.artworkUploadTitle', 'Kéo thả hình đại diện hoặc')}
+                      browseText={t('artistPortal.songs.artworkBrowseText', 'chọn ảnh từ máy')}
+                      subtitle={t('artistPortal.songs.artworkSubtitle', 'JPG, PNG, WEBP · Tối đa 10 MB')}
                       compact
                     />
                   </Grid>
@@ -1286,7 +1288,7 @@ function ArtistSong() {
                 <TextField
                   fullWidth
                   size="small"
-                  label="Hoặc dán đường dẫn URL ảnh (Image URL)"
+                  label={t('artistPortal.songs.fieldImageUrlLabel', 'Hoặc dán đường dẫn URL ảnh (Image URL)')}
                   placeholder="https://example.com/artwork.jpg"
                   value={formData.imageUrl || ''}
                   onChange={(e) => setFormData((prev) => ({ ...prev, imageUrl: e.target.value }))}
@@ -1294,7 +1296,7 @@ function ArtistSong() {
                     sx: { borderRadius: 2.5 }
                   }}
                   sx={{ mt: 2 }}
-                  helperText="Dán trực tiếp link ảnh trực tuyến (nếu không upload file từ máy)."
+                  helperText={t('artistPortal.songs.fieldImageUrlHelper', 'Dán trực tiếp link ảnh trực tuyến (nếu không upload file từ máy).')}
                 />
               </Box>
             </Stack>
@@ -1324,7 +1326,7 @@ function ArtistSong() {
               fontWeight: 700 
             }}
           >
-            Hủy
+            {t('artistPortal.songs.cancel', 'Hủy')}
           </Button>
           <Button 
             onClick={handleCreateSong} 
@@ -1340,7 +1342,7 @@ function ArtistSong() {
               '&:hover': { bgcolor: '#534bae' }
             }}
           >
-            {createLoading ? <CircularProgress size={24} color="inherit" /> : editingSong ? 'Lưu thay đổi' : 'Tải lên'}
+            {createLoading ? <CircularProgress size={24} color="inherit" /> : editingSong ? t('artistPortal.songs.saveChanges', 'Lưu thay đổi') : t('artistPortal.songs.upload', 'Tải lên')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1351,10 +1353,10 @@ function ArtistSong() {
         onClose={() => !deleteLoading && setDeleteDialog({ open: false, song: null })}
         PaperProps={{ sx: { borderRadius: 3, minWidth: { xs: '90%', sm: 400 } } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, pb: 1, color: 'error.main' }}>Xác nhận xóa bản nhạc</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 800, pb: 1, color: 'error.main' }}>{t('artistPortal.songs.deleteDialogTitle', 'Xác nhận xóa bản nhạc')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ fontWeight: 500 }}>
-            Bạn có chắc chắn muốn xóa vĩnh viễn bài hát <b>{deleteDialog.song?.title}</b>? Tác phẩm này sẽ không còn hiển thị trên các bảng xếp hạng và playlist cá nhân của người dùng. Hành động này không thể phục hồi.
+            {t('artistPortal.songs.deleteDialogBodyPrefix', 'Bạn có chắc chắn muốn xóa vĩnh viễn bài hát')} <b>{deleteDialog.song?.title}</b>{t('artistPortal.songs.deleteDialogBodySuffix', '? Tác phẩm này sẽ không còn hiển thị trên các bảng xếp hạng và playlist cá nhân của người dùng. Hành động này không thể phục hồi.')}
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ p: 3, pt: 1 }}>
@@ -1363,7 +1365,7 @@ function ArtistSong() {
             disabled={deleteLoading}
             sx={{ borderRadius: 3, fontWeight: 700, px: 2 }}
           >
-            Hủy bỏ
+            {t('artistPortal.songs.cancelDelete', 'Hủy bỏ')}
           </Button>
           <Button
             onClick={handleDelete}
@@ -1377,7 +1379,7 @@ function ArtistSong() {
               boxShadow: '0 4px 14px rgba(211, 47, 47, 0.25)'
             }}
           >
-            {deleteLoading ? <CircularProgress size={20} color="inherit" /> : 'Xóa vĩnh viễn'}
+            {deleteLoading ? <CircularProgress size={20} color="inherit" /> : t('artistPortal.songs.confirmDelete', 'Xóa vĩnh viễn')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1399,33 +1401,33 @@ function ArtistSong() {
         PaperProps={{ sx: { borderRadius: 3 } }}
       >
         <form onSubmit={handleCreateMv}>
-          <DialogTitle sx={{ fontWeight: 800 }}>Thêm MV (YouTube)</DialogTitle>
+          <DialogTitle sx={{ fontWeight: 800 }}>{t('artistPortal.songs.mvDialogTitle', 'Thêm MV (YouTube)')}</DialogTitle>
           <DialogContent>
             <Stack spacing={2.5} sx={{ mt: 1 }}>
               <TextField
-                label="Tên MV"
+                label={t('artistPortal.songs.mvTitleLabel', 'Tên MV')}
                 required
                 fullWidth
                 value={mvForm.title}
                 onChange={(e) => setMvForm((prev) => ({ ...prev, title: e.target.value }))}
-                placeholder="VD: Chìm Sâu (Official MV)"
+                placeholder={t('artistPortal.songs.mvTitlePlaceholder', 'VD: Chìm Sâu (Official MV)')}
               />
               <TextField
-                label="Link hoặc ID YouTube"
+                label={t('artistPortal.songs.mvYoutubeLabel', 'Link hoặc ID YouTube')}
                 required
                 fullWidth
                 value={mvForm.youtubeUrl}
                 onChange={(e) => setMvForm((prev) => ({ ...prev, youtubeUrl: e.target.value }))}
-                placeholder="https://www.youtube.com/watch?v=... hoặc https://youtu.be/..."
+                placeholder={t('artistPortal.songs.mvYoutubePlaceholder', 'https://www.youtube.com/watch?v=... hoặc https://youtu.be/...')}
               />
               <TextField
                 select
-                label="Gắn với bài hát (tùy chọn)"
+                label={t('artistPortal.songs.mvSongLabel', 'Gắn với bài hát (tùy chọn)')}
                 fullWidth
                 value={mvForm.songId}
                 onChange={(e) => setMvForm((prev) => ({ ...prev, songId: e.target.value }))}
               >
-                <MenuItem value="">Không gắn bài hát</MenuItem>
+                <MenuItem value="">{t('artistPortal.songs.mvNoSong', 'Không gắn bài hát')}</MenuItem>
                 {songs.map((s) => (
                   <MenuItem key={s._id} value={s._id}>
                     {s.title}
@@ -1436,10 +1438,10 @@ function ArtistSong() {
           </DialogContent>
           <DialogActions sx={{ p: 2.5 }}>
             <Button onClick={() => setMvDialogOpen(false)} disabled={mvLoading}>
-              Hủy
+              {t('artistPortal.songs.cancel', 'Hủy')}
             </Button>
             <Button type="submit" variant="contained" disabled={mvLoading}>
-              {mvLoading ? <CircularProgress size={20} color="inherit" /> : 'Lưu MV'}
+              {mvLoading ? <CircularProgress size={20} color="inherit" /> : t('artistPortal.songs.saveMv', 'Lưu MV')}
             </Button>
           </DialogActions>
         </form>

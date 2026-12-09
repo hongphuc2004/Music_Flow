@@ -65,6 +65,16 @@ const artistSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    customAiLimit: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
+    bonusAiQuota: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
     followersCount: {
       type: Number,
       default: 0,

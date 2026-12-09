@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   Box,
   Chip,
@@ -12,12 +13,94 @@ import {
   CloseRounded as CloseIcon,
   MusicVideoRounded as MvIcon,
   PlayArrowRounded as PlayIcon,
-  VisibilityRounded as ViewIcon,
 } from '@mui/icons-material';
+import { clientMvsApi } from '../../../../services/client.service';
 import { useLanguage } from '../../../../context/LanguageContext';
 
-function MvPlayerDialog({ open, mv, mvs = [], onClose, onSelectMv }) {
+let youtubeApiPromise;
+
+function loadYouTubeIframeApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (youtubeApiPromise) return youtubeApiPromise;
+
+  youtubeApiPromise = new Promise((resolve, reject) => {
+    const previousCallback = window.onYouTubeIframeAPIReady;
+    const script = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+    const timeout = window.setTimeout(() => reject(new Error('YouTube player API timed out')), 15000);
+
+    window.onYouTubeIframeAPIReady = () => {
+      previousCallback?.();
+      window.clearTimeout(timeout);
+      resolve(window.YT);
+    };
+
+    if (!script) {
+      const apiScript = document.createElement('script');
+      apiScript.src = 'https://www.youtube.com/iframe_api';
+      apiScript.async = true;
+      apiScript.onerror = () => {
+        window.clearTimeout(timeout);
+        reject(new Error('Could not load YouTube player API'));
+      };
+      document.head.appendChild(apiScript);
+    }
+  }).catch((error) => {
+    youtubeApiPromise = null;
+    throw error;
+  });
+
+  return youtubeApiPromise;
+}
+
+function MvPlayerDialog({ open, mv, mvs = [], onClose, onSelectMv, onPlayCountUpdated }) {
   const { t } = useLanguage();
+  const playerFrameRef = useRef(null);
+  const trackedPlayRef = useRef(false);
+  const onPlayCountUpdatedRef = useRef(onPlayCountUpdated);
+
+  useEffect(() => {
+    onPlayCountUpdatedRef.current = onPlayCountUpdated;
+  }, [onPlayCountUpdated]);
+
+  useEffect(() => {
+    if (!open || !mv?._id || !playerFrameRef.current) return undefined;
+
+    let disposed = false;
+    let player;
+    trackedPlayRef.current = false;
+
+    loadYouTubeIframeApi()
+      .then((youtube) => {
+        if (disposed || !playerFrameRef.current) return;
+        player = new youtube.Player(playerFrameRef.current, {
+          events: {
+            onStateChange: (event) => {
+              if (event.data !== youtube.PlayerState.PLAYING || trackedPlayRef.current) return;
+              trackedPlayRef.current = true;
+              clientMvsApi.trackPlay(mv._id)
+                .then((response) => {
+                  if (response.data?.data?.counted) {
+                    onPlayCountUpdatedRef.current?.(mv._id, response.data.data.playCount);
+                  }
+                })
+                .catch((error) => {
+                  trackedPlayRef.current = false;
+                  console.error('Could not record MV playback:', error);
+                });
+            },
+          },
+        });
+      })
+      .catch((error) => {
+        if (!disposed) console.error('Could not initialize YouTube player tracking:', error);
+      });
+
+    return () => {
+      disposed = true;
+      player?.destroy();
+    };
+  }, [open, mv?._id]);
+
   if (!mv) return null;
 
   const thumbnailOf = (item) =>
@@ -80,9 +163,11 @@ function MvPlayerDialog({ open, mv, mvs = [], onClose, onSelectMv }) {
             >
               <Box
                 component="iframe"
-                src={`https://www.youtube-nocookie.com/embed/${mv.youtubeId}?autoplay=1&rel=0`}
+                ref={playerFrameRef}
+                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(mv.youtubeId)}?autoplay=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
                 title={mv.title}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
                 sx={{
                   position: 'absolute',
@@ -102,12 +187,6 @@ function MvPlayerDialog({ open, mv, mvs = [], onClose, onSelectMv }) {
                 {artistNames && (
                   <Chip label={artistNames} size="small" color="primary" variant="outlined" />
                 )}
-                <Stack direction="row" spacing={0.5} alignItems="center">
-                  <ViewIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-                  <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                    {(mv.viewCount || 0).toLocaleString('vi-VN')} {t('mv.views', 'lượt xem')}
-                  </Typography>
-                </Stack>
                 <Typography
                   component="a"
                   href={`https://www.youtube.com/watch?v=${mv.youtubeId}`}
@@ -162,6 +241,18 @@ function MvPlayerDialog({ open, mv, mvs = [], onClose, onSelectMv }) {
                         component="img"
                         src={thumbnailOf(item)}
                         alt={item.title}
+                        onError={(event) => {
+                          const image = event.currentTarget;
+                          const fallback =
+                            item.songId?.imageUrl ||
+                            `https://i.ytimg.com/vi/${encodeURIComponent(item.youtubeId)}/default.jpg`;
+                          if (image.dataset.fallback !== 'true') {
+                            image.dataset.fallback = 'true';
+                            image.src = fallback;
+                          } else {
+                            image.onerror = null;
+                          }
+                        }}
                         sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                       <Box
@@ -183,9 +274,6 @@ function MvPlayerDialog({ open, mv, mvs = [], onClose, onSelectMv }) {
                       </Typography>
                       <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
                         {(item.artists || []).map((a) => a.name).filter(Boolean).join(', ')}
-                      </Typography>
-                      <Typography variant="caption" color="text.disabled">
-                        {(item.viewCount || 0).toLocaleString('vi-VN')} {t('mv.views', 'lượt xem')}
                       </Typography>
                     </Box>
                   </Box>

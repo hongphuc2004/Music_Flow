@@ -29,12 +29,13 @@ import { syncArtistSession } from '../../utils/artistSession';
 import { setAccessToken } from '../../services/api';
 import ForgotPasswordDialog from '../../components/auth/ForgotPasswordDialog';
 import FloatingTextField from '../../components/common/ui/FloatingTextField';
+import { useLanguage } from '../../context/LanguageContext';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
-const requestGoogleAccessToken = ({ clientId, onSuccess, onError }) => {
+const requestGoogleAccessToken = ({ clientId, onSuccess, onError, t }) => {
   if (!window.google?.accounts?.oauth2 || !clientId) {
-    onError?.(new Error('Google OAuth chưa sẵn sàng.'));
+    onError?.(new Error(t('artistPortal.login.googleNotReady', 'Google OAuth chưa sẵn sàng.')));
     return;
   }
 
@@ -46,10 +47,10 @@ const requestGoogleAccessToken = ({ clientId, onSuccess, onError }) => {
         onSuccess(response.access_token);
         return;
       }
-      onError?.(new Error(response?.error || 'Không lấy được Google token.'));
+      onError?.(new Error(response?.error || t('artistPortal.login.googleTokenError', 'Không lấy được Google token.')));
     },
     error_callback: (error) => {
-      onError?.(new Error(error?.message || error?.type || 'Đăng nhập Google bị hủy.'));
+      onError?.(new Error(error?.message || error?.type || t('artistPortal.login.googleCancelled', 'Đăng nhập Google bị hủy.')));
     },
   });
 
@@ -58,6 +59,7 @@ const requestGoogleAccessToken = ({ clientId, onSuccess, onError }) => {
 
 function ArtistLogin() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -71,7 +73,7 @@ function ArtistLogin() {
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID) {
-      setError('Chưa cấu hình Google Login.');
+      setError(t('artistPortal.login.googleNotConfigured', 'Chưa cấu hình Google Login.'));
       return;
     }
 
@@ -87,9 +89,9 @@ function ArtistLogin() {
     script.defer = true;
     script.dataset.googleGsi = 'true';
     script.onload = () => setGoogleReady(true);
-    script.onerror = () => setError('Không thể tải Google SDK.');
+    script.onerror = () => setError(t('artistPortal.login.googleSdkError', 'Không thể tải Google SDK.'));
     document.head.appendChild(script);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!googleReady || !window.google || !GOOGLE_CLIENT_ID) return;
@@ -117,13 +119,13 @@ function ArtistLogin() {
           window.dispatchEvent(new Event('artist-profile-updated'));
           navigate('/artist/dashboard');
         } catch (err) {
-          setError(err.response?.data?.error || err.response?.data?.message || 'Đăng nhập Google thất bại');
+          setError(err.response?.data?.error || err.response?.data?.message || t('artistPortal.login.googleLoginFailed', 'Đăng nhập Google thất bại'));
         } finally {
           setGoogleLoading(false);
         }
       },
     });
-  }, [googleReady, navigate]);
+  }, [googleReady, navigate, t]);
 
   const handleChange = (field) => (event) => {
     setFormData({ ...formData, [field]: event.target.value });
@@ -150,7 +152,7 @@ function ArtistLogin() {
       window.dispatchEvent(new Event('artist-profile-updated'));
       navigate('/artist/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Email hoặc mật khẩu không đúng');
+      setError(err.response?.data?.message || t('artistPortal.login.invalidCredentials', 'Email hoặc mật khẩu không đúng'));
     } finally {
       setLoading(false);
     }
@@ -160,7 +162,7 @@ function ArtistLogin() {
     if (!GOOGLE_CLIENT_ID) return;
 
     if (!googleReady || !window.google?.accounts?.id) {
-      setError('Google SDK chưa sẵn sàng. Vui lòng thử lại sau.');
+      setError(t('artistPortal.login.googleSdkNotReady', 'Google SDK chưa sẵn sàng. Vui lòng thử lại sau.'));
       return;
     }
 
@@ -174,6 +176,7 @@ function ArtistLogin() {
 
       requestGoogleAccessToken({
         clientId: GOOGLE_CLIENT_ID,
+        t,
         onSuccess: async (accessToken) => {
           try {
             const res = await api.post('/artist/google', {
@@ -194,13 +197,13 @@ function ArtistLogin() {
             window.dispatchEvent(new Event('artist-profile-updated'));
             navigate('/artist/dashboard');
           } catch (err) {
-            setError(err.response?.data?.error || err.response?.data?.message || 'Đăng nhập Google thất bại');
+            setError(err.response?.data?.error || err.response?.data?.message || t('artistPortal.login.googleLoginFailed', 'Đăng nhập Google thất bại'));
           } finally {
             setGoogleLoading(false);
           }
         },
         onError: (err) => {
-          setError(err.message || 'Đăng nhập Google thất bại');
+          setError(err.message || t('artistPortal.login.googleLoginFailed', 'Đăng nhập Google thất bại'));
           setGoogleLoading(false);
         },
       });
@@ -240,10 +243,10 @@ function ArtistLogin() {
         <Box sx={{ color: '#fff', display: { xs: 'none', md: 'block' } }}>
           <Chip icon={<MicExternalOnOutlined />} label="Artist studio" sx={{ mb: 3, color: '#d7fbff', bgcolor: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', '& .MuiChip-icon': { color: '#35d0df' } }} />
           <Typography component="h1" sx={{ maxWidth: 520, fontSize: { md: 52, lg: 60 }, lineHeight: 1, fontWeight: 850, mb: 2 }}>
-            Studio quản lý nhạc dành riêng cho nghệ sĩ.
+            {t('artistPortal.login.heroTitle', 'Studio quản lý nhạc dành riêng cho nghệ sĩ.')}
           </Typography>
           <Typography sx={{ maxWidth: 470, color: 'rgba(255,255,255,0.72)', fontSize: 17, lineHeight: 1.7 }}>
-            Đăng nhập để theo dõi bài hát, cập nhật hồ sơ nghệ sĩ và xem hiệu quả phát hành của bạn trên MusicFlow.
+            {t('artistPortal.login.heroSubtitle', 'Đăng nhập để theo dõi bài hát, cập nhật hồ sơ nghệ sĩ và xem hiệu quả phát hành của bạn trên MusicFlow.')}
           </Typography>
           <Stack direction="row" spacing={2} sx={{ mt: 5 }}>
             {[
@@ -291,7 +294,7 @@ function ArtistLogin() {
               Artist Login
             </Typography>
             <Typography sx={{ fontSize: 15.5, color: '#475569' }}>
-              Đăng nhập tài khoản nghệ sĩ của bạn
+              {t('artistPortal.login.loginSubtitle', 'Đăng nhập tài khoản nghệ sĩ của bạn')}
             </Typography>
           </Box>
 
@@ -310,7 +313,7 @@ function ArtistLogin() {
             />
             <FloatingTextField
               fullWidth
-              label="Mật khẩu"
+              label={t('artistPortal.login.password', 'Mật khẩu')}
               type={showPassword ? 'text' : 'password'}
               value={formData.password}
               onChange={handleChange('password')}
@@ -320,7 +323,7 @@ function ArtistLogin() {
                 startAdornment: <InputAdornment position="start"><LockOutlined sx={{ color: '#7c8597' }} /></InputAdornment>,
                 endAdornment: (
                   <InputAdornment position="end">
-                    <IconButton type="button" onClick={() => setShowPassword(!showPassword)} edge="end" aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}>
+                    <IconButton type="button" onClick={() => setShowPassword(!showPassword)} edge="end" aria-label={showPassword ? t('artistPortal.login.hidePassword', 'Ẩn mật khẩu') : t('artistPortal.login.showPassword', 'Hiện mật khẩu')}>
                       {showPassword ? <VisibilityOff /> : <Visibility />}
                     </IconButton>
                   </InputAdornment>
@@ -345,29 +348,29 @@ function ArtistLogin() {
                   },
                 }}
               >
-                Quên mật khẩu?
+                {t('artistPortal.login.forgotPassword', 'Quên mật khẩu?')}
               </Button>
             </Box>
             <Button type="submit" fullWidth variant="contained" size="large" disabled={loading} sx={{ py: 1.55, borderRadius: 2, fontSize: 16, background: 'linear-gradient(135deg, #00bcd4 0%, #6c63ff 76%)', boxShadow: '0 14px 28px rgba(0, 188, 212, 0.24)', '&:hover': { background: 'linear-gradient(135deg, #00a9bd 0%, #5f57f4 76%)' } }}>
-              {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+              {loading ? t('artistPortal.login.loggingIn', 'Đang đăng nhập...') : t('artistPortal.login.login', 'Đăng nhập')}
             </Button>
           </form>
 
-          <Divider sx={{ my: 2.5, color: '#475569', '&::before, &::after': { borderColor: 'rgba(15, 23, 42, 0.12)' } }}>Hoặc</Divider>
+          <Divider sx={{ my: 2.5, color: '#475569', '&::before, &::after': { borderColor: 'rgba(15, 23, 42, 0.12)' } }}>{t('artistPortal.login.or', 'Hoặc')}</Divider>
           <Button type="button" fullWidth variant="outlined" startIcon={<GoogleIcon />} disabled={!GOOGLE_CLIENT_ID || googleLoading} onClick={handleGoogleLogin} sx={{ py: 1.2, borderRadius: 2, borderColor: '#d8dce6', color: '#db4437', fontWeight: 700, '&:hover': { borderColor: '#b0b5c1', bgcolor: 'rgba(219, 68, 55, 0.04)' } }}>
-            {googleLoading ? 'Đang xử lý...' : 'Đăng nhập Artist bằng Google'}
+            {googleLoading ? t('artistPortal.login.processing', 'Đang xử lý...') : t('artistPortal.login.loginWithGoogle', 'Đăng nhập Artist bằng Google')}
           </Button>
           {!GOOGLE_CLIENT_ID && (
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-              Chưa cấu hình VITE_GOOGLE_CLIENT_ID nên tạm thời ẩn Google Login.
+              {t('artistPortal.login.missingGoogleClientId', 'Chưa cấu hình VITE_GOOGLE_CLIENT_ID nên tạm thời ẩn Google Login.')}
             </Typography>
           )}
           <Box sx={{ mt: 3.5, display: 'flex', gap: 1.5, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Button type="button" variant="text" sx={{ color: '#00a9bd', fontWeight: 800 }} onClick={() => navigate('/artist/register')}>
-              Đăng ký Artist
+              {t('artistPortal.login.registerArtist', 'Đăng ký Artist')}
             </Button>
             <Button type="button" variant="text" sx={{ color: '#6c63ff', fontWeight: 800 }} onClick={() => navigate('/?auth=login')}>
-              Đăng nhập Người dùng
+              {t('artistPortal.login.userLogin', 'Đăng nhập Người dùng')}
             </Button>
           </Box>
         </Paper>

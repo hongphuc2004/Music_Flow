@@ -2,21 +2,26 @@ const Plan = require("../models/plan.model");
 const Transaction = require("../models/transaction.model");
 const Subscription = require("../models/subscription.model");
 const User = require("../models/user.model");
+const mongoose = require("mongoose");
+const { randomUUID } = require("crypto");
 
 /**
  * Lấy số liệu thống kê doanh thu & người dùng Premium
  */
 exports.getStats = async (req, res) => {
   try {
-    // 1. Tính doanh thu thực tế (chỉ tính Transaction status === "success")
+    // 1. Tính doanh thu và giao dịch thanh toán, không tính grant của Admin.
     const revenueResult = await Transaction.aggregate([
-      { $match: { status: "success" } },
+      { $match: { status: "success", paymentMethod: { $ne: "admin" } } },
       { $group: { _id: null, total: { $sum: "$amount" } } }
     ]);
     const totalRevenue = revenueResult[0]?.total || 0;
 
-    // 2. Đếm số lượng giao dịch theo trạng thái
-    const successCount = await Transaction.countDocuments({ status: "success" });
+    // 2. Đếm số lượng giao dịch thanh toán theo trạng thái
+    const successCount = await Transaction.countDocuments({
+      status: "success",
+      paymentMethod: { $ne: "admin" }
+    });
     const failedCount = await Transaction.countDocuments({ status: "failed" });
     const pendingCount = await Transaction.countDocuments({ status: "pending" });
     const cancelledCount = await Transaction.countDocuments({ status: "cancelled" });
@@ -44,6 +49,102 @@ exports.getStats = async (req, res) => {
       success: false,
       message: "Không thể lấy số liệu thống kê Premium",
       error: error.message
+    });
+  }
+};
+
+/**
+ * Grant a user plan directly, without treating it as a payment.
+ */
+exports.grantUserPlan = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { planId } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(userId) || !mongoose.Types.ObjectId.isValid(planId)) {
+      return res.status(400).json({ success: false, message: "Tài khoản hoặc gói cước không hợp lệ." });
+    }
+
+    const [user, plan] = await Promise.all([
+      User.findById(userId),
+      Plan.findById(planId),
+    ]);
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy tài khoản." });
+    }
+    if (user.role !== "user") {
+      return res.status(400).json({ success: false, message: "Chỉ có thể cấp gói PLUS/PREMIUM cho tài khoản user." });
+    }
+    if (!plan || !plan.isActive || plan.targetRole !== "user" || !["Gói PLUS", "Gói PREMIUM"].includes(plan.name)) {
+      return res.status(400).json({ success: false, message: "Gói cước không hợp lệ hoặc đã ngừng hoạt động." });
+    }
+    if (!Number.isInteger(plan.durationInDays) || plan.durationInDays < 1) {
+      return res.status(400).json({ success: false, message: "Thời hạn của gói cước không hợp lệ." });
+    }
+
+    const now = new Date();
+    const currentExpiry = user.isPremium && user.premiumExpiry && user.premiumExpiry > now
+      ? new Date(user.premiumExpiry)
+      : now;
+    const endDate = new Date(currentExpiry.getTime() + plan.durationInDays * 24 * 60 * 60 * 1000);
+    const transactionRef = `ADMIN_${randomUUID()}`;
+    let transaction;
+    let subscription;
+
+    try {
+      transaction = await Transaction.create({
+        user: user._id,
+        subscriberType: "User",
+        plan: plan._id,
+        amount: 0,
+        paymentMethod: "admin",
+        transactionRef,
+        status: "success",
+        gatewayResponse: {
+          type: "admin_grant",
+          grantedBy: req.userId,
+        },
+        paidAt: null,
+      });
+
+      subscription = await Subscription.create({
+        user: user._id,
+        subscriberType: "User",
+        plan: plan._id,
+        startDate: currentExpiry,
+        endDate,
+        status: "active",
+        grantSource: "admin",
+        grantedBy: req.userId,
+        transaction: transaction._id,
+      });
+
+      user.isPremium = true;
+      user.premiumPlan = plan._id;
+      user.premiumExpiry = endDate;
+      await user.save();
+    } catch (error) {
+      try {
+        if (subscription) await Subscription.deleteOne({ _id: subscription._id });
+        if (transaction) await Transaction.deleteOne({ _id: transaction._id });
+      } catch (cleanupError) {
+        console.error("Admin grant rollback error:", cleanupError);
+      }
+      throw error;
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: "Đã cấp gói thành công. Giao dịch này không phát sinh doanh thu.",
+      data: { user, plan, subscription },
+    });
+  } catch (error) {
+    console.error("Admin grant plan error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Không thể cấp gói cho tài khoản.",
+      error: error.message,
     });
   }
 };
@@ -278,6 +379,7 @@ exports.getSubscriptions = async (req, res) => {
       .populate("user", "name email avatar")
       .populate("plan", "name durationInDays")
       .populate("transaction", "transactionRef amount paymentMethod status")
+      .populate("grantedBy", "name email")
       .sort({ createdAt: -1 })
       .skip((Number(page) - 1) * Number(limit))
       .limit(Number(limit));

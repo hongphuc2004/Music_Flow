@@ -39,6 +39,16 @@ const subscriptionSchema = new mongoose.Schema(
       default: "pending",
       index: true,
     },
+    grantSource: {
+      type: String,
+      enum: ["payment", "admin"],
+      default: "payment",
+    },
+    grantedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     transaction: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Transaction",

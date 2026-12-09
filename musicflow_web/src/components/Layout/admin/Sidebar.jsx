@@ -47,14 +47,14 @@ function Sidebar({ desktopOpen = true, onToggleDesktop = () => {} }) {
   const collapsed = !desktopOpen;
 
   const menuItems = useMemo(() => [
-    { text: t('admin.overview', 'Tổng Quan'), icon: <DashboardIcon />, path: '/admin/dashboard' },
-    { text: t('admin.accounts', 'Tài Khoản'), icon: <PeopleIcon />, path: '/admin/accounts' },
-    { text: t('admin.songs', 'Bài Hát'), icon: <MusicNoteIcon />, path: '/admin/songs' },
-    { text: t('admin.topics', 'Chủ Đề'), icon: <CategoryIcon />, path: '/admin/topics' },
-    { text: t('admin.playlists', 'Playlists'), icon: <PlaylistIcon />, path: '/admin/playlists' },
-    { text: t('admin.premium', 'Premium'), icon: <PremiumIcon />, path: '/admin/premium' },
-    { text: t('admin.ads', 'Quảng Cáo'), icon: <CampaignIcon />, path: '/admin/advertisements' },
-    { text: t('admin.settings', 'Cài Đặt'), icon: <SettingsIcon />, path: '/admin/settings' },
+    { text: t('admin.overview', 'Tổng Quan'), icon: <DashboardIcon sx={{ fontSize: 19 }} />, path: '/admin/dashboard', iconBg: '#6c63ff' },
+    { text: t('admin.accounts', 'Tài Khoản'), icon: <PeopleIcon sx={{ fontSize: 19 }} />, path: '/admin/accounts', iconBg: '#0ea5e9' },
+    { text: t('admin.songs', 'Bài Hát'), icon: <MusicNoteIcon sx={{ fontSize: 19 }} />, path: '/admin/songs', iconBg: '#00bcd4' },
+    { text: t('admin.topics', 'Chủ Đề'), icon: <CategoryIcon sx={{ fontSize: 19 }} />, path: '/admin/topics', iconBg: '#f97316' },
+    { text: t('admin.playlists', 'Playlists'), icon: <PlaylistIcon sx={{ fontSize: 19 }} />, path: '/admin/playlists', iconBg: '#10b981' },
+    { text: t('admin.premium', 'Premium'), icon: <PremiumIcon sx={{ fontSize: 19 }} />, path: '/admin/premium', iconBg: '#f59e0b' },
+    { text: t('admin.ads', 'Quảng Cáo'), icon: <CampaignIcon sx={{ fontSize: 19 }} />, path: '/admin/advertisements', iconBg: '#ec4899' },
+    { text: t('admin.settings', 'Cài Đặt'), icon: <SettingsIcon sx={{ fontSize: 19 }} />, path: '/admin/settings', iconBg: '#64748b' },
   ], [t]);
 
   const handleLogout = async () => {
@@ -81,7 +81,7 @@ function Sidebar({ desktopOpen = true, onToggleDesktop = () => {} }) {
           overflow: 'hidden',
         }}
       >
-        <Tooltip title={collapsed ? 'Mở thanh bên' : ''} placement="right" arrow>
+        <Tooltip title={collapsed ? t('adminPortal.sidebar.expandSidebar', 'Mở thanh bên') : ''} placement="right" arrow>
           <Box
             onClick={collapsed ? onToggleDesktop : () => navigate('/')}
             sx={{
@@ -170,7 +170,7 @@ function Sidebar({ desktopOpen = true, onToggleDesktop = () => {} }) {
           </Box>
         </Tooltip>
         {!collapsed && (
-          <Tooltip title="Thu gọn thanh bên" placement="right" arrow>
+          <Tooltip title={t('adminPortal.sidebar.collapseSidebar', 'Thu gọn thanh bên')} placement="right" arrow>
             <IconButton
               size="small"
               onClick={onToggleDesktop}
@@ -210,9 +210,9 @@ function Sidebar({ desktopOpen = true, onToggleDesktop = () => {} }) {
               textTransform: 'uppercase',
             }}
           >
-            Hệ Thống
+            {t('adminPortal.sidebar.system', 'Hệ Thống')}
           </Typography>
-          <List sx={{ p: 0, mt: 0.5 }}>
+          <List dense disablePadding sx={{ mt: 0.5 }}>
             {menuItems.map((item) => {
               const isActive = location.pathname === item.path;
               const buttonContent = (
@@ -222,54 +222,64 @@ function Sidebar({ desktopOpen = true, onToggleDesktop = () => {} }) {
                   onFocus={() => preloadRoute(item.path)}
                   selected={isActive}
                   sx={{
-                    minHeight: 46,
                     borderRadius: 2.5,
-                    px: collapsed ? 1.5 : 2,
+                    minHeight: 48,
+                    py: 1.05,
+                    px: collapsed ? 0 : undefined,
+                    pl: collapsed ? 0 : (isActive ? 2.25 : 1.75),
                     justifyContent: collapsed ? 'center' : 'flex-start',
-                    mb: 0.5,
-                    color: isActive ? '#6c63ff' : 'text.secondary',
+                    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                    borderLeft: isActive ? '4px solid #6c63ff' : '0px solid transparent',
                     bgcolor: isActive
-                      ? isDark ? 'rgba(108, 99, 255, 0.15)' : 'rgba(108, 99, 255, 0.08)'
+                      ? (isDark ? 'rgba(108, 99, 255, 0.14) !important' : 'rgba(108, 99, 255, 0.08) !important')
                       : 'transparent',
-                    '&.Mui-selected': {
-                      color: isDark ? '#c084fc' : '#6c63ff',
-                      bgcolor: isDark ? 'rgba(108, 99, 255, 0.15)' : 'rgba(108, 99, 255, 0.08)',
-                      '&:hover': {
-                        bgcolor: isDark ? 'rgba(108, 99, 255, 0.2)' : 'rgba(108, 99, 255, 0.12)',
-                      },
-                      '& .MuiListItemIcon-root': {
-                        color: isDark ? '#c084fc' : '#6c63ff',
-                      },
-                    },
+                    boxShadow: isActive
+                      ? (isDark ? 'inset 0 0 10px rgba(108, 99, 255, 0.2), 0 2px 8px rgba(0,0,0,0.1)' : 'inset 0 0 6px rgba(108, 99, 255, 0.12)')
+                      : 'none',
                     '&:hover': {
-                      color: isDark ? '#c084fc' : '#6c63ff',
-                      bgcolor: isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
-                      '& .MuiListItemIcon-root': {
-                        color: isDark ? '#c084fc' : '#6c63ff',
-                      },
+                      bgcolor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)',
+                      transform: collapsed ? 'none' : 'translateX(4px)',
                     },
-                    transition: 'all 0.2s ease',
                   }}
                 >
                   <ListItemIcon
                     sx={{
-                      minWidth: collapsed ? 0 : 36,
-                      mr: collapsed ? 0 : 0,
+                      minWidth: collapsed ? 0 : 44,
                       justifyContent: 'center',
-                      color: isActive
-                        ? isDark ? '#c084fc' : '#6c63ff'
-                        : 'text.secondary',
-                      transition: 'color 0.2s ease',
                     }}
                   >
-                    {item.icon}
+                    <Box
+                      sx={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: '9px',
+                        background: item.iconBg || '#6c63ff',
+                        color: '#fff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        boxShadow: isActive
+                          ? '0 4px 12px rgba(108, 99, 255, 0.35)'
+                          : '0 2px 6px rgba(0, 0, 0, 0.2)',
+                        transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                        '.MuiListItemButton-root:hover &': {
+                          transform: 'scale(1.06)',
+                        },
+                      }}
+                    >
+                      {item.icon}
+                    </Box>
                   </ListItemIcon>
                   {!collapsed && (
                     <ListItemText
                       primary={item.text}
                       primaryTypographyProps={{
-                        fontWeight: isActive ? 700 : 500,
-                        fontSize: 13.5,
+                        fontWeight: isActive ? 800 : 600,
+                        fontSize: 14,
+                        color: isActive
+                          ? (isDark ? '#fff' : '#6c63ff')
+                          : (isDark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.68)'),
+                        transition: 'all 0.2s ease',
                       }}
                     />
                   )}
@@ -277,7 +287,7 @@ function Sidebar({ desktopOpen = true, onToggleDesktop = () => {} }) {
               );
 
               return (
-                <ListItem key={item.text} disablePadding sx={{ display: 'block' }}>
+                <ListItem key={item.text} disablePadding sx={{ display: 'block', mb: 0.9 }}>
                   {collapsed ? (
                     <Tooltip title={item.text} placement="right" arrow>
                       {buttonContent}
@@ -297,7 +307,7 @@ function Sidebar({ desktopOpen = true, onToggleDesktop = () => {} }) {
       {/* Footer Area with logout button */}
       <Box sx={{ p: collapsed ? 1 : 2, pb: 2.5 }}>
         {collapsed ? (
-          <Tooltip title="Đăng xuất" placement="right" arrow>
+          <Tooltip title={t('adminPortal.sidebar.logout', 'Đăng xuất')} placement="right" arrow>
             <ListItemButton
               onClick={handleLogout}
               sx={{

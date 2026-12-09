@@ -41,6 +41,7 @@ import useAppToast from '../../components/common/js/useAppToast';
 import ShareArtistModal from '../../components/common/ui/client/ShareArtistModal';
 import LiquidGlassButton from '../../components/common/ui/client/LiquidGlassButton';
 import { toZingArtistSlug, getArtistCollectionPath } from '../../utils/shareUtil';
+import { useLanguage } from '../../context/LanguageContext';
 
 function formatNumber(num) {
   if (!num && num !== 0) return '0';
@@ -50,6 +51,7 @@ function formatNumber(num) {
 }
 
 function ClientArtist() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const { artistId, artistSlug } = useParams();
@@ -128,7 +130,7 @@ function ClientArtist() {
           setArtistData(resolvedArtist);
           setFollowersCount(resolvedArtist.followers || 0);
         } else {
-          setError('Không tìm thấy thông tin nghệ sĩ này.');
+          setError(t('artistPage.notFound', 'Không tìm thấy thông tin nghệ sĩ này.'));
           setArtistData(null);
           setSongs([]);
           return;
@@ -174,7 +176,7 @@ function ClientArtist() {
         }
       } catch (err) {
         if (isMounted) {
-          setError(err.response?.data?.message || 'Không thể tải dữ liệu nghệ sĩ.');
+          setError(err.response?.data?.message || t('artistPage.loadError', 'Không thể tải dữ liệu nghệ sĩ.'));
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -186,7 +188,9 @@ function ClientArtist() {
     return () => {
       isMounted = false;
     };
-  }, [targetArtistKey, isLoggedIn]);
+  }, [targetArtistKey, isLoggedIn, t]);
+
+  const defaultArtistLabel = t('artistPage.defaultName', 'Nghệ sĩ');
 
   const artistInfo = useMemo(() => {
     if (artistData?.name) {
@@ -209,7 +213,7 @@ function ClientArtist() {
     return {
       _id: targetArtistKey,
       id: targetArtistKey,
-      name: matchedArtist?.name || (targetArtistKey ? String(targetArtistKey).replace(/[-_]/g, ' ') : 'Nghệ sĩ'),
+      name: matchedArtist?.name || (targetArtistKey ? String(targetArtistKey).replace(/[-_]/g, ' ') : defaultArtistLabel),
       slug: matchedArtist?.slug || (matchedArtist?.name ? toZingArtistSlug(matchedArtist.name) : targetArtistKey),
       avatar: matchedArtist?.avatar || '',
       bio: '',
@@ -217,11 +221,11 @@ function ClientArtist() {
       totalLikes: 0,
       monthlyListeners: 0,
     };
-  }, [artistData, songs, targetArtistKey]);
+  }, [artistData, songs, targetArtistKey, defaultArtistLabel]);
 
   // Auto-rewrite URL in address bar to clean ZingMP3 slug (e.g. /Da-LAB instead of /artists/6a268f...)
   useEffect(() => {
-    if (!artistInfo?.name || artistInfo.name === 'Nghệ sĩ') return;
+    if (!artistInfo?.name || artistInfo.name === defaultArtistLabel) return;
     const cleanSlug = toZingArtistSlug(artistInfo.name);
     if (
       cleanSlug &&
@@ -229,7 +233,7 @@ function ClientArtist() {
     ) {
       navigate(`/${cleanSlug}${location.search}`, { replace: true });
     }
-  }, [artistInfo?.name, location.pathname, location.search, navigate]);
+  }, [artistInfo?.name, defaultArtistLabel, location.pathname, location.search, navigate]);
 
   const totalPlays = useMemo(() => {
     return songs.reduce((sum, s) => sum + (s.playCount || 0), 0);
@@ -267,8 +271,8 @@ function ClientArtist() {
     collections.push({
       id: 'best_songs',
       isBestOf: true,
-      title: `Những Bài Hát Hay Nhất Của ${artistInfo.name}`,
-      subtitle: `MusicFlow Tuyển Tập • ${bestSongs.length} ca khúc`,
+      title: t('artistPage.bestSongsTitle', { name: artistInfo.name, defaultValue: `Những Bài Hát Hay Nhất Của ${artistInfo.name}` }),
+      subtitle: t('artistPage.bestSongsSubtitle', { count: bestSongs.length, defaultValue: `MusicFlow Tuyển Tập • ${bestSongs.length} ca khúc` }),
       imageUrl: bestSongs[0]?.imageUrl || artistInfo.avatar || '/placeholder-music.jpg',
       songs: bestSongs,
     });
@@ -280,8 +284,8 @@ function ClientArtist() {
         .slice(0, 10);
       collections.push({
         id: 'top_hits',
-        title: `Top Hits ${artistInfo.name}`,
-        subtitle: `Các ca khúc được nghe nhiều nhất`,
+        title: t('artistPage.topHitsTitle', { name: artistInfo.name, defaultValue: `Top Hits ${artistInfo.name}` }),
+        subtitle: t('artistPage.topHitsSubtitle', 'Các ca khúc được nghe nhiều nhất'),
         imageUrl: topPlayed[1]?.imageUrl || topPlayed[0]?.imageUrl || artistInfo.avatar,
         songs: topPlayed,
       });
@@ -294,8 +298,8 @@ function ClientArtist() {
         .slice(0, 10);
       collections.push({
         id: 'recent_releases',
-        title: `Tuyển Tập Ca Khúc Mới Nhất`,
-        subtitle: `Phát hành gần đây của ${artistInfo.name}`,
+        title: t('artistPage.recentReleasesTitle', 'Tuyển Tập Ca Khúc Mới Nhất'),
+        subtitle: t('artistPage.recentReleasesSubtitle', { name: artistInfo.name, defaultValue: `Phát hành gần đây của ${artistInfo.name}` }),
         imageUrl: recentSongs[0]?.imageUrl || artistInfo.avatar,
         songs: recentSongs,
       });
@@ -305,15 +309,15 @@ function ClientArtist() {
     if (songs.length > 2) {
       collections.push({
         id: 'all_songs',
-        title: `Trọn Bộ Tuyển Tập ${artistInfo.name}`,
-        subtitle: `Toàn bộ ${songs.length} tác phẩm`,
+        title: t('artistPage.allSongsColTitle', { name: artistInfo.name, defaultValue: `Trọn Bộ Tuyển Tập ${artistInfo.name}` }),
+        subtitle: t('artistPage.allSongsColSubtitle', { count: songs.length, defaultValue: `Toàn bộ ${songs.length} tác phẩm` }),
         imageUrl: artistInfo.avatar || songs[0]?.imageUrl,
         songs: songs,
       });
     }
 
     return collections;
-  }, [songs, artistInfo]);
+  }, [songs, artistInfo, t]);
 
   const playAll = () => {
     if (!songs.length) return;
@@ -324,7 +328,7 @@ function ClientArtist() {
     if (!col?.songs?.length) return;
     playSong(col.songs[0], { queue: col.songs });
     showToast({
-      message: `Đang phát: ${col.title}`,
+      message: t('artistPage.nowPlaying', { title: col.title, defaultValue: `Đang phát: ${col.title}` }),
       severity: 'info',
     });
   };
@@ -419,6 +423,18 @@ function ClientArtist() {
                   src={thumb}
                   alt={mv.title}
                   loading="lazy"
+                  onError={(event) => {
+                    const image = event.currentTarget;
+                    const fallback =
+                      mv.songId?.imageUrl ||
+                      `https://i.ytimg.com/vi/${encodeURIComponent(mv.youtubeId)}/default.jpg`;
+                    if (image.dataset.fallback !== 'true') {
+                      image.dataset.fallback = 'true';
+                      image.src = fallback;
+                    } else {
+                      image.onerror = null;
+                    }
+                  }}
                   className="mv-thumb"
                   sx={{
                     width: '100%',
@@ -453,7 +469,7 @@ function ClientArtist() {
                 {mv.title}
               </Typography>
               <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
-                {artistNames || artistInfo.name} • {formatNumber(mv.viewCount || 0)} lượt xem
+                {artistNames || artistInfo.name}
               </Typography>
             </Box>
           </Grid>
@@ -465,7 +481,7 @@ function ClientArtist() {
   const handleToggleFollow = async () => {
     if (!isLoggedIn) {
       showToast({
-        message: 'Vui lòng đăng nhập để quan tâm nghệ sĩ này.',
+        message: t('artistPage.loginToFollow', 'Vui lòng đăng nhập để quan tâm nghệ sĩ này.'),
         severity: 'warning',
       });
       openLoginModal();
@@ -484,7 +500,9 @@ function ClientArtist() {
           setFollowersCount((prev) => (res.data.isFollowing ? prev + 1 : Math.max(0, prev - 1)));
         }
         showToast({
-          message: res.data.isFollowing ? `Đã quan tâm ${artistInfo.name}` : `Đã bỏ quan tâm ${artistInfo.name}`,
+          message: res.data.isFollowing
+            ? t('artistPage.followedToast', { name: artistInfo.name, defaultValue: `Đã quan tâm ${artistInfo.name}` })
+            : t('artistPage.unfollowedToast', { name: artistInfo.name, defaultValue: `Đã bỏ quan tâm ${artistInfo.name}` }),
           severity: 'success',
         });
         return true;
@@ -492,7 +510,7 @@ function ClientArtist() {
       return false;
     } catch {
       showToast({
-        message: 'Không thể cập nhật trạng thái quan tâm. Vui lòng thử lại.',
+        message: t('artistPage.followError', 'Không thể cập nhật trạng thái quan tâm. Vui lòng thử lại.'),
         severity: 'error',
       });
       return false;
@@ -533,7 +551,7 @@ function ClientArtist() {
               transition: 'all 0.2s ease',
             }}
           >
-            Quay lại
+            {t('artistPage.back', 'Quay lại')}
           </Button>
         </Box>
 
@@ -637,7 +655,7 @@ function ClientArtist() {
                       {artistInfo.name}
                     </Typography>
                     {artistInfo.isVerified && (
-                      <Tooltip title="Nghệ sĩ chính thức đã xác minh" arrow>
+                      <Tooltip title={t('artistPage.verifiedTooltip', 'Nghệ sĩ chính thức đã xác minh')} arrow>
                         <VerifiedIcon sx={{ color: '#00bcd4', fontSize: { xs: 22, md: 26 } }} />
                       </Tooltip>
                     )}
@@ -657,7 +675,7 @@ function ClientArtist() {
                       flexWrap: 'wrap',
                     }}
                   >
-                    <Tooltip title="Xem danh sách người quan tâm" arrow>
+                    <Tooltip title={t('artistPage.viewFollowersTooltip', 'Xem danh sách người quan tâm')} arrow>
                       <Typography
                         variant="body2"
                         onClick={handleOpenFollowersModal}
@@ -673,12 +691,12 @@ function ClientArtist() {
                           },
                         }}
                       >
-                        {formatNumber(followersCount)} người quan tâm
+                        {t('artistPage.followersCount', { count: formatNumber(followersCount), defaultValue: `${formatNumber(followersCount)} người quan tâm` })}
                       </Typography>
                     </Tooltip>
                     <span>•</span>
                     <Typography variant="body2" color="text.secondary">
-                      {songs.length} bài hát
+                      {t('artistPage.songsCount', { count: songs.length, defaultValue: `${songs.length} bài hát` })}
                     </Typography>
                     {totalPlays > 0 && (
                       <>
@@ -686,7 +704,7 @@ function ClientArtist() {
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                           <PlayCountIcon sx={{ fontSize: 16, color: 'primary.main' }} />
                           <Typography variant="body2" color="text.secondary">
-                            {formatNumber(totalPlays)} lượt phát
+                            {t('artistPage.playsCount', { count: formatNumber(totalPlays), defaultValue: `${formatNumber(totalPlays)} lượt phát` })}
                           </Typography>
                         </Box>
                       </>
@@ -725,7 +743,7 @@ function ClientArtist() {
                           '&:hover': { bgcolor: 'transparent', textDecoration: 'underline' },
                         }}
                       >
-                        Xem thêm
+                        {t('artistPage.seeMore', 'Xem thêm')}
                       </Button>
                     </Box>
                   )}
@@ -770,7 +788,7 @@ function ClientArtist() {
                     },
                   }}
                 >
-                  Phát tất cả
+                  {t('artistPage.playAll', 'Phát tất cả')}
                 </Button>
 
                 {/* Follow Button - Liquid Glass Animation (Prompt #001) */}
@@ -780,14 +798,14 @@ function ClientArtist() {
                   onClick={handleToggleFollow}
                   size="compact"
                   icon={isFollowing ? <UnfollowIcon sx={{ fontSize: 17 }} /> : <FollowIcon sx={{ fontSize: 17 }} />}
-                  followingLabel="Đã quan tâm"
-                  notFollowingLabel="Quan tâm"
-                  followingSuccessLabel="Đã quan tâm"
-                  unfollowingSuccessLabel="Đã bỏ quan tâm"
+                  followingLabel={t('artistPage.followingLabel', 'Đã quan tâm')}
+                  notFollowingLabel={t('artistPage.followLabel', 'Quan tâm')}
+                  followingSuccessLabel={t('artistPage.followingLabel', 'Đã quan tâm')}
+                  unfollowingSuccessLabel={t('artistPage.unfollowedLabel', 'Đã bỏ quan tâm')}
                 />
 
                 {/* Share Button */}
-                <Tooltip title="Chia sẻ trang nghệ sĩ" arrow>
+                <Tooltip title={t('artistPage.shareTooltip', 'Chia sẻ trang nghệ sĩ')} arrow>
                   <IconButton
                     onClick={handleShare}
                     sx={{
@@ -852,13 +870,13 @@ function ClientArtist() {
               },
             }}
           >
-            <Tab label="Tổng quan" />
-            <Tab label={`Bài hát (${songs.length})`} />
+            <Tab label={t('artistPage.tabOverview', 'Tổng quan')} />
+            <Tab label={t('artistPage.tabSongs', { count: songs.length, defaultValue: `Bài hát (${songs.length})` })} />
             <Tab label="Single & EP" />
-            <Tab label="Tuyển tập" />
-            <Tab label={`Album (${albums.length})`} />
+            <Tab label={t('artistPage.tabCollections', 'Tuyển tập')} />
+            <Tab label={t('artistPage.tabAlbums', { count: albums.length, defaultValue: `Album (${albums.length})` })} />
             <Tab label={`MV (${mvs.length})`} />
-            <Tab label="Giới thiệu" />
+            <Tab label={t('artistPage.tabAbout', 'Giới thiệu')} />
           </Tabs>
         </Box>
 
@@ -878,7 +896,7 @@ function ClientArtist() {
             <Box sx={{ width: '100%' }}>
               <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
                 <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.3px', fontSize: { xs: 20, sm: 22 } }}>
-                  Bài Hát Nổi Bật
+                  {t('artistPage.featuredSongsTitle', 'Bài Hát Nổi Bật')}
                 </Typography>
                 {songs.length > featuredSongs.length && (
                   <Button
@@ -893,7 +911,7 @@ function ClientArtist() {
                       '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
                     }}
                   >
-                    TẤT CẢ
+                    {t('artistPage.viewAll', 'TẤT CẢ')}
                   </Button>
                 )}
               </Stack>
@@ -910,7 +928,7 @@ function ClientArtist() {
                   }}
                 >
                   <Typography color="text.secondary" fontWeight={600}>
-                    Nghệ sĩ chưa có bài hát nào được đăng tải.
+                    {t('artistPage.noSongsUploaded', 'Nghệ sĩ chưa có bài hát nào được đăng tải.')}
                   </Typography>
                 </Paper>
               ) : (
@@ -958,7 +976,7 @@ function ClientArtist() {
                         '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
                       }}
                     >
-                      TẤT CẢ
+                      {t('artistPage.viewAll', 'TẤT CẢ')}
                     </Button>
                   )}
                 </Stack>
@@ -1095,7 +1113,7 @@ function ClientArtist() {
                         '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
                       }}
                     >
-                      TẤT CẢ
+                      {t('artistPage.viewAll', 'TẤT CẢ')}
                     </Button>
                   )}
                 </Stack>
@@ -1123,7 +1141,7 @@ function ClientArtist() {
                         '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
                       }}
                     >
-                      TẤT CẢ
+                      {t('artistPage.viewAll', 'TẤT CẢ')}
                     </Button>
                   )}
                 </Stack>
@@ -1136,7 +1154,7 @@ function ClientArtist() {
               <Box sx={{ width: '100%' }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
                   <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.3px', fontSize: { xs: 20, sm: 22 } }}>
-                    Tuyển Tập
+                    {t('artistPage.collectionsTitle', 'Tuyển Tập')}
                   </Typography>
                   {artistCollections.length > 5 && (
                     <Button
@@ -1151,7 +1169,7 @@ function ClientArtist() {
                         '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
                       }}
                     >
-                      TẤT CẢ
+                      {t('artistPage.viewAll', 'TẤT CẢ')}
                     </Button>
                   )}
                 </Stack>
@@ -1230,7 +1248,7 @@ function ClientArtist() {
                                   lineHeight: 1.2,
                                 }}
                               >
-                                HAY NHẤT CỦA
+                                {t('artistPage.bestOfLabel', 'HAY NHẤT CỦA')}
                               </Typography>
                               <Typography
                                 noWrap
@@ -1363,7 +1381,7 @@ function ClientArtist() {
             {/* ── 4. VỀ [TÊN NGHỆ SĨ] (Matching Image 3 Template Exactly) ── */}
             <Box sx={{ width: '100%' }}>
               <Typography variant="h5" sx={{ fontWeight: 800, mb: 2, letterSpacing: '-0.3px', fontSize: { xs: 20, sm: 22 } }}>
-                Về {artistInfo.name}
+                {t('artistPage.aboutArtistTitle', { name: artistInfo.name, defaultValue: `Về ${artistInfo.name}` })}
               </Typography>
 
               <Paper
@@ -1453,7 +1471,7 @@ function ClientArtist() {
                               '&:hover': { bgcolor: 'transparent', textDecoration: 'underline' },
                             }}
                           >
-                            ... XEM THÊM
+                            {t('artistPage.seeMoreDots', '... XEM THÊM')}
                           </Button>
                         </>
                       ) : (
@@ -1466,7 +1484,7 @@ function ClientArtist() {
                             fontStyle: 'italic',
                           }}
                         >
-                          Chưa có thông tin về nghệ sĩ này.
+                          {t('artistPage.noBio', 'Chưa có thông tin về nghệ sĩ này.')}
                         </Typography>
                       )}
                     </Box>
@@ -1493,7 +1511,7 @@ function ClientArtist() {
                           mt: 0.25,
                         }}
                       >
-                        Người quan tâm
+                        {t('artistPage.followersLabel', 'Người quan tâm')}
                       </Typography>
                     </Box>
                   </Box>
@@ -1519,7 +1537,7 @@ function ClientArtist() {
           >
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
               <Typography variant="h5" fontWeight={800} sx={{ fontSize: { xs: 18, sm: 20 } }}>
-                Tất Cả Bài Hát ({songs.length})
+                {t('artistPage.allSongsHeading', { count: songs.length, defaultValue: `Tất Cả Bài Hát (${songs.length})` })}
               </Typography>
               <Button
                 variant="contained"
@@ -1535,7 +1553,7 @@ function ClientArtist() {
                   px: 2.5,
                 }}
               >
-                Phát tất cả
+                {t('artistPage.playAll', 'Phát tất cả')}
               </Button>
             </Stack>
 
@@ -1555,7 +1573,7 @@ function ClientArtist() {
 
               {!songs.length && (
                 <Typography color="text.secondary" sx={{ py: 6, textAlign: 'center', fontWeight: 600 }}>
-                  Không có bài hát nào.
+                  {t('artistPage.noSongs', 'Không có bài hát nào.')}
                 </Typography>
               )}
             </Stack>
@@ -1675,7 +1693,7 @@ function ClientArtist() {
         {!loading && activeTab === 3 && (
           <Box sx={{ width: '100%' }}>
             <Typography variant="h5" fontWeight={800} sx={{ mb: 2.5, fontSize: { xs: 18, sm: 20 } }}>
-              Tuyển Tập Của {artistInfo.name} ({artistCollections.length})
+              {t('artistPage.collectionsOfArtist', { name: artistInfo.name, count: artistCollections.length, defaultValue: `Tuyển Tập Của ${artistInfo.name} (${artistCollections.length})` })}
             </Typography>
             <Box
               sx={{
@@ -1869,13 +1887,13 @@ function ClientArtist() {
         {!loading && activeTab === 4 && (
           <Box sx={{ width: '100%' }}>
             <Typography variant="h5" fontWeight={800} sx={{ mb: 2.5, fontSize: { xs: 18, sm: 20 } }}>
-              Album Của {artistInfo.name} ({albums.length})
+              {t('artistPage.albumsOfArtist', { name: artistInfo.name, count: albums.length, defaultValue: `Album Của ${artistInfo.name} (${albums.length})` })}
             </Typography>
             {albums.length > 0 ? (
               renderAlbumGrid(albums)
             ) : (
               <Typography color="text.secondary" sx={{ py: 6, textAlign: 'center', fontWeight: 600 }}>
-                Nghệ sĩ này chưa có album nào.
+                {t('artistPage.noAlbums', 'Nghệ sĩ này chưa có album nào.')}
               </Typography>
             )}
           </Box>
@@ -1887,13 +1905,13 @@ function ClientArtist() {
         {!loading && activeTab === 5 && (
           <Box sx={{ width: '100%' }}>
             <Typography variant="h5" fontWeight={800} sx={{ mb: 2.5, fontSize: { xs: 18, sm: 20 } }}>
-              MV Của {artistInfo.name} ({mvs.length})
+              {t('artistPage.mvsOfArtist', { name: artistInfo.name, count: mvs.length, defaultValue: `MV Của ${artistInfo.name} (${mvs.length})` })}
             </Typography>
             {mvs.length > 0 ? (
               renderMvGrid(mvs)
             ) : (
               <Typography color="text.secondary" sx={{ py: 6, textAlign: 'center', fontWeight: 600 }}>
-                Nghệ sĩ này chưa có MV nào.
+                {t('artistPage.noMvs', 'Nghệ sĩ này chưa có MV nào.')}
               </Typography>
             )}
           </Box>
@@ -1929,14 +1947,18 @@ function ClientArtist() {
                     {artistInfo.name}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" fontWeight={600} sx={{ mt: 0.5 }}>
-                    {Number(followersCount || 0).toLocaleString('vi-VN')} người theo dõi • {songs.length} tác phẩm
+                    {t('artistPage.followersAndWorks', {
+                      followers: Number(followersCount || 0).toLocaleString('vi-VN'),
+                      songs: songs.length,
+                      defaultValue: `${Number(followersCount || 0).toLocaleString('vi-VN')} người theo dõi • ${songs.length} tác phẩm`,
+                    })}
                   </Typography>
                 </Box>
               </Stack>
 
               <Box>
                 <Typography variant="h6" fontWeight={800} sx={{ mb: 1.5 }}>
-                  Tiểu sử
+                  {t('artistPage.bioHeading', 'Tiểu sử')}
                 </Typography>
                 <Typography
                   variant="body1"
@@ -1948,14 +1970,14 @@ function ClientArtist() {
                     fontStyle: artistInfo.bio ? 'normal' : 'italic',
                   }}
                 >
-                  {artistInfo.bio || 'Chưa có thông tin về nghệ sĩ này.'}
+                  {artistInfo.bio || t('artistPage.noBio', 'Chưa có thông tin về nghệ sĩ này.')}
                 </Typography>
               </Box>
 
               {/* Stats overview */}
               <Box>
                 <Typography variant="h6" fontWeight={800} sx={{ mb: 2 }}>
-                  Thống kê
+                  {t('artistPage.statsHeading', 'Thống kê')}
                 </Typography>
                 <Box
                   sx={{
@@ -1972,7 +1994,7 @@ function ClientArtist() {
                       {formatNumber(followersCount)}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                      Quan tâm
+                      {t('artistPage.statFollowers', 'Quan tâm')}
                     </Typography>
                   </Paper>
                   <Paper
@@ -1983,7 +2005,7 @@ function ClientArtist() {
                       {songs.length}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                      Bài hát
+                      {t('artistPage.statSongs', 'Bài hát')}
                     </Typography>
                   </Paper>
                   <Paper
@@ -1994,7 +2016,7 @@ function ClientArtist() {
                       {formatNumber(totalPlays)}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                      Lượt phát
+                      {t('artistPage.statPlays', 'Lượt phát')}
                     </Typography>
                   </Paper>
                   <Paper
@@ -2005,7 +2027,7 @@ function ClientArtist() {
                       {formatNumber(totalLikesCount)}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                      Yêu thích
+                      {t('artistPage.statLikes', 'Yêu thích')}
                     </Typography>
                   </Paper>
                 </Box>
@@ -2035,7 +2057,7 @@ function ClientArtist() {
       >
         <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pb: 1 }}>
           <Typography variant="h6" fontWeight={800}>
-            Tiểu sử {artistInfo.name}
+            {t('artistPage.bioDialogTitle', { name: artistInfo.name, defaultValue: `Tiểu sử ${artistInfo.name}` })}
           </Typography>
           <IconButton onClick={() => setBioDialogOpen(false)} size="small">
             <CloseIcon fontSize="small" />
@@ -2052,7 +2074,7 @@ function ClientArtist() {
                 {artistInfo.name}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                {Number(followersCount || 0).toLocaleString('vi-VN')} người quan tâm
+                {t('artistPage.followersCount', { count: Number(followersCount || 0).toLocaleString('vi-VN'), defaultValue: `${Number(followersCount || 0).toLocaleString('vi-VN')} người quan tâm` })}
               </Typography>
             </Box>
           </Stack>
@@ -2066,7 +2088,7 @@ function ClientArtist() {
               fontStyle: artistInfo.bio ? 'normal' : 'italic',
             }}
           >
-            {artistInfo.bio || 'Chưa có thông tin về nghệ sĩ này.'}
+            {artistInfo.bio || t('artistPage.noBio', 'Chưa có thông tin về nghệ sĩ này.')}
           </Typography>
         </DialogContent>
         <DialogActions sx={{ pt: 2 }}>
@@ -2080,7 +2102,7 @@ function ClientArtist() {
               fontWeight: 700,
             }}
           >
-            Đóng
+            {t('artistPage.close', 'Đóng')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -2111,10 +2133,10 @@ function ClientArtist() {
         <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pb: 1 }}>
           <Box>
             <Typography variant="h6" fontWeight={900}>
-              Người quan tâm
+              {t('artistPage.followersLabel', 'Người quan tâm')}
             </Typography>
             <Typography variant="caption" color="text.secondary" fontWeight={600}>
-              {formatNumber(followersCount)} người đang theo dõi {artistInfo.name}
+              {t('artistPage.followersModalSubtitle', { count: formatNumber(followersCount), name: artistInfo.name, defaultValue: `${formatNumber(followersCount)} người đang theo dõi ${artistInfo.name}` })}
             </Typography>
           </Box>
           <IconButton size="small" onClick={() => setFollowersModalOpen(false)}>
@@ -2129,7 +2151,7 @@ function ClientArtist() {
           ) : followersList.length === 0 ? (
             <Box sx={{ py: 6, textAlign: 'center' }}>
               <Typography color="text.secondary" fontWeight={600}>
-                Chưa có danh sách người theo dõi công khai.
+                {t('artistPage.noPublicFollowers', 'Chưa có danh sách người theo dõi công khai.')}
               </Typography>
             </Box>
           ) : (
@@ -2158,10 +2180,10 @@ function ClientArtist() {
                   </Avatar>
                   <Box sx={{ minWidth: 0, flexGrow: 1 }}>
                     <Typography variant="subtitle2" fontWeight={800} noWrap>
-                      {follower.name || 'Người dùng ẩn danh'}
+                      {follower.name || t('artistPage.anonymousUser', 'Người dùng ẩn danh')}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" noWrap display="block">
-                      {follower.email ? follower.email.replace(/(.{2})(.*)(?=@)/, (_, a, b) => a + '*'.repeat(b.length)) : 'Thính giả'}
+                      {follower.email ? follower.email.replace(/(.{2})(.*)(?=@)/, (_, a, b) => a + '*'.repeat(b.length)) : t('artistPage.listener', 'Thính giả')}
                     </Typography>
                   </Box>
                 </Paper>

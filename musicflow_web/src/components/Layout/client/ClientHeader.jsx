@@ -1173,21 +1173,168 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
             </Avatar>
           </IconButton>
         </Stack>
-        <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleClose}>
+        <Menu
+          anchorEl={anchorEl}
+          open={Boolean(anchorEl)}
+          onClose={handleClose}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          slotProps={{
+            paper: !isLoggedIn
+              ? {
+                  sx: {
+                    mt: 1,
+                    width: 312,
+                    borderRadius: '18px',
+                    p: 1.5,
+                    bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1c1530' : 'background.paper'),
+                    border: '1px solid',
+                    borderColor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.25)' : 'divider'),
+                    boxShadow: '0 16px 40px rgba(0, 0, 0, 0.35)',
+                    '& .MuiList-root': { p: 0 },
+                  },
+                }
+              : undefined,
+          }}
+        >
           {isLoggedIn ? (
             [
               <MenuItem key="profile" onClick={() => { handleClose(); navigate('/profile'); }}>{t('header.profile', 'Tài khoản cá nhân')}</MenuItem>,
               <MenuItem key="logout" onClick={handleLogout}>{t('header.logout', 'Đăng Xuất')}</MenuItem>,
             ]
           ) : (
-            [
-              <MenuItem key="login" onClick={goToLogin}>{t('header.login', 'Đăng Nhập')}</MenuItem>,
-              <MenuItem key="register" onClick={goToRegister}>{t('header.register', 'Đăng Ký Tài Khoản')}</MenuItem>,
-              <MenuItem key="artist" onClick={goToArtistLogin}>
-                <MicExternalOnOutlined fontSize="small" sx={{ mr: 1.25 }} />
-                Artist Studio
-              </MenuItem>,
-            ]
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <Button
+                fullWidth
+                variant="contained"
+                onClick={goToLogin}
+                sx={{
+                  borderRadius: '99px',
+                  py: 1,
+                  fontWeight: 800,
+                  fontSize: '0.92rem',
+                  textTransform: 'none',
+                  background: 'linear-gradient(135deg, #8b5cf6 0%, #6c63ff 100%)',
+                  boxShadow: '0 4px 14px rgba(108, 99, 255, 0.35)',
+                  '&:hover': {
+                    background: 'linear-gradient(135deg, #7c3aed 0%, #5b52f0 100%)',
+                  },
+                }}
+              >
+                {t('header.login', 'Đăng Nhập')}
+              </Button>
+
+              <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', pb: 0.5 }}>
+                <MenuItem onClick={goToRegister} sx={{ borderRadius: '10px', fontSize: '0.88rem', fontWeight: 600 }}>
+                  {t('header.register', 'Đăng Ký Tài Khoản')}
+                </MenuItem>
+                <MenuItem onClick={goToArtistLogin} sx={{ borderRadius: '10px', fontSize: '0.88rem', fontWeight: 600 }}>
+                  <MicExternalOnOutlined fontSize="small" sx={{ mr: 1.25 }} />
+                  Artist Studio
+                </MenuItem>
+              </Box>
+
+              <Typography variant="subtitle2" sx={{ fontWeight: 800, px: 0.5, pt: 0.25 }}>
+                {t('header.subscribePlan', 'Đăng ký gói')}
+              </Typography>
+
+              {[
+                {
+                  key: 'plus',
+                  badge: 'PLUS',
+                  price: 'Chỉ từ 20.000đ/tháng',
+                  desc: 'Nghe nhạc với chất lượng cao nhất, không quảng cáo',
+                  bg: 'linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%)',
+                  accent: '#7c3aed',
+                  hoverAccent: '#6d28d9',
+                },
+                {
+                  key: 'premium',
+                  badge: 'PREMIUM',
+                  price: 'Chỉ từ 50.000đ/tháng',
+                  desc: 'Toàn bộ đặc quyền Plus cùng kho nhạc Premium',
+                  bg: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
+                  accent: '#d97706',
+                  hoverAccent: '#b45309',
+                },
+              ].map((plan) => (
+                <Box
+                  key={plan.key}
+                  onClick={() => {
+                    handleClose();
+                    navigate('/premium');
+                  }}
+                  sx={{
+                    p: 1.75,
+                    borderRadius: '14px',
+                    background: plan.bg,
+                    color: '#1e1b2e',
+                    cursor: 'pointer',
+                    transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+                    '&:hover': {
+                      transform: 'translateY(-1px)',
+                      boxShadow: '0 6px 18px rgba(0, 0, 0, 0.14)',
+                    },
+                  }}
+                >
+                  <Stack direction="row" spacing={0.85} alignItems="center" sx={{ mb: 0.5 }}>
+                    <Typography sx={{ fontWeight: 900, fontSize: '1.15rem', color: plan.accent, lineHeight: 1.1 }}>
+                      MusicFlow
+                    </Typography>
+                    <Box
+                      component="span"
+                      sx={{
+                        px: 0.9,
+                        py: 0.2,
+                        borderRadius: '6px',
+                        bgcolor: plan.accent,
+                        color: '#fff',
+                        fontSize: '0.68rem',
+                        fontWeight: 900,
+                        letterSpacing: 0.5,
+                        lineHeight: 1.3,
+                      }}
+                    >
+                      {plan.badge}
+                    </Box>
+                  </Stack>
+
+                  <Typography sx={{ fontWeight: 800, fontSize: '0.82rem', color: '#1e1b2e', mb: 0.35 }}>
+                    {plan.price}
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.76rem', color: 'rgba(30, 27, 46, 0.78)', lineHeight: 1.4, mb: 1.25 }}>
+                    {plan.desc}
+                  </Typography>
+
+                  <Button
+                    size="small"
+                    variant="contained"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      handleClose();
+                      navigate('/premium');
+                    }}
+                    sx={{
+                      borderRadius: '99px',
+                      px: 2,
+                      py: 0.45,
+                      fontWeight: 800,
+                      fontSize: '0.76rem',
+                      textTransform: 'none',
+                      bgcolor: plan.accent,
+                      color: '#fff',
+                      boxShadow: 'none',
+                      '&:hover': {
+                        bgcolor: plan.hoverAccent,
+                        boxShadow: 'none',
+                      },
+                    }}
+                  >
+                    {t('header.learnMore', 'Tìm hiểu thêm')}
+                  </Button>
+                </Box>
+              ))}
+            </Box>
           )}
         </Menu>
       </Toolbar>

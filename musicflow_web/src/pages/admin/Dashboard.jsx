@@ -1,90 +1,98 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Grid,
   Paper,
   Typography,
   Box,
-  Card,
-  CardContent,
-  List,
-  ListItem,
-  ListItemAvatar,
-  ListItemText,
   Avatar,
   Chip,
-  CircularProgress,
   Alert,
   alpha,
-  useTheme,
   Button,
   IconButton,
   Tooltip,
   Divider,
   LinearProgress,
+  Skeleton,
   Stack,
+  Tabs,
+  Tab,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
 } from '@mui/material';
 import {
-  People as PeopleIcon,
-  MusicNote as MusicNoteIcon,
-  PlaylistPlay as PlaylistIcon,
-  PersonAdd as PersonAddIcon,
-  LibraryMusic as LibraryMusicIcon,
-  PlayArrow as PlayIcon,
-  Pause as PauseIcon,
-  Block as BlockIcon,
-  CheckCircle as CheckCircleIcon,
-  Storage as StorageIcon,
-  Speed as SpeedIcon,
-  Refresh as RefreshIcon,
-  SettingsBackupRestore as BackupIcon,
-  AutoAwesome as SparklesIcon,
-  Visibility as VisibilityIcon,
-  VisibilityOff as VisibilityOffIcon,
-  TrendingUp as TrendingIcon,
-  LockOpen as LockOpenIcon,
-  Dns as DnsIcon,
+  PeopleOutline as PeopleIcon,
+  MusicNoteOutlined as MusicNoteIcon,
+  QueueMusicOutlined as PlaylistIcon,
+  PersonAddOutlined as PersonAddIcon,
+  PlayArrowRounded as PlayIcon,
+  PauseRounded as PauseIcon,
+  RefreshRounded as RefreshIcon,
+  CleaningServicesOutlined as CacheIcon,
+  StorageOutlined as BackupIcon,
+  AutoAwesomeOutlined as SparklesIcon,
+  ArrowForwardRounded as ArrowForwardIcon,
+  PublicRounded as PublicIcon,
+  LockOutlined as PrivateIcon,
+  CloudUploadRounded as UploadIcon,
+  HighQualityRounded as HqIcon,
 } from '@mui/icons-material';
 import { Layout } from '../../components/Layout';
-import { statsApi } from '../../services/admin.service';
+import { statsApi, songsApi, topicsApi, accountsApi } from '../../services/admin.service';
 import { clearApiCache } from '../../services/api';
 import useAppToast from '../../components/common/js/useAppToast';
+import BatchSongUploadDialog from '../../components/admin/BatchSongUploadDialog';
 
-// Helper function to format time ago
+const TOPIC_COLORS = ['#6c63ff', '#00bcd4', '#10b981', '#f59e0b', '#ec4899'];
+
 const timeAgo = (date) => {
-  const seconds = Math.floor((new Date() - new Date(date)) / 1000);
-  const intervals = {
-    year: 31536000,
-    month: 2592000,
-    week: 604800,
-    day: 86400,
-    hour: 3600,
-    minute: 60,
-  };
-
-  for (const [unit, secondsInUnit] of Object.entries(intervals)) {
-    const interval = Math.floor(seconds / secondsInUnit);
-    if (interval >= 1) {
-      return `${interval} ${unit}${interval > 1 ? 's' : ''} ago`;
-    }
-  }
-  return 'Just now';
+  if (!date) return '';
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 1000));
+  if (seconds < 60) return 'Vừa xong';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} phút trước`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} giờ trước`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} ngày trước`;
+  return new Date(date).toLocaleDateString('vi-VN');
 };
 
 function Dashboard() {
+  const navigate = useNavigate();
+  const { showToast } = useAppToast();
+  const audioRef = useRef(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const theme = useTheme();
-  const { showToast } = useAppToast();
-  
-  const [data, setData] = useState({
-    stats: { totalUsers: 0, totalSongs: 0, totalPlaylists: 0, newUsers: 0 },
-    recentAccounts: [],
-    recentSongs: [],
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    totalArtists: 0,
+    totalRegularUsers: 0,
+    totalSongs: 0,
+    totalPlaylists: 0,
+    newUsers: 0,
+    hqSongs: 0,
+    standardSongs: 0,
   });
-
+  const [uploadTrend7d, setUploadTrend7d] = useState([]);
+  const [topicBreakdown, setTopicBreakdown] = useState([]);
   const [accountsList, setAccountsList] = useState([]);
-  const [songsList, setSongsList] = useState([]);
+  const [recentSongs, setRecentSongs] = useState([]);
+  const [topSongs, setTopSongs] = useState([]);
+  const [songTab, setSongTab] = useState(0);
   const [playingSongId, setPlayingSongId] = useState(null);
+  const [togglingSongId, setTogglingSongId] = useState(null);
+
+  // Batch upload shortcut right on dashboard
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [artistOptions, setArtistOptions] = useState([]);
+  const [topicOptions, setTopicOptions] = useState([]);
 
   const [apiSpeed, setApiSpeed] = useState(null);
   const [loadingCloudinary, setLoadingCloudinary] = useState(true);
@@ -97,7 +105,7 @@ function Dashboard() {
   const [actionLoading, setActionLoading] = useState({
     cleanCache: false,
     backupDb: false,
-    regenAi: false
+    regenAi: false,
   });
 
   const fetchCloudinaryStats = useCallback(async () => {
@@ -105,8 +113,8 @@ function Dashboard() {
       setLoadingCloudinary(true);
       const response = await statsApi.getCloudinaryUsage();
       setCloudinaryUsage(response.data);
-    } catch (err) {
-      console.warn("Failed to load Cloudinary stats:", err);
+    } catch {
+      // Non-blocking storage widget
     } finally {
       setLoadingCloudinary(false);
     }
@@ -115,713 +123,773 @@ function Dashboard() {
   const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
-      // Fetch Cloudinary usage stats in parallel so it doesn't block the main stats dashboard API
       fetchCloudinaryStats();
 
       const startTime = performance.now();
       const response = await statsApi.getDashboard();
-      const endTime = performance.now();
-      setApiSpeed(Math.round(endTime - startTime));
+      setApiSpeed(Math.round(performance.now() - startTime));
 
-      const fetchedData = response.data;
-      setData({
-        stats: fetchedData.stats || { totalUsers: 0, totalSongs: 0, totalPlaylists: 0, newUsers: 0 },
-        recentAccounts: fetchedData.recentAccounts || fetchedData.recentUsers || [],
-        recentSongs: fetchedData.recentSongs || [],
-      });
-      setAccountsList(fetchedData.recentAccounts || fetchedData.recentUsers || []);
-      setSongsList(fetchedData.recentSongs || []);
+      const fetched = response.data || {};
+      setStats((prev) => ({ ...prev, ...(fetched.stats || {}) }));
+      setUploadTrend7d(fetched.uploadTrend7d || []);
+      setTopicBreakdown(fetched.topicBreakdown || []);
+      setAccountsList(fetched.recentAccounts || fetched.recentUsers || []);
+      setRecentSongs(fetched.recentSongs || []);
+      setTopSongs(fetched.topSongs || []);
       setError(null);
     } catch {
-      setError('Failed to load dashboard data. Make sure the backend is running.');
+      setError('Không thể tải dữ liệu tổng quan. Vui lòng kiểm tra kết nối backend.');
     } finally {
       setLoading(false);
     }
   }, [fetchCloudinaryStats]);
 
+  const loadBatchOptions = useCallback(async () => {
+    try {
+      const [accRes, topRes] = await Promise.all([
+        accountsApi.getAll(),
+        topicsApi.getAll({ page: 1, limit: 500 }),
+      ]);
+      setArtistOptions((accRes.data?.accounts || []).filter((a) => a.role === 'artist'));
+      setTopicOptions(topRes.data?.topics || []);
+    } catch {
+      // Non-blocking
+    }
+  }, []);
+
   useEffect(() => {
     fetchDashboardData();
-  }, [fetchDashboardData]);
-
-  const handleCleanCache = async () => {
-    setActionLoading(prev => ({ ...prev, cleanCache: true }));
-    try {
-      const response = await statsApi.cleanCache();
-      clearApiCache();
-      showToast({
-        severity: 'success',
-        title: 'Cache Cleared',
-        message: response.data?.message || 'System GET caching pool wiped out.'
-      });
-    } catch (err) {
-      showToast({
-        severity: 'error',
-        title: 'Cache Clear Failed',
-        message: err.response?.data?.message || 'Failed to clean system cache.'
-      });
-    } finally {
-      setActionLoading(prev => ({ ...prev, cleanCache: false }));
-    }
-  };
-
-  const handleBackupDb = async () => {
-    setActionLoading(prev => ({ ...prev, backupDb: true }));
-    try {
-      const response = await statsApi.backupDb();
-      showToast({
-        severity: 'success',
-        title: 'Database Backup',
-        message: response.data?.message || 'MongoDB automated backup created.'
-      });
-    } catch (err) {
-      showToast({
-        severity: 'error',
-        title: 'Backup Failed',
-        message: err.response?.data?.message || 'Failed to backup database.'
-      });
-    } finally {
-      setActionLoading(prev => ({ ...prev, backupDb: false }));
-    }
-  };
-
-  const handleRegenAi = async () => {
-    setActionLoading(prev => ({ ...prev, regenAi: true }));
-    try {
-      const response = await statsApi.regenAi();
-      showToast({
-        severity: 'success',
-        title: 'AI Dj Regenerated',
-        message: response.data?.message || 'Successfully rebuilt mood similarity lists.'
-      });
-    } catch (err) {
-      showToast({
-        severity: 'error',
-        title: 'AI Regen Failed',
-        message: err.response?.data?.message || 'Failed to rebuild mood lists.'
-      });
-    } finally {
-      setActionLoading(prev => ({ ...prev, regenAi: false }));
-    }
-  };
-
-  const toggleLockUser = (userId, name) => {
-    setAccountsList(prev => prev.map(u => {
-      if (u._id === userId) {
-        const isCurrentlyLocked = u.status === 'suspended';
-        const nextStatus = isCurrentlyLocked ? 'active' : 'suspended';
-        showToast({
-          severity: 'success',
-          title: isCurrentlyLocked ? 'Account Unlocked' : 'Account Suspended',
-          message: `User ${name} has been successfully ${isCurrentlyLocked ? 'activated' : 'suspended'}.`
-        });
-        return { ...u, status: nextStatus };
+    loadBatchOptions();
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
       }
-      return u;
-    }));
+    };
+  }, [fetchDashboardData, loadBatchOptions]);
+
+  const runSystemAction = async (key, apiCall, successTitle, fallbackMsg) => {
+    setActionLoading((prev) => ({ ...prev, [key]: true }));
+    try {
+      const res = await apiCall();
+      if (key === 'cleanCache') clearApiCache();
+      showToast({
+        severity: 'success',
+        title: successTitle,
+        message: res.data?.message || fallbackMsg,
+      });
+    } catch (err) {
+      showToast({
+        severity: 'error',
+        title: 'Thao tác thất bại',
+        message: err.response?.data?.message || 'Không thể thực hiện yêu cầu.',
+      });
+    } finally {
+      setActionLoading((prev) => ({ ...prev, [key]: false }));
+    }
   };
 
-  const toggleSongVisibility = (songId, title) => {
-    setSongsList(prev => prev.map(s => {
-      if (s._id === songId) {
-        const isCurrentlyPrivate = s.isPublic === false;
-        const nextPublic = !s.isPublic;
-        showToast({
-          severity: 'success',
-          title: isCurrentlyPrivate ? 'Song set to Public' : 'Song set to Private',
-          message: `Song "${title}" is now ${isCurrentlyPrivate ? 'visible to all users' : 'hidden from public library'}.`
-        });
-        return { ...s, isPublic: nextPublic };
-      }
-      return s;
-    }));
+  const handleToggleSongVisibility = async (song) => {
+    const nextPublic = !song.isPublic;
+    setTogglingSongId(song._id);
+    try {
+      const fd = new FormData();
+      fd.append('isPublic', String(nextPublic));
+      await songsApi.update(song._id, fd);
+      const patch = (list) => list.map((s) => (s._id === song._id ? { ...s, isPublic: nextPublic } : s));
+      setRecentSongs(patch);
+      setTopSongs(patch);
+      showToast({
+        severity: 'success',
+        title: nextPublic ? 'Đã bật Public' : 'Đã chuyển Private',
+        message: `"${song.title}" hiện đang ở chế độ ${nextPublic ? 'công khai' : 'ẩn'}.`,
+      });
+    } catch (err) {
+      showToast({
+        severity: 'error',
+        title: 'Cập nhật thất bại',
+        message: err.response?.data?.message || 'Không thể đổi trạng thái bài hát.',
+      });
+    } finally {
+      setTogglingSongId(null);
+    }
   };
 
-  const playSongPreview = (songId, songTitle) => {
-    if (playingSongId === songId) {
+  const handleTogglePreview = (song) => {
+    if (!song.audioUrl) {
+      showToast({
+        severity: 'warning',
+        title: 'Không có audio',
+        message: 'Bài hát này chưa có đường dẫn âm thanh.',
+      });
+      return;
+    }
+
+    if (playingSongId === song._id) {
+      audioRef.current?.pause();
+      setPlayingSongId(null);
+      return;
+    }
+
+    if (audioRef.current) audioRef.current.pause();
+    const audio = new Audio(song.audioUrl);
+    audioRef.current = audio;
+    audio.onended = () => setPlayingSongId(null);
+    audio.play().catch(() => {
       setPlayingSongId(null);
       showToast({
-        severity: 'info',
-        title: 'Preview Stopped',
-        message: `Stopped listening to ${songTitle}.`
+        severity: 'error',
+        title: 'Không thể phát thử',
+        message: 'Trình duyệt hoặc nguồn âm thanh từ chối phát trực tiếp.',
       });
-    } else {
-      setPlayingSongId(songId);
-      showToast({
-        severity: 'success',
-        title: 'Preview Started',
-        message: `Streaming preview of ${songTitle} (128kbps stream preview).`
-      });
-    }
+    });
+    setPlayingSongId(song._id);
   };
 
-  const statsCards = [
-    { 
-      title: 'Total Accounts', 
-      value: data.stats.totalUsers, 
-      icon: <PeopleIcon sx={{ fontSize: 30, color: '#fff' }} />, 
-      gradient: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
-      shadow: 'rgba(124, 58, 237, 0.35)',
-      growth: '+12% this month'
-    },
-    { 
-      title: 'Total Songs', 
-      value: data.stats.totalSongs, 
-      icon: <MusicNoteIcon sx={{ fontSize: 30, color: '#fff' }} />, 
-      gradient: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
-      shadow: 'rgba(37, 99, 235, 0.35)',
-      growth: '+24 upload today'
-    },
-    { 
-      title: 'Total Playlists', 
-      value: data.stats.totalPlaylists, 
-      icon: <LibraryMusicIcon sx={{ fontSize: 30, color: '#fff' }} />, 
-      gradient: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-      shadow: 'rgba(16, 185, 129, 0.35)',
-      growth: '+5 new this week'
-    },
-    { 
-      title: 'New Accounts (30d)', 
-      value: data.stats.newUsers, 
-      icon: <PersonAddIcon sx={{ fontSize: 30, color: '#fff' }} />, 
-      gradient: 'linear-gradient(135deg, #f43f5e 0%, #db2777 100%)',
-      shadow: 'rgba(219, 39, 119, 0.35)',
-      growth: '+8% vs last month'
-    },
+  const maxTrend = Math.max(1, ...uploadTrend7d.map((d) => d.count));
+  const total7dUploads = uploadTrend7d.reduce((acc, d) => acc + d.count, 0);
+  const maxTopicCount = Math.max(1, ...topicBreakdown.map((t) => t.count));
+  const hqPercent = stats.totalSongs > 0 ? Math.round((stats.hqSongs / stats.totalSongs) * 100) : 0;
+
+  const usedGb = ((cloudinaryUsage.usageBytes || 0) / 1024 ** 3).toFixed(2);
+  const limitGb = ((cloudinaryUsage.limitBytes || 25 * 1024 ** 3) / 1024 ** 3).toFixed(0);
+  const usedPercent = Math.min(100, Number(cloudinaryUsage.usedPercent) || 0);
+
+  const activeSongList = songTab === 0 ? recentSongs : topSongs;
+
+  const miniStats = [
+    { label: 'Tài khoản', value: stats.totalUsers, color: '#6c63ff', icon: <PeopleIcon fontSize="small" />, path: '/admin/accounts' },
+    { label: 'Bài hát', value: stats.totalSongs, color: '#00bcd4', icon: <MusicNoteIcon fontSize="small" />, path: '/admin/songs' },
+    { label: 'Playlist', value: stats.totalPlaylists, color: '#10b981', icon: <PlaylistIcon fontSize="small" />, path: '/admin/playlists' },
+    { label: 'Mới 30d', value: stats.newUsers, color: '#f59e0b', icon: <PersonAddIcon fontSize="small" />, path: '/admin/accounts' },
   ];
 
   if (loading) {
     return (
-      <Layout title="Dashboard Admin">
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '50vh' }}>
-          <CircularProgress size={60} thickness={4} sx={{ color: 'primary.main' }} />
-        </Box>
+      <Layout title="Music Studio">
+        <Stack spacing={3}>
+          <Skeleton variant="rounded" height={110} sx={{ borderRadius: 3 }} />
+          <Grid container spacing={2.5}>
+            <Grid size={{ xs: 12, lg: 5 }}><Skeleton variant="rounded" height={240} sx={{ borderRadius: 3 }} /></Grid>
+            <Grid size={{ xs: 12, lg: 4 }}><Skeleton variant="rounded" height={240} sx={{ borderRadius: 3 }} /></Grid>
+            <Grid size={{ xs: 12, lg: 3 }}><Skeleton variant="rounded" height={240} sx={{ borderRadius: 3 }} /></Grid>
+          </Grid>
+          <Skeleton variant="rounded" height={340} sx={{ borderRadius: 3 }} />
+        </Stack>
       </Layout>
     );
   }
 
   return (
-    <Layout title="Dashboard Admin">
-      {/* Welcome Header */}
-      <Box sx={{ mb: 5, pt: 2 }}>
-        <Typography 
-          variant="h3" 
-          fontWeight={900} 
-          gutterBottom 
-          sx={{ 
-            background: 'linear-gradient(90deg, #6c63ff 0%, #00bcd4 100%)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            display: 'inline-block',
-            letterSpacing: '-1.5px',
+    <Layout title="Music Studio">
+      <Stack spacing={3}>
+        {error && (
+          <Alert severity="error" variant="outlined" sx={{ borderRadius: 2 }}>
+            {error}
+          </Alert>
+        )}
+
+        {/* 1. STUDIO COMMAND BANNER */}
+        <Paper
+          elevation={0}
+          sx={{
+            p: { xs: 2.5, md: 3 },
+            borderRadius: 3,
+            border: '1px solid',
+            borderColor: (theme) => alpha('#6c63ff', theme.palette.mode === 'dark' ? 0.35 : 0.2),
+            background: (theme) =>
+              theme.palette.mode === 'dark'
+                ? 'linear-gradient(120deg, rgba(108, 99, 255, 0.16) 0%, rgba(0, 188, 212, 0.1) 100%)'
+                : 'linear-gradient(120deg, rgba(108, 99, 255, 0.08) 0%, rgba(0, 188, 212, 0.06) 100%)',
           }}
         >
-          Welcome back, Admin!
-        </Typography>
-        <Typography variant="h6" color="text.secondary" fontWeight={400} sx={{ mt: 1 }}>
-          Here's what's happening with MusicFlow today.
-        </Typography>
-      </Box>
-
-      {error && (
-        <Alert severity="error" sx={{ mb: 4, borderRadius: 2, fontSize: '1.05rem', boxShadow: '0 4px 12px rgba(211, 47, 47, 0.1)' }}>
-          {error}
-        </Alert>
-      )}
-
-      {/* Live Server Status & System Info Panel */}
-      <Grid container spacing={4} sx={{ mb: 6 }}>
-        <Grid size={{ xs: 12 }}>
-          <Paper
-            elevation={0}
-            sx={{
-              p: 3.5,
-              borderRadius: 2,
-              border: '1px solid',
-              borderColor: 'divider',
-              background: (theme) => theme.palette.mode === 'dark' 
-                ? 'linear-gradient(135deg, rgba(30, 41, 59, 0.4) 0%, rgba(108, 99, 255, 0.05) 100%)' 
-                : 'linear-gradient(135deg, #ffffff 0%, rgba(108, 99, 255, 0.02) 100%)',
-              position: 'relative',
-              overflow: 'hidden',
-              boxShadow: '0 8px 32px rgba(108, 99, 255, 0.03)',
-            }}
+          <Stack
+            direction={{ xs: 'column', md: 'row' }}
+            justifyContent="space-between"
+            alignItems={{ xs: 'flex-start', md: 'center' }}
+            spacing={2}
           >
-            {/* Blinking green dot */}
-            <Box
+            <Box>
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>
+                <Chip
+                  size="small"
+                  label={apiSpeed !== null ? `LIVE · ${apiSpeed} ms` : 'LIVE'}
+                  sx={{
+                    height: 22,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    bgcolor: alpha('#10b981', 0.15),
+                    color: '#10b981',
+                  }}
+                />
+                <Chip
+                  size="small"
+                  icon={<HqIcon sx={{ fontSize: '15px !important' }} />}
+                  label={`${hqPercent}% HQ 320kbps`}
+                  sx={{
+                    height: 22,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    bgcolor: alpha('#00bcd4', 0.15),
+                    color: '#00bcd4',
+                  }}
+                />
+              </Stack>
+              <Typography variant="h5" fontWeight={900} sx={{ letterSpacing: '-0.02em' }}>
+                Trung tâm điều hành MusicFlow
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {stats.totalArtists} nghệ sĩ · {stats.totalRegularUsers} người nghe · {stats.totalSongs} bài hát đang hoạt động
+              </Typography>
+            </Box>
+
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={<UploadIcon />}
+                onClick={() => setBatchOpen(true)}
+                sx={{
+                  textTransform: 'none',
+                  fontWeight: 800,
+                  borderRadius: 2,
+                  px: 2,
+                  bgcolor: '#00bcd4',
+                  '&:hover': { bgcolor: '#0097a7' },
+                }}
+              >
+                Upload nhanh (3 bài)
+              </Button>
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<CacheIcon fontSize="small" />}
+                disabled={actionLoading.cleanCache}
+                onClick={() =>
+                  runSystemAction('cleanCache', statsApi.cleanCache, 'Đã dọn Cache', 'Đã xóa cache GET trên server.')
+                }
+                sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2 }}
+              >
+                {actionLoading.cleanCache ? 'Đang dọn...' : 'Dọn Cache'}
+              </Button>
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<BackupIcon fontSize="small" />}
+                disabled={actionLoading.backupDb}
+                onClick={() =>
+                  runSystemAction('backupDb', statsApi.backupDb, 'Backup DB', 'Đã tạo bản sao lưu MongoDB.')
+                }
+                sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2 }}
+              >
+                {actionLoading.backupDb ? 'Đang lưu...' : 'Backup'}
+              </Button>
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<SparklesIcon fontSize="small" />}
+                disabled={actionLoading.regenAi}
+                onClick={() =>
+                  runSystemAction('regenAi', statsApi.regenAi, 'AI DJ Mood', 'Đã cập nhật lại danh sách gợi ý.')
+                }
+                sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2 }}
+              >
+                {actionLoading.regenAi ? 'Đang chạy...' : 'Rebuild AI'}
+              </Button>
+              <Tooltip title="Làm mới dữ liệu">
+                <IconButton size="small" onClick={fetchDashboardData} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+                  <RefreshIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+          </Stack>
+        </Paper>
+
+        {/* 2. ANALYTICS ROW: 7-Day Chart + Topic/Quality Breakdown + Mini KPIs & Cloudinary */}
+        <Grid container spacing={2.5}>
+          {/* 7-Day Upload Activity Chart */}
+          <Grid size={{ xs: 12, lg: 5 }}>
+            <Paper
+              elevation={0}
               sx={{
-                position: 'absolute',
-                top: 20,
-                right: 20,
+                p: 2.5,
+                height: '100%',
+                borderRadius: 3,
+                border: '1px solid',
+                borderColor: 'divider',
                 display: 'flex',
-                alignItems: 'center',
-                gap: 1,
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                <Box>
+                  <Typography variant="subtitle1" fontWeight={800}>
+                    Thống kê upload 7 ngày qua
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Tổng cộng {total7dUploads} bài hát mới trong tuần
+                  </Typography>
+                </Box>
+                <Chip
+                  size="small"
+                  label={`${total7dUploads} tracks`}
+                  sx={{ fontWeight: 800, bgcolor: alpha('#6c63ff', 0.14), color: '#6c63ff' }}
+                />
+              </Stack>
+
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  justifyContent: 'space-between',
+                  gap: 1.5,
+                  height: 150,
+                  pt: 2,
+                }}
+              >
+                {uploadTrend7d.map((day) => {
+                  const pct = Math.max(8, Math.round((day.count / maxTrend) * 100));
+                  return (
+                    <Tooltip key={day.date} title={`${day.label}: ${day.count} bài hát`}>
+                      <Stack alignItems="center" spacing={0.75} sx={{ flex: 1, height: '100%', justifyContent: 'flex-end' }}>
+                        <Typography variant="caption" fontWeight={800} sx={{ fontSize: 11, color: day.count > 0 ? '#00bcd4' : 'text.disabled' }}>
+                          {day.count}
+                        </Typography>
+                        <Box
+                          sx={{
+                            width: '100%',
+                            maxWidth: 34,
+                            height: `${pct}%`,
+                            borderRadius: 1.5,
+                            background:
+                              day.count > 0
+                                ? 'linear-gradient(180deg, #00bcd4 0%, #6c63ff 100%)'
+                                : (theme) => alpha(theme.palette.text.primary, 0.08),
+                            transition: 'height 0.25s ease',
+                          }}
+                        />
+                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: 11 }}>
+                          {day.label}
+                        </Typography>
+                      </Stack>
+                    </Tooltip>
+                  );
+                })}
+              </Box>
+            </Paper>
+          </Grid>
+
+          {/* Top Genres & Audio Quality Split */}
+          <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+            <Paper
+              elevation={0}
+              sx={{
+                p: 2.5,
+                height: '100%',
+                borderRadius: 3,
+                border: '1px solid',
+                borderColor: 'divider',
+              }}
+            >
+              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                <Typography variant="subtitle1" fontWeight={800}>
+                  Thể loại nổi bật
+                </Typography>
+                <Button size="small" onClick={() => navigate('/admin/topics')} sx={{ textTransform: 'none', fontWeight: 700, minWidth: 0 }}>
+                  Chủ đề →
+                </Button>
+              </Stack>
+
+              <Stack spacing={1.5}>
+                {topicBreakdown.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    Chưa có bài hát được gắn chủ đề.
+                  </Typography>
+                ) : (
+                  topicBreakdown.map((t, idx) => {
+                    const color = TOPIC_COLORS[idx % TOPIC_COLORS.length];
+                    const widthPct = Math.round((t.count / maxTopicCount) * 100);
+                    return (
+                      <Box key={t.topicId || t.name}>
+                        <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.4 }}>
+                          <Typography variant="caption" fontWeight={700} noWrap>
+                            {t.name}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                            {t.count} bài
+                          </Typography>
+                        </Stack>
+                        <LinearProgress
+                          variant="determinate"
+                          value={widthPct}
+                          sx={{
+                            height: 6,
+                            borderRadius: 99,
+                            bgcolor: alpha(color, 0.14),
+                            '& .MuiLinearProgress-bar': { bgcolor: color, borderRadius: 99 },
+                          }}
+                        />
+                      </Box>
+                    );
+                  })
+                )}
+              </Stack>
+
+              <Divider sx={{ my: 2 }} />
+              <Stack direction="row" justifyContent="space-between" alignItems="center">
+                <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                  Chất lượng nguồn
+                </Typography>
+                <Typography variant="caption" fontWeight={800} sx={{ color: '#00bcd4' }}>
+                  {stats.hqSongs} HQ · {stats.standardSongs} Standard
+                </Typography>
+              </Stack>
+            </Paper>
+          </Grid>
+
+          {/* 4 Mini Colored Tiles + Cloudinary Gauge */}
+          <Grid size={{ xs: 12, md: 6, lg: 3 }}>
+            <Stack spacing={2} sx={{ height: '100%' }}>
+              <Grid container spacing={1.5}>
+                {miniStats.map((m) => (
+                  <Grid size={{ xs: 6 }} key={m.label}>
+                    <Paper
+                      elevation={0}
+                      onClick={() => navigate(m.path)}
+                      sx={{
+                        p: 1.75,
+                        borderRadius: 2.5,
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        borderLeft: `3px solid ${m.color}`,
+                        cursor: 'pointer',
+                        transition: 'transform 0.15s ease',
+                        '&:hover': { transform: 'translateY(-2px)' },
+                      }}
+                    >
+                      <Stack direction="row" justifyContent="space-between" alignItems="center">
+                        <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                          {m.label}
+                        </Typography>
+                        <Box sx={{ color: m.color, display: 'flex' }}>{m.icon}</Box>
+                      </Stack>
+                      <Typography variant="h5" fontWeight={900} sx={{ mt: 0.5, fontVariantNumeric: 'tabular-nums' }}>
+                        {Number(m.value || 0).toLocaleString('vi-VN')}
+                      </Typography>
+                    </Paper>
+                  </Grid>
+                ))}
+              </Grid>
+
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 2,
+                  borderRadius: 2.5,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'center',
+                }}
+              >
+                <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.75 }}>
+                  <Typography variant="caption" fontWeight={800}>
+                    Cloudinary Storage
+                  </Typography>
+                  <Typography variant="caption" fontWeight={800} sx={{ color: usedPercent > 80 ? '#f59e0b' : '#00bcd4' }}>
+                    {loadingCloudinary ? '...' : `${usedGb} / ${limitGb} GB`}
+                  </Typography>
+                </Stack>
+                <LinearProgress
+                  variant={loadingCloudinary ? 'indeterminate' : 'determinate'}
+                  value={usedPercent}
+                  sx={{
+                    height: 7,
+                    borderRadius: 99,
+                    bgcolor: alpha('#00bcd4', 0.15),
+                    '& .MuiLinearProgress-bar': {
+                      bgcolor: usedPercent > 80 ? '#f59e0b' : '#00bcd4',
+                      borderRadius: 99,
+                    },
+                  }}
+                />
+                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.75 }}>
+                  Đã dùng {usedPercent.toFixed(1)}% hạn mức lưu trữ
+                </Typography>
+              </Paper>
+            </Stack>
+          </Grid>
+        </Grid>
+
+        {/* 3. BOTTOM OPERATIONS ROW: Tabbed Songs Table (7 cols) + Recent Accounts (5 cols) */}
+        <Grid container spacing={2.5}>
+          <Grid size={{ xs: 12, lg: 7 }}>
+            <Paper
+              elevation={0}
+              sx={{
+                borderRadius: 3,
+                border: '1px solid',
+                borderColor: 'divider',
+                overflow: 'hidden',
               }}
             >
               <Box
                 sx={{
-                  width: 10,
-                  height: 10,
-                  bgcolor: '#10b981',
-                  borderRadius: '50%',
-                  boxShadow: '0 0 10px #10b981',
-                  animation: 'pulse 1.5s infinite',
-                  '@keyframes pulse': {
-                    '0%': { opacity: 0.4 },
-                    '50%': { opacity: 1 },
-                    '100%': { opacity: 0.4 },
-                  }
+                  px: 2.5,
+                  pt: 1,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 1,
                 }}
-              />
-              <Typography variant="caption" sx={{ fontWeight: 800, color: '#10b981', textTransform: 'uppercase', letterSpacing: 1.5 }}>
-                System Live
-              </Typography>
-            </Box>
+              >
+                <Tabs
+                  value={songTab}
+                  onChange={(_, val) => setSongTab(val)}
+                  sx={{ minHeight: 44, '& .MuiTab-root': { textTransform: 'none', fontWeight: 800, minHeight: 44 } }}
+                >
+                  <Tab label="Mới tải lên" />
+                  <Tab label="Nghe nhiều nhất" />
+                </Tabs>
+                <Button
+                  size="small"
+                  endIcon={<ArrowForwardIcon fontSize="small" />}
+                  onClick={() => navigate('/admin/songs')}
+                  sx={{ textTransform: 'none', fontWeight: 700 }}
+                >
+                  Tất cả bài hát
+                </Button>
+              </Box>
+              <Divider />
 
-            <Grid container spacing={3} alignItems="center">
-              <Grid size={{ xs: 12, md: 3.5 }}>
-                <Typography variant="h6" fontWeight={850} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <DnsIcon sx={{ color: 'primary.main' }} /> System Control & Health
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                  Realtime connection metrics and storage analytics.
-                </Typography>
-              </Grid>
-              
-              <Grid size={{ xs: 12, sm: 4, md: 2.5 }}>
-                <Stack spacing={0.5}>
-                  <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                    API RESPONSE SPEED
-                  </Typography>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <SpeedIcon sx={{ color: '#0ea5e9', fontSize: 18 }} />
-                    <Typography variant="body1" fontWeight={800}>
-                      {apiSpeed !== null ? `${apiSpeed} ms` : 'Calculating...'} <span style={{ color: apiSpeed < 300 ? '#10b981' : '#f59e0b', fontSize: '12px', fontWeight: 500 }}>({apiSpeed < 300 ? 'Normal' : 'Slow'})</span>
-                    </Typography>
-                  </Stack>
-                </Stack>
-              </Grid>
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow sx={{ '& th': { fontWeight: 700, color: 'text.secondary', fontSize: 12, py: 1.2 } }}>
+                      <TableCell>Bài hát</TableCell>
+                      <TableCell>Nghệ sĩ</TableCell>
+                      <TableCell>{songTab === 1 ? 'Lượt nghe' : 'Chất lượng'}</TableCell>
+                      <TableCell>Trạng thái</TableCell>
+                      <TableCell align="right">Thao tác</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {activeSongList.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={5} align="center" sx={{ py: 5, color: 'text.secondary' }}>
+                          Chưa có dữ liệu bài hát.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      activeSongList.map((song) => {
+                        const isPlaying = playingSongId === song._id;
+                        const isHq = Boolean(song.audioMetadata?.hasHighQualitySource);
+                        const artistLabel =
+                          song.artist ||
+                          song.artists?.map((a) => a.name).filter(Boolean).join(', ') ||
+                          'Chưa rõ';
 
-              <Grid size={{ xs: 12, sm: 4, md: 2.5 }}>
-                <Stack spacing={0.5}>
-                  <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                    CLOUDINARY STORAGE
-                  </Typography>
-                  {loadingCloudinary ? (
-                    <Stack direction="row" spacing={1} alignItems="center" sx={{ height: 32 }}>
-                      <CircularProgress size={16} sx={{ color: '#8b5cf6' }} />
-                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: '13px' }}>
-                        Loading usage...
-                      </Typography>
-                    </Stack>
-                  ) : (
-                    <>
-                      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-                        <StorageIcon sx={{ color: '#8b5cf6', fontSize: 18 }} />
-                        <Typography variant="body2" fontWeight={800}>
-                          {(cloudinaryUsage.usageBytes / (1024 * 1024 * 1024)).toFixed(2)} GB / {(cloudinaryUsage.limitBytes / (1024 * 1024 * 1024)).toFixed(2)} GB
-                        </Typography>
-                      </Stack>
-                      <LinearProgress
-                        variant="determinate"
-                        value={cloudinaryUsage.usedPercent}
-                        sx={{
-                          height: 6,
-                          borderRadius: 3,
-                          bgcolor: 'divider',
-                          '& .MuiLinearProgress-bar': {
-                            borderRadius: 3,
-                            bgcolor: '#8b5cf6',
-                          }
-                        }}
-                      />
-                    </>
-                  )}
-                </Stack>
-              </Grid>
+                        return (
+                          <TableRow key={song._id} hover sx={{ '& td': { py: 1.2 } }}>
+                            <TableCell sx={{ maxWidth: 210 }}>
+                              <Stack direction="row" spacing={1.5} alignItems="center">
+                                <Avatar variant="rounded" src={song.imageUrl} sx={{ width: 36, height: 36 }} />
+                                <Box sx={{ minWidth: 0 }}>
+                                  <Typography variant="body2" fontWeight={700} noWrap>
+                                    {song.title}
+                                  </Typography>
+                                  <Typography variant="caption" color="text.secondary">
+                                    {timeAgo(song.createdAt)}
+                                  </Typography>
+                                </Box>
+                              </Stack>
+                            </TableCell>
+                            <TableCell sx={{ maxWidth: 140 }}>
+                              <Typography variant="body2" color="text.secondary" noWrap>
+                                {artistLabel}
+                              </Typography>
+                            </TableCell>
+                            <TableCell>
+                              {songTab === 1 ? (
+                                <Typography variant="body2" fontWeight={800} sx={{ fontVariantNumeric: 'tabular-nums', color: '#6c63ff' }}>
+                                  {Number(song.playCount || 0).toLocaleString('vi-VN')}
+                                </Typography>
+                              ) : (
+                                <Chip
+                                  size="small"
+                                  label={isHq ? 'HQ 320' : '128kbps'}
+                                  sx={{
+                                    height: 22,
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    bgcolor: isHq ? alpha('#00bcd4', 0.15) : 'action.hover',
+                                    color: isHq ? '#00bcd4' : 'text.secondary',
+                                  }}
+                                />
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <Chip
+                                size="small"
+                                icon={song.isPublic ? <PublicIcon /> : <PrivateIcon />}
+                                label={song.isPublic ? 'Public' : 'Private'}
+                                color={song.isPublic ? 'success' : 'default'}
+                                variant="outlined"
+                                disabled={togglingSongId === song._id}
+                                onClick={() => handleToggleSongVisibility(song)}
+                                sx={{ height: 24, fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                              />
+                            </TableCell>
+                            <TableCell align="right">
+                              <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                                <Tooltip title={isPlaying ? 'Dừng' : 'Nghe thử'}>
+                                  <IconButton size="small" onClick={() => handleTogglePreview(song)}>
+                                    {isPlaying ? <PauseIcon fontSize="small" /> : <PlayIcon fontSize="small" />}
+                                  </IconButton>
+                                </Tooltip>
+                                <Tooltip title="Mở trong Kho bài hát">
+                                  <IconButton
+                                    size="small"
+                                    onClick={() =>
+                                      navigate(`/admin/songs?search=${encodeURIComponent(song.title || '')}`)
+                                    }
+                                  >
+                                    <ArrowForwardIcon fontSize="small" />
+                                  </IconButton>
+                                </Tooltip>
+                              </Stack>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Paper>
+          </Grid>
 
-              <Grid size={{ xs: 12, sm: 4, md: 3.5 }}>
-                <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ display: 'block', mb: 1 }}>
-                  QUICK ADMIN COMMANDS
-                </Typography>
-                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                  <Tooltip title="Wipe out system cache pool">
-                    <span>
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        disabled={actionLoading.cleanCache}
-                        onClick={handleCleanCache}
-                        startIcon={actionLoading.cleanCache ? <CircularProgress size={12} color="inherit" /> : <RefreshIcon />}
-                        sx={{ borderRadius: 2, fontSize: '11px', fontWeight: 700 }}
-                      >
-                        Clean Cache
-                      </Button>
-                    </span>
-                  </Tooltip>
-                  
-                  <Tooltip title="Generate DB backup">
-                    <span>
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        disabled={actionLoading.backupDb}
-                        onClick={handleBackupDb}
-                        startIcon={actionLoading.backupDb ? <CircularProgress size={12} color="inherit" /> : <BackupIcon />}
-                        sx={{ borderRadius: 2, fontSize: '11px', fontWeight: 700 }}
-                      >
-                        Backup DB
-                      </Button>
-                    </span>
-                  </Tooltip>
-
-                  <Tooltip title="Regenerate AIDJ Mood playlists map">
-                    <span>
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        disabled={actionLoading.regenAi}
-                        onClick={handleRegenAi}
-                        startIcon={actionLoading.regenAi ? <CircularProgress size={12} color="inherit" /> : <SparklesIcon />}
-                        sx={{ borderRadius: 2, fontSize: '11px', fontWeight: 700, borderColor: 'primary.main', color: 'primary.main' }}
-                      >
-                        Regen AI
-                      </Button>
-                    </span>
-                  </Tooltip>
-                </Stack>
-              </Grid>
-            </Grid>
-          </Paper>
-        </Grid>
-      </Grid>
-
-      {/* Stats Cards */}
-      <Grid container spacing={4} sx={{ mb: 6 }}>
-        {statsCards.map((stat, index) => (
-          <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
-            <Card 
-              sx={{ 
-                height: '100%', 
-                background: stat.gradient,
-                color: '#fff',
-                borderRadius: 2,
-                boxShadow: `0 10px 22px ${stat.shadow}`,
-                transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                position: 'relative',
+          {/* Recent Accounts */}
+          <Grid size={{ xs: 12, lg: 5 }}>
+            <Paper
+              elevation={0}
+              sx={{
+                borderRadius: 3,
+                border: '1px solid',
+                borderColor: 'divider',
                 overflow: 'hidden',
-                '&:hover': {
-                  transform: 'translateY(-6px)',
-                  boxShadow: `0 16px 32px ${stat.shadow}`,
-                },
-                '&::after': {
-                  content: '""',
-                  position: 'absolute',
-                  top: -20,
-                  right: -20,
-                  width: 90,
-                  height: 90,
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  borderRadius: '50%',
-                }
+                height: '100%',
               }}
             >
-              <CardContent sx={{ p: 3, position: 'relative', zIndex: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2.5 }}>
-                  <Typography variant="subtitle2" fontWeight={700} sx={{ opacity: 0.9, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    {stat.title}
-                  </Typography>
-                  <Box 
-                    sx={{ 
-                      p: 1.25, 
-                      backgroundColor: 'rgba(255,255,255,0.18)', 
-                      borderRadius: 1.5,
-                      backdropFilter: 'blur(10px)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      boxShadow: '0 4px 10px rgba(0,0,0,0.05)'
-                    }}
-                  >
-                    {stat.icon}
-                  </Box>
-                </Box>
-                <Typography variant="h3" fontWeight={850} sx={{ textShadow: '0 2px 4px rgba(0,0,0,0.15)', mb: 1, letterSpacing: -1 }}>
-                  {stat.value.toLocaleString()}
+              <Box
+                sx={{
+                  px: 2.5,
+                  py: 1.75,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Typography variant="subtitle1" fontWeight={800}>
+                  Tài khoản mới
                 </Typography>
-                
-                {/* Growth indicator badge */}
-                <Box sx={{ display: 'inline-flex', bgcolor: 'rgba(255,255,255,0.15)', px: 1.25, py: 0.25, borderRadius: 1.5, border: '1px solid rgba(255,255,255,0.1)' }}>
-                  <Typography variant="caption" sx={{ fontWeight: 800, fontSize: '10px' }}>
-                    {stat.growth}
-                  </Typography>
-                </Box>
-              </CardContent>
-            </Card>
-          </Grid>
-        ))}
-      </Grid>
-
-      {/* Recent Activity */}
-      <Grid container spacing={4}>
-        {/* Recent Accounts List */}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Paper 
-            sx={{ 
-              p: 3.5, 
-              height: '100%', 
-              borderRadius: 2, 
-              boxShadow: '0 8px 32px rgba(0,0,0,0.03)',
-              border: '1px solid',
-              borderColor: 'divider',
-              transition: 'all 0.3s',
-              '&:hover': { boxShadow: '0 12px 40px rgba(0,0,0,0.06)' }
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-              <Typography variant="h5" fontWeight={800} color="text.primary" sx={{ letterSpacing: -0.5 }}>
-                Recent Accounts
-              </Typography>
-              <Chip label="System Log" size="small" sx={{ fontWeight: 700, borderRadius: 1 }} />
-            </Box>
-            
-            {accountsList.length === 0 ? (
-              <Box sx={{ py: 6, textAlign: 'center' }}>
-                <PeopleIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1.5 }} />
-                <Typography color="text.secondary">No accounts yet</Typography>
+                <Button
+                  size="small"
+                  endIcon={<ArrowForwardIcon fontSize="small" />}
+                  onClick={() => navigate('/admin/accounts')}
+                  sx={{ textTransform: 'none', fontWeight: 700 }}
+                >
+                  Quản lý
+                </Button>
               </Box>
-            ) : (
-              <List sx={{ p: 0 }}>
-                {accountsList.map((user) => {
-                  const isLocked = user.status === 'suspended';
-                  return (
-                    <ListItem 
-                      key={user._id} 
-                      sx={{ 
-                        px: 2, 
-                        py: 1.5,
-                        mb: 1.5,
-                        borderRadius: 1.5,
-                        border: '1px solid',
-                        borderColor: 'divider',
-                        bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.01)' : 'rgba(0,0,0,0.01)',
-                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-                        '&:hover': {
-                          bgcolor: alpha(theme.palette.primary.main, 0.04),
-                          borderColor: alpha(theme.palette.primary.main, 0.15),
-                          transform: 'translateX(4px)',
+              <Divider />
+
+              {accountsList.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" sx={{ p: 3, textAlign: 'center' }}>
+                  Chưa có tài khoản mới.
+                </Typography>
+              ) : (
+                <Stack divider={<Divider />}>
+                  {accountsList.map((acc) => {
+                    const isArtist = acc.role === 'artist';
+                    return (
+                      <Box
+                        key={`${acc.role}-${acc._id}`}
+                        onClick={() =>
+                          navigate(`/admin/accounts?search=${encodeURIComponent(acc.email || acc.name || '')}`)
                         }
-                      }}
-                      secondaryAction={
-                        <Tooltip title={isLocked ? "Unlock User" : "Suspend User"}>
-                          <IconButton 
-                            edge="end" 
-                            onClick={() => toggleLockUser(user._id, user.name)}
-                            color={isLocked ? "success" : "error"}
-                            sx={{ 
-                              bgcolor: isLocked ? 'rgba(16, 185, 129, 0.08)' : 'rgba(239, 68, 68, 0.08)',
-                              '&:hover': {
-                                bgcolor: isLocked ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
-                              }
+                        sx={{
+                          px: 2.5,
+                          py: 1.4,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 1.5,
+                          cursor: 'pointer',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                      >
+                        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0, flex: 1 }}>
+                          <Avatar
+                            src={acc.avatar}
+                            sx={{
+                              width: 38,
+                              height: 38,
+                              fontSize: 14,
+                              fontWeight: 800,
+                              bgcolor: isArtist ? alpha('#00bcd4', 0.2) : alpha('#6c63ff', 0.2),
+                              color: isArtist ? '#00bcd4' : '#6c63ff',
                             }}
                           >
-                            {isLocked ? <LockOpenIcon sx={{ fontSize: 18 }} /> : <BlockIcon sx={{ fontSize: 18 }} />}
-                          </IconButton>
-                        </Tooltip>
-                      }
-                    >
-                      <ListItemAvatar>
-                        <Avatar 
-                          src={user.avatar} 
-                          sx={{ 
-                            bgcolor: theme.palette.primary.main, 
-                            width: 46, 
-                            height: 46,
-                            borderRadius: 1.5,
-                            boxShadow: '0 4px 10px rgba(108, 99, 255, 0.15)'
-                          }}
-                        >
-                          {user.name?.charAt(0)}
-                        </Avatar>
-                      </ListItemAvatar>
-                      <ListItemText
-                        sx={{ ml: 1, pr: 6 }}
-                        primary={
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5, flexWrap: 'wrap' }}>
-                            <Typography fontWeight={750} noWrap sx={{ maxWidth: '140px', fontSize: 14.5 }}>
-                              {user.name}
-                            </Typography>
-                            <Chip
-                              label={user.role === 'artist' ? 'Artist' : user.role === 'admin' ? 'Admin' : 'User'}
-                              size="small"
-                              sx={{
-                                bgcolor: user.role === 'artist' ? 'rgba(237, 108, 2, 0.12)' : user.role === 'admin' ? 'rgba(211, 47, 47, 0.12)' : 'rgba(25, 118, 210, 0.12)',
-                                color: user.role === 'artist' ? '#ed6c02' : user.role === 'admin' ? '#d32f2f' : '#1976d2',
-                                fontWeight: 800,
-                                fontSize: '0.65rem',
-                                height: 18,
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.05em'
-                              }}
-                            />
-                            {isLocked && (
-                              <Chip
-                                label="Suspended"
-                                size="small"
-                                color="error"
-                                sx={{ fontWeight: 800, fontSize: '0.65rem', height: 18, textTransform: 'uppercase' }}
-                              />
-                            )}
-                          </Box>
-                        }
-                        secondary={
-                          <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: '180px', fontSize: 13 }}>
-                            {user.email} • {timeAgo(user.createdAt)}
-                          </Typography>
-                        }
-                      />
-                    </ListItem>
-                  );
-                })}
-              </List>
-            )}
-          </Paper>
-        </Grid>
-
-        {/* Recent Songs List */}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Paper 
-            sx={{ 
-              p: 3.5, 
-              height: '100%', 
-              borderRadius: 2, 
-              boxShadow: '0 8px 32px rgba(0,0,0,0.03)',
-              border: '1px solid',
-              borderColor: 'divider',
-              transition: 'all 0.3s',
-              '&:hover': { boxShadow: '0 12px 40px rgba(0,0,0,0.06)' }
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-              <Typography variant="h5" fontWeight={800} color="text.primary" sx={{ letterSpacing: -0.5 }}>
-                Recent Songs
-              </Typography>
-              <Chip label="Catalog Log" size="small" sx={{ fontWeight: 700, borderRadius: 1 }} />
-            </Box>
-
-            {songsList.length === 0 ? (
-              <Box sx={{ py: 6, textAlign: 'center' }}>
-                <MusicNoteIcon sx={{ fontSize: 48, color: 'text.disabled', mb: 1.5 }} />
-                <Typography color="text.secondary">No songs yet</Typography>
-              </Box>
-            ) : (
-              <List sx={{ p: 0 }}>
-                {songsList.map((song) => {
-                  const isCurrentlyPlaying = playingSongId === song._id;
-                  const isPrivate = song.isPublic === false;
-                  return (
-                    <ListItem 
-                      key={song._id} 
-                      sx={{ 
-                        px: 2, 
-                        py: 1.5,
-                        mb: 1.5,
-                        borderRadius: 1.5,
-                        border: '1px solid',
-                        borderColor: 'divider',
-                        bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.01)' : 'rgba(0,0,0,0.01)',
-                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-                        '&:hover': {
-                          bgcolor: alpha(theme.palette.secondary.main, 0.04),
-                          borderColor: alpha(theme.palette.secondary.main, 0.15),
-                          transform: 'translateX(4px)',
-                        }
-                      }}
-                      secondaryAction={
-                        <Stack direction="row" spacing={1} alignItems="center">
-                          <Tooltip title={isPrivate ? "Make Public" : "Make Private"}>
-                            <IconButton 
-                              onClick={() => toggleSongVisibility(song._id, song.title)}
-                              color="secondary"
-                              sx={{
-                                bgcolor: isPrivate ? 'rgba(237, 108, 2, 0.08)' : 'rgba(16, 185, 129, 0.08)',
-                                '&:hover': {
-                                  bgcolor: isPrivate ? 'rgba(237, 108, 2, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-                                }
-                              }}
-                            >
-                              {isPrivate ? <VisibilityOffIcon sx={{ fontSize: 18, color: '#ed6c02' }} /> : <VisibilityIcon sx={{ fontSize: 18, color: '#2e7d32' }} />}
-                            </IconButton>
-                          </Tooltip>
-
-                          <Tooltip title={isCurrentlyPlaying ? "Pause Preview" : "Play Preview"}>
-                            <IconButton 
-                              onClick={() => playSongPreview(song._id, song.title)}
-                              color="primary"
-                              sx={{ 
-                                bgcolor: isCurrentlyPlaying ? 'rgba(108, 99, 255, 0.2)' : 'rgba(108, 99, 255, 0.08)',
-                                '&:hover': { bgcolor: 'rgba(108, 99, 255, 0.25)' }
-                              }}
-                            >
-                              {isCurrentlyPlaying ? <PauseIcon sx={{ fontSize: 18 }} /> : <PlayIcon sx={{ fontSize: 18 }} />}
-                            </IconButton>
-                          </Tooltip>
-                        </Stack>
-                      }
-                    >
-                      <ListItemAvatar>
-                        <Avatar 
-                          src={song.imageUrl} 
-                          variant="rounded"
-                          sx={{ 
-                            bgcolor: theme.palette.secondary.main, 
-                            width: 46, 
-                            height: 46, 
-                            borderRadius: 2.5,
-                            boxShadow: '0 4px 10px rgba(0, 188, 212, 0.15)'
-                          }}
-                        >
-                          <MusicNoteIcon />
-                        </Avatar>
-                      </ListItemAvatar>
-                      <ListItemText
-                        sx={{ ml: 1, pr: 10 }}
-                        primary={
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5, flexWrap: 'wrap' }}>
-                            <Typography fontWeight={750} noWrap sx={{ maxWidth: '120px', fontSize: 14.5 }}>
-                              {song.title}
-                            </Typography>
-                            <Chip
-                              label={isPrivate ? "Private" : "Public"}
-                              size="small"
-                              sx={{
-                                height: 16,
-                                fontSize: '0.6rem',
-                                fontWeight: 800,
-                                bgcolor: isPrivate ? 'rgba(237, 108, 2, 0.12)' : 'rgba(46, 125, 50, 0.12)',
-                                color: isPrivate ? '#ed6c02' : '#2e7d32',
-                              }}
-                            />
-                            {isCurrentlyPlaying && (
-                              <Typography variant="caption" color="primary.main" fontWeight={800} sx={{ fontSize: '10px', animation: 'blink 1s infinite' }}>
-                                ● PREVIEWING
+                            {(acc.name || acc.email || 'U').charAt(0).toUpperCase()}
+                          </Avatar>
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Stack direction="row" spacing={1} alignItems="center">
+                              <Typography variant="body2" fontWeight={700} noWrap>
+                                {acc.name || 'Chưa đặt tên'}
                               </Typography>
-                            )}
+                              <Chip
+                                size="small"
+                                label={String(acc.role || 'user').toUpperCase()}
+                                sx={{
+                                  height: 19,
+                                  fontSize: 10,
+                                  fontWeight: 800,
+                                  bgcolor: isArtist ? alpha('#00bcd4', 0.14) : alpha('#6c63ff', 0.14),
+                                  color: isArtist ? '#00bcd4' : '#6c63ff',
+                                }}
+                              />
+                            </Stack>
+                            <Typography variant="caption" color="text.secondary" noWrap display="block">
+                              {acc.email} · {timeAgo(acc.createdAt)}
+                            </Typography>
                           </Box>
-                        }
-                        secondary={
-                          <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: '180px', fontSize: 13 }}>
-                            {song.artist || 'Artist'} • {timeAgo(song.createdAt)}
-                          </Typography>
-                        }
-                      />
-                    </ListItem>
-                  );
-                })}
-              </List>
-            )}
-          </Paper>
+                        </Stack>
+                        <ArrowForwardIcon fontSize="small" sx={{ color: 'text.disabled', fontSize: 16 }} />
+                      </Box>
+                    );
+                  })}
+                </Stack>
+              )}
+            </Paper>
+          </Grid>
         </Grid>
-      </Grid>
+      </Stack>
+
+      <BatchSongUploadDialog
+        open={batchOpen}
+        onClose={() => setBatchOpen(false)}
+        artistOptions={artistOptions}
+        topicOptions={topicOptions}
+        onSuccess={() => {
+          fetchDashboardData();
+          loadBatchOptions();
+        }}
+      />
     </Layout>
   );
 }

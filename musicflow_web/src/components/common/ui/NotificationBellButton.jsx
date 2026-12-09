@@ -1,11 +1,14 @@
 import React, { forwardRef } from 'react';
 import { useTheme } from '@mui/material/styles';
+import { useLanguage } from '../../../context/LanguageContext';
 import '../css/NotificationBellButton.css';
 
 const NotificationBellButton = forwardRef(function NotificationBellButton(
-  { onClick, hasUnread = false, unreadCount = 0, className = '', title = 'Thông báo' },
+  { onClick, hasUnread = false, unreadCount = 0, className = '', title: titleProp },
   ref
 ) {
+  const { t } = useLanguage();
+  const title = titleProp ?? t('notifications.title', 'Thông báo');
   const theme = useTheme();
   const isLight = theme.palette.mode === 'light';
   const showUnread = hasUnread || unreadCount > 0;

@@ -11,25 +11,27 @@ import {
   GitHub as GitHubIcon,
   Email as EmailIcon,
 } from '@mui/icons-material';
+import { useLanguage } from '../../../context/LanguageContext';
 
 function ClientFooter() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
   const discoverLinks = [
-    { label: 'Trang Chủ', path: '/' },
-    { label: 'Khám Phá Âm Nhạc', path: '/discover' },
-    { label: 'Chủ Đề & Thể Loại', path: '/genres' },
-    { label: 'Bảng Xếp Hạng Thịnh Hành', path: '/rankings' },
+    { label: t('nav.home', 'Trang Chủ'), path: '/' },
+    { label: t('footer.discoverMusic', 'Khám Phá Âm Nhạc'), path: '/discover' },
+    { label: t('nav.genres', 'Chủ Đề & Thể Loại'), path: '/genres' },
+    { label: t('footer.trendingCharts', 'Bảng Xếp Hạng Thịnh Hành'), path: '/rankings' },
     { label: 'AI Mood DJ Generator', path: '/ai-mood' },
   ];
 
   const artistLinks = [
     { label: 'Artist Studio', path: '/artistlogin' },
-    { label: 'Đăng Ký Nghệ Sĩ', path: '/artist/register' },
-    { label: 'Gói Hội Viên Premium', path: '/premium' },
-    { label: 'Thư Viện & Yêu Thích', path: '/library' },
+    { label: t('footer.artistRegister', 'Đăng Ký Nghệ Sĩ'), path: '/artist/register' },
+    { label: t('footer.premiumMembership', 'Gói Hội Viên Premium'), path: '/premium' },
+    { label: t('footer.libraryFavorites', 'Thư Viện & Yêu Thích'), path: '/library' },
   ];
 
   return (
@@ -127,11 +129,11 @@ function ClientFooter() {
               fontWeight: 500,
             }}
           >
-            Không gian âm nhạc trực tuyến kết hợp AI DJ thông minh. Khám phá những giai điệu yêu thích, cập nhật xu hướng và tận hưởng danh sách phát được cá nhân hóa theo từng cảm xúc của bạn.
+            {t('footer.mission', 'Không gian âm nhạc trực tuyến kết hợp AI DJ thông minh. Khám phá những giai điệu yêu thích, cập nhật xu hướng và tận hưởng danh sách phát được cá nhân hóa theo từng cảm xúc của bạn.')}
           </Typography>
 
           <Stack direction="row" spacing={1.25} alignItems="center">
-            <Tooltip title="Theo dõi trên Facebook" arrow placement="top">
+            <Tooltip title={t('footer.followFacebook', 'Theo dõi trên Facebook')} arrow placement="top">
               <IconButton
                 component="a"
                 href="https://facebook.com"
@@ -150,7 +152,7 @@ function ClientFooter() {
               </IconButton>
             </Tooltip>
 
-            <Tooltip title="Xem kênh YouTube" arrow placement="top">
+            <Tooltip title={t('footer.watchYoutube', 'Xem kênh YouTube')} arrow placement="top">
               <IconButton
                 component="a"
                 href="https://youtube.com"
@@ -169,7 +171,7 @@ function ClientFooter() {
               </IconButton>
             </Tooltip>
 
-            <Tooltip title="Mã nguồn trên GitHub" arrow placement="top">
+            <Tooltip title={t('footer.viewGithub', 'Mã nguồn trên GitHub')} arrow placement="top">
               <IconButton
                 component="a"
                 href="https://github.com/hongphuc2004/Music_Flow"
@@ -188,7 +190,7 @@ function ClientFooter() {
               </IconButton>
             </Tooltip>
 
-            <Tooltip title="Gửi Email trực tiếp: hongphucc0703@gmail.com" arrow placement="top">
+            <Tooltip title={t('footer.sendEmail', 'Gửi Email trực tiếp: hongphucc0703@gmail.com')} arrow placement="top">
               <IconButton
                 component="a"
                 href="https://mail.google.com/mail/?view=cm&fs=1&to=hongphucc0703@gmail.com&su=[MusicFlow]%20Liên%20hệ%20&%20Hỗ%20trợ"
@@ -222,7 +224,7 @@ function ClientFooter() {
               mb: 2.5,
             }}
           >
-            Khám Phá
+            {t('nav.exploreGroup', 'Khám Phá')}
           </Typography>
           <Stack spacing={1.6}>
             {discoverLinks.map((item) => (
@@ -262,7 +264,7 @@ function ClientFooter() {
               mb: 2.5,
             }}
           >
-            Nghệ Sĩ & Dịch Vụ
+            {t('footer.artistsAndServices', 'Nghệ Sĩ & Dịch Vụ')}
           </Typography>
           <Stack spacing={1.6}>
             {artistLinks.map((item) => (
@@ -302,7 +304,7 @@ function ClientFooter() {
               mb: 2.5,
             }}
           >
-            Công Nghệ Nổi Bật
+            {t('footer.featuredTech', 'Công Nghệ Nổi Bật')}
           </Typography>
 
           <Stack spacing={2}>
@@ -330,7 +332,7 @@ function ClientFooter() {
                 </Typography>
               </Stack>
               <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: 12.5, mt: 0.5, lineHeight: 1.5 }}>
-                Gợi ý bài hát thông minh qua phân tích cảm xúc
+                {t('footer.aiMoodDesc', 'Gợi ý bài hát thông minh qua phân tích cảm xúc')}
               </Typography>
             </Box>
 
@@ -358,7 +360,7 @@ function ClientFooter() {
                 </Typography>
               </Stack>
               <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: 12.5, mt: 0.5, lineHeight: 1.5 }}>
-                Âm thanh Lossless 320kbps không quảng cáo
+                {t('footer.premiumDesc', 'Âm thanh Lossless 320kbps không quảng cáo')}
               </Typography>
             </Box>
           </Stack>
@@ -375,7 +377,7 @@ function ClientFooter() {
         alignItems="center"
       >
         <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600, fontSize: { xs: 13, sm: 14 }, textAlign: { xs: 'center', sm: 'left' } }}>
-          © {new Date().getFullYear()} MusicFlow. Nền tảng âm nhạc trực tuyến đa nền tảng.
+          © {new Date().getFullYear()} MusicFlow. {t('footer.copyright', 'Nền tảng âm nhạc trực tuyến đa nền tảng.')}
         </Typography>
 
         <Stack direction="row" spacing={1.5} alignItems="center">

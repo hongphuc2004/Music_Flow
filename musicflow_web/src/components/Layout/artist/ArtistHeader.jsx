@@ -40,6 +40,7 @@ import { logout } from '../../../services/api';
 import NotificationBellButton from '../../common/ui/NotificationBellButton';
 import NotificationPanel from '../../common/ui/NotificationPanel';
 import LanguageSelectButton from '../../common/ui/LanguageSelectButton';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const drawerWidth = 260;
 const collapsedDrawerWidth = 76;
@@ -47,6 +48,7 @@ const collapsedDrawerWidth = 76;
 function ArtistHeader({ title, desktopSidebarOpen = true }) {
   const navigate = useNavigate();
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
   const colorMode = useContext(ColorModeContext);
   const [anchorEl, setAnchorEl] = useState(null);
   const [artistName, setArtistName] = useState(localStorage.getItem('artistName') || 'Artist');
@@ -185,7 +187,7 @@ function ArtistHeader({ title, desktopSidebarOpen = true }) {
           <LanguageSelectButton />
 
           {/* Chế độ Sáng / Tối */}
-          <Tooltip title={colorMode.mode === 'dark' ? 'Bật chế độ sáng' : 'Bật chế độ tối'}>
+          <Tooltip title={colorMode.mode === 'dark' ? t('header.lightMode', 'Bật chế độ sáng') : t('header.darkMode', 'Bật chế độ tối')}>
             <IconButton onClick={colorMode.toggleColorMode} color="inherit" sx={{ p: 1 }}>
               {colorMode.mode === 'dark' ? <LightModeIcon sx={{ color: '#fbbf24' }} /> : <DarkModeIcon />}
             </IconButton>
@@ -196,7 +198,7 @@ function ArtistHeader({ title, desktopSidebarOpen = true }) {
             onClick={handleNotiOpen}
             hasUnread={unreadCount > 0}
             unreadCount={unreadCount}
-            title="Thông báo Studio"
+            title={t('artist.studioNotifications', 'Thông báo Studio')}
           />
 
           {/* Popover danh sách thông báo */}
@@ -282,9 +284,9 @@ function ArtistHeader({ title, desktopSidebarOpen = true }) {
           </IconButton>
         </Stack>
         <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleClose}>
-          <MenuItem onClick={() => { handleClose(); navigate('/artist/profile'); }}>Profile</MenuItem>
+          <MenuItem onClick={() => { handleClose(); navigate('/artist/profile'); }}>{t('artist.profileMenu', 'Hồ sơ nghệ sĩ')}</MenuItem>
           <MenuItem onClick={() => { handleClose(); navigate('/artist/pro'); }}>Artist Studio Pro</MenuItem>
-          <MenuItem onClick={handleLogout}>Logout</MenuItem>
+          <MenuItem onClick={handleLogout}>{t('header.logout', 'Đăng Xuất')}</MenuItem>
         </Menu>
       </Toolbar>
     </AppBar>

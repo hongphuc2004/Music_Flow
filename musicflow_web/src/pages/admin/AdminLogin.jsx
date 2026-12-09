@@ -25,9 +25,11 @@ import {
 } from '@mui/icons-material';
 import { authApi } from '../../services/admin.service';
 import { setAccessToken } from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
 
 function AdminLogin() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -49,7 +51,7 @@ function AdminLogin() {
       const res = await authApi.login(formData);
       const { token, user } = res.data;
       if (user.role !== 'admin') {
-        setError('Bạn không có quyền truy cập admin!');
+        setError(t('adminPortal.login.noAdminAccess', 'Bạn không có quyền truy cập admin!'));
         setLoading(false);
         return;
       }
@@ -58,16 +60,16 @@ function AdminLogin() {
       navigate('/admin/dashboard');
 
     } catch (err) {
-      setError(err.response?.data?.message || 'Email hoặc mật khẩu không đúng');
+      setError(err.response?.data?.message || t('adminPortal.login.invalidCredentials', 'Email hoặc mật khẩu không đúng'));
     } finally {
       setLoading(false);
     }
   };
 
   const featureCards = [
-    { icon: <LibraryMusicOutlined />, label: 'Kho nhạc' },
-    { icon: <GraphicEqOutlined />, label: 'Thống kê' },
-    { icon: <AdminPanelSettingsOutlined />, label: 'Quyền admin' },
+    { icon: <LibraryMusicOutlined />, label: t('adminPortal.login.featureLibrary', 'Kho nhạc') },
+    { icon: <GraphicEqOutlined />, label: t('adminPortal.login.featureAnalytics', 'Thống kê') },
+    { icon: <AdminPanelSettingsOutlined />, label: t('adminPortal.login.featureAdminRole', 'Quyền admin') },
   ];
 
   const fieldSx = {
@@ -160,10 +162,10 @@ function AdminLogin() {
               mb: 2,
             }}
           >
-            Chào mừng trở lại.
+            {t('adminPortal.login.welcomeBack', 'Chào mừng trở lại.')}
           </Typography>
           <Typography sx={{ maxWidth: 470, color: 'rgba(255,255,255,0.72)', fontSize: 17, lineHeight: 1.7 }}>
-            Đăng nhập để quản lý tài khoản, bài hát, playlist và chủ đề trong một không gian điều hành riêng cho admin.
+            {t('adminPortal.login.workspaceDesc', 'Đăng nhập để quản lý tài khoản, bài hát, playlist và chủ đề trong một không gian điều hành riêng cho admin.')}
           </Typography>
 
           <Stack direction="row" spacing={2} sx={{ mt: 5 }}>
@@ -231,7 +233,7 @@ function AdminLogin() {
               MusicFlow Admin
             </Typography>
             <Typography sx={{ fontSize: 15.5, color: '#475569', textAlign: 'center' }}>
-              Đăng nhập vào bảng điều khiển quản trị
+              {t('adminPortal.login.subtitle', 'Đăng nhập vào bảng điều khiển quản trị')}
             </Typography>
           </Box>
 
@@ -260,7 +262,7 @@ function AdminLogin() {
             />
             <TextField
               fullWidth
-              label="Mật khẩu"
+              label={t('adminPortal.login.passwordLabel', 'Mật khẩu')}
               type={showPassword ? 'text' : 'password'}
               value={formData.password}
               onChange={handleChange('password')}
@@ -277,7 +279,7 @@ function AdminLogin() {
                     <IconButton
                       onClick={() => setShowPassword(!showPassword)}
                       edge="end"
-                      aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      aria-label={showPassword ? t('adminPortal.login.hidePassword', 'Ẩn mật khẩu') : t('adminPortal.login.showPassword', 'Hiện mật khẩu')}
                     >
                       {showPassword ? <VisibilityOff /> : <Visibility />}
                     </IconButton>
@@ -303,7 +305,7 @@ function AdminLogin() {
                 },
               }}
             >
-              {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+              {loading ? t('adminPortal.login.loggingIn', 'Đang đăng nhập...') : t('adminPortal.login.loginButton', 'Đăng nhập')}
             </Button>
           </form>
         </Paper>

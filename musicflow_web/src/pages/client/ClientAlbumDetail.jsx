@@ -58,7 +58,7 @@ function ClientAlbumDetail() {
         setAlbum(res.data?.data || null);
       } catch (err) {
         if (!active) return;
-        setError(err.response?.data?.message || 'Không thể tải thông tin album.');
+        setError(err.response?.data?.message || t('albums.loadAlbumError', 'Không thể tải thông tin album.'));
       } finally {
         if (active) setLoading(false);
       }
@@ -68,7 +68,7 @@ function ClientAlbumDetail() {
     return () => {
       active = false;
     };
-  }, [albumId]);
+  }, [albumId, t]);
 
   const songs = useMemo(() => album?.songs || [], [album]);
   const artists = album?.artists || [];

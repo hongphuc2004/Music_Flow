@@ -7,6 +7,7 @@ import api, { setAccessToken, clearApiCache, API_BASE_URL } from '../../../servi
 import { notifyClientSessionChanged } from '../../../hooks/useClientSession';
 import { clearArtistSession, syncArtistSession } from '../../../utils/artistSession';
 import useAppToast from '../../../components/common/js/useAppToast';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const SAVED_ACCOUNTS_KEY = 'musicflow_saved_accounts';
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
@@ -42,6 +43,7 @@ export function AccountSwitcherMenu({
   onLogout = () => {},
   onNavigate = () => {},
 }) {
+  const { t } = useLanguage();
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
@@ -130,7 +132,7 @@ export function AccountSwitcherMenu({
       name:
         userName ||
         (userRole === 'artist' ? localStorage.getItem('artistName') : localStorage.getItem('userName')) ||
-        (userRole === 'artist' ? 'Nghệ sĩ' : 'Listener'),
+        (userRole === 'artist' ? t('accountSwitcher.artistFallback', 'Nghệ sĩ') : 'Listener'),
       email: currentEmail,
       avatar:
         userAvatar ||
@@ -157,7 +159,7 @@ export function AccountSwitcherMenu({
     } catch {
       // ignore
     }
-  }, [userName, userEmail, userAvatar, userRole]);
+  }, [userName, userEmail, userAvatar, userRole, t]);
 
   // Highlight bar tracking
   const handleItemHover = (e) => {
@@ -187,14 +189,17 @@ export function AccountSwitcherMenu({
   // Re-authenticate specific Google account if token/session is expired
   const reAuthViaGoogle = (targetAcc) => {
     if (!GOOGLE_CLIENT_ID) {
-      alert('Chưa cấu hình Google Client ID.');
+      showToast({ severity: 'error', message: t('accountSwitcher.googleClientIdMissing', 'Chưa cấu hình Google Client ID.') });
       setSwitchingTarget(null);
       return;
     }
 
     const runOAuth = () => {
       if (!window.google?.accounts?.oauth2) {
-        alert(`Phiên đăng nhập của tài khoản ${targetAcc.email} đã hết hạn. Vui lòng đăng nhập lại Google.`);
+        showToast({
+          severity: 'warning',
+          message: t('accountSwitcher.sessionExpiredReauth', { defaultValue: 'Phiên đăng nhập của tài khoản {{email}} đã hết hạn. Vui lòng đăng nhập lại Google.', email: targetAcc.email }),
+        });
         setSwitchingTarget(null);
         return;
       }
@@ -262,7 +267,7 @@ export function AccountSwitcherMenu({
                 }
               }, 700);
             } catch (e) {
-              alert(e.response?.data?.message || 'Đăng nhập Google thất bại');
+              showToast({ severity: 'error', message: e.response?.data?.message || t('accountSwitcher.googleLoginFailed', 'Đăng nhập Google thất bại') });
               setSwitchingTarget(null);
             }
           } else {
@@ -299,8 +304,8 @@ export function AccountSwitcherMenu({
     if (acc.authProvider !== 'google') {
       showToast({
         severity: 'warning',
-        title: 'Không hỗ trợ chuyển nhanh',
-        message: 'Chỉ tài khoản đăng nhập bằng Google mới hỗ trợ chuyển đổi nhanh.',
+        title: t('accountSwitcher.quickSwitchUnsupportedTitle', 'Không hỗ trợ chuyển nhanh'),
+        message: t('accountSwitcher.quickSwitchUnsupportedMsg', 'Chỉ tài khoản đăng nhập bằng Google mới hỗ trợ chuyển đổi nhanh.'),
       });
       handleRemoveAccount(null, acc);
       return;
@@ -427,20 +432,20 @@ export function AccountSwitcherMenu({
     if (savedAccounts.length >= MAX_SAVED_ACCOUNTS) {
       showToast({
         severity: 'warning',
-        title: 'Giới hạn tài khoản',
-        message: 'Bạn chỉ được lưu tối đa 4 tài khoản. Vui lòng xóa bớt tài khoản để tiếp tục đăng nhập tài khoản khác.',
+        title: t('accountSwitcher.accountLimitTitle', 'Giới hạn tài khoản'),
+        message: t('accountSwitcher.accountLimitMsg', 'Bạn chỉ được lưu tối đa 4 tài khoản. Vui lòng xóa bớt tài khoản để tiếp tục đăng nhập tài khoản khác.'),
       });
       return;
     }
 
     if (!GOOGLE_CLIENT_ID) {
-      alert('Chưa cấu hình Google Client ID.');
+      showToast({ severity: 'error', message: t('accountSwitcher.googleClientIdMissing', 'Chưa cấu hình Google Client ID.') });
       return;
     }
 
     const startOAuth = () => {
       if (!window.google?.accounts?.oauth2) {
-        alert('Google OAuth SDK chưa sẵn sàng. Vui lòng thử lại sau.');
+        showToast({ severity: 'warning', message: t('accountSwitcher.googleSdkNotReady', 'Google OAuth SDK chưa sẵn sàng. Vui lòng thử lại sau.') });
         return;
       }
 
@@ -475,8 +480,8 @@ export function AccountSwitcherMenu({
               if (existing.length >= MAX_SAVED_ACCOUNTS) {
                 showToast({
                   severity: 'warning',
-                  title: 'Giới hạn tài khoản',
-                  message: 'Bạn chỉ được lưu tối đa 4 tài khoản. Vui lòng xóa bớt tài khoản để tiếp tục đăng nhập tài khoản khác.',
+                  title: t('accountSwitcher.accountLimitTitle', 'Giới hạn tài khoản'),
+                  message: t('accountSwitcher.accountLimitMsg', 'Bạn chỉ được lưu tối đa 4 tài khoản. Vui lòng xóa bớt tài khoản để tiếp tục đăng nhập tài khoản khác.'),
                 });
                 return;
               }
@@ -517,7 +522,10 @@ export function AccountSwitcherMenu({
                 }
               }, 700);
             } catch (err) {
-              alert(err.response?.data?.error || err.response?.data?.message || 'Đăng nhập Google thất bại');
+              showToast({
+                severity: 'error',
+                message: err.response?.data?.error || err.response?.data?.message || t('accountSwitcher.googleLoginFailed', 'Đăng nhập Google thất bại'),
+              });
             } finally {
               setGoogleLoading(false);
             }
@@ -595,14 +603,14 @@ export function AccountSwitcherMenu({
 
   const roleLabel =
     userRole === 'artist'
-      ? 'Nghệ sĩ'
+      ? t('accountSwitcher.roleArtist', 'Nghệ sĩ')
       : userRole === 'admin'
-      ? 'Quản trị viên'
-      : 'Người nghe';
+      ? t('accountSwitcher.roleAdmin', 'Quản trị viên')
+      : t('accountSwitcher.roleListener', 'Người nghe');
 
   // Active account information for display
   const activeAccount = savedAccounts.find((a) => a.email === activeEmail) || {
-    name: userName || (userRole === 'artist' ? 'Nghệ sĩ' : 'Listener'),
+    name: userName || (userRole === 'artist' ? t('accountSwitcher.artistFallback', 'Nghệ sĩ') : 'Listener'),
     email: activeEmail,
     avatar: userAvatar,
     gradient: GRADIENTS[0],
@@ -952,7 +960,7 @@ export function AccountSwitcherMenu({
             ref={menuRef}
             className="u037-menu"
             role="menu"
-            aria-label="Menu chuyển đổi tài khoản"
+            aria-label={t('accountSwitcher.menuAria', 'Menu chuyển đổi tài khoản')}
             style={{
               position: 'fixed',
               left: `${menuPos.left}px`,
@@ -961,7 +969,7 @@ export function AccountSwitcherMenu({
             }}
             onMouseLeave={handleMenuMouseLeave}
           >
-            <p className="u037-sec">{userRole === 'artist' ? 'Tài khoản Nghệ sĩ' : 'Tài khoản nghe nhạc'}</p>
+            <p className="u037-sec">{userRole === 'artist' ? t('accountSwitcher.sectionArtist', 'Tài khoản Nghệ sĩ') : t('accountSwitcher.sectionListener', 'Tài khoản nghe nhạc')}</p>
             <ul className="u037-list">
               <li className="u037-hl" role="presentation" />
               
@@ -1015,7 +1023,7 @@ export function AccountSwitcherMenu({
                           className="u037-rm"
                           role="button"
                           tabIndex={0}
-                          title="Xóa tài khoản khỏi danh sách lưu"
+                          title={t('accountSwitcher.removeAccount', 'Xóa tài khoản khỏi danh sách lưu')}
                           onClick={(e) => handleRemoveAccount(e, acc)}
                         >
                           <svg viewBox="0 0 18 18" width="13" height="13" stroke="currentColor" fill="none" strokeWidth="2">
@@ -1051,7 +1059,7 @@ export function AccountSwitcherMenu({
                     </svg>
                   </span>
                   <span style={{ color: 'var(--ux-accent)', fontWeight: 700, fontSize: 12.5 }}>
-                    {googleLoading ? 'Đang kết nối Google...' : '+ Thêm tài khoản Google'}
+                    {googleLoading ? t('accountSwitcher.connectingGoogle', 'Đang kết nối Google...') : t('accountSwitcher.addGoogleAccount', '+ Thêm tài khoản Google')}
                   </span>
                 </button>
               </li>
@@ -1083,7 +1091,7 @@ export function AccountSwitcherMenu({
                       <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.6 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 14H3.5a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 7.6l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.6V3.5a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.6 1.6 0 0 0 20.4 10h.1a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1 1z" />
                     </svg>
                   </span>
-                  <span>Cài đặt & Hồ sơ</span>
+                  <span>{t('accountSwitcher.settingsAndProfile', 'Cài đặt & Hồ sơ')}</span>
                   <span className="u037-kbd">⌘ P</span>
                 </button>
               </li>
@@ -1108,7 +1116,7 @@ export function AccountSwitcherMenu({
                       <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                     </svg>
                   </span>
-                  <span>Gói hội viên Pro</span>
+                  <span>{t('accountSwitcher.proMembership', 'Gói hội viên Pro')}</span>
                 </button>
               </li>
 
@@ -1145,7 +1153,7 @@ export function AccountSwitcherMenu({
                       )}
                     </svg>
                   </span>
-                  <span>{userRole === 'artist' ? 'Không gian nghe nhạc' : 'Không gian Artist Studio'}</span>
+                  <span>{userRole === 'artist' ? t('accountSwitcher.listenerSpace', 'Không gian nghe nhạc') : t('accountSwitcher.artistStudioSpace', 'Không gian Artist Studio')}</span>
                 </button>
               </li>
 
@@ -1170,7 +1178,7 @@ export function AccountSwitcherMenu({
                       <rect x="5" y="11" width="14" height="9" rx="2.5" />
                     </svg>
                   </span>
-                  <span>Bảo mật & Đăng nhập</span>
+                  <span>{t('accountSwitcher.securityAndLogin', 'Bảo mật & Đăng nhập')}</span>
                 </button>
               </li>
 
@@ -1194,7 +1202,7 @@ export function AccountSwitcherMenu({
                       <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10" />
                     </svg>
                   </span>
-                  <span>Đăng xuất</span>
+                  <span>{t('accountSwitcher.logout', 'Đăng xuất')}</span>
                 </button>
               </li>
             </ul>
@@ -1277,7 +1285,7 @@ export function AccountSwitcherMenu({
               marginBottom: 6,
             }}
           >
-            Đang chuyển đổi tài khoản...
+            {t('accountSwitcher.switchingAccount', 'Đang chuyển đổi tài khoản...')}
           </div>
 
           <div
@@ -1337,7 +1345,7 @@ export function AccountSwitcherMenu({
         type="button"
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        aria-label={`Tài khoản: ${activeAccount.name}, email: ${activeAccount.email}`}
+        aria-label={t('accountSwitcher.chipAria', { defaultValue: 'Tài khoản: {{name}}, email: {{email}}', name: activeAccount.name, email: activeAccount.email })}
         onClick={() => setIsOpen((prev) => !prev)}
         onKeyDown={handleChipKeyDown}
       >
@@ -1368,7 +1376,7 @@ export function AccountSwitcherMenu({
                 title={activeAccount.email || roleLabel}
                 style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
               >
-                {userRole === 'artist' ? 'Nghệ sĩ' : (activeAccount.email || 'Người nghe')}
+                {userRole === 'artist' ? t('accountSwitcher.roleArtist', 'Nghệ sĩ') : (activeAccount.email || t('accountSwitcher.roleListener', 'Người nghe'))}
               </small>
             </div>
             <svg className="u037-car" viewBox="0 0 20 20" aria-hidden="true">

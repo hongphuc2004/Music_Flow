@@ -49,6 +49,7 @@ import { Layout } from '../../components/Layout';
 import { adminPremiumApi } from '../../services/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
+import { useLanguage } from '../../context/LanguageContext';
 
 const emptyPlanForm = {
   name: '',
@@ -60,6 +61,7 @@ const emptyPlanForm = {
 
 function Premium() {
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState(0);
   const [loadingStats, setLoadingStats] = useState(true);
   const [stats, setStats] = useState({
@@ -116,13 +118,13 @@ function Premium() {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lỗi tải thống kê',
-        message: err.response?.data?.message || 'Không thể tải thống kê Premium.',
+        title: t('adminPortal.premium.statsErrorTitle', 'Lỗi tải thống kê'),
+        message: err.response?.data?.message || t('adminPortal.premium.statsErrorMsg', 'Không thể tải thống kê Premium.'),
       });
     } finally {
       setLoadingStats(false);
     }
-  }, [showToast]);
+  }, [showToast, t]);
 
   // Fetch Plans
   const fetchPlans = useCallback(async (showSkeleton = true) => {
@@ -133,13 +135,13 @@ function Premium() {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lỗi tải gói cước',
-        message: err.response?.data?.message || 'Không thể tải danh sách gói cước.',
+        title: t('adminPortal.premium.plansErrorTitle', 'Lỗi tải gói cước'),
+        message: err.response?.data?.message || t('adminPortal.premium.plansErrorMsg', 'Không thể tải danh sách gói cước.'),
       });
     } finally {
       if (showSkeleton) setLoadingPlans(false);
     }
-  }, [showToast]);
+  }, [showToast, t]);
 
   // Fetch Transactions
   const fetchTransactions = useCallback(async () => {
@@ -157,13 +159,13 @@ function Premium() {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lỗi tải giao dịch',
-        message: err.response?.data?.message || 'Không thể tải danh sách giao dịch.',
+        title: t('adminPortal.premium.txErrorTitle', 'Lỗi tải giao dịch'),
+        message: err.response?.data?.message || t('adminPortal.premium.txErrorMsg', 'Không thể tải danh sách giao dịch.'),
       });
     } finally {
       setLoadingTxs(false);
     }
-  }, [txPage, txRowsPerPage, txSearch, txStatus, showToast]);
+  }, [txPage, txRowsPerPage, txSearch, txStatus, showToast, t]);
 
   // Fetch Subscriptions
   const fetchSubscriptions = useCallback(async () => {
@@ -181,13 +183,13 @@ function Premium() {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lỗi tải Subscriptions',
-        message: err.response?.data?.message || 'Không thể tải danh sách đăng ký.',
+        title: t('adminPortal.premium.subsErrorTitle', 'Lỗi tải Subscriptions'),
+        message: err.response?.data?.message || t('adminPortal.premium.subsErrorMsg', 'Không thể tải danh sách đăng ký.'),
       });
     } finally {
       setLoadingSubs(false);
     }
-  }, [subPage, subRowsPerPage, subSearch, subStatus, showToast]);
+  }, [subPage, subRowsPerPage, subSearch, subStatus, showToast, t]);
 
   // Initial Load
   useEffect(() => {
@@ -233,7 +235,7 @@ function Premium() {
   const handleSubmitPlan = async (e) => {
     e.preventDefault();
     if (!planForm.name || !planForm.price || !planForm.durationInDays) {
-      showToast({ severity: 'warning', message: 'Vui lòng điền đầy đủ các thông tin bắt buộc.' });
+      showToast({ severity: 'warning', message: t('adminPortal.premium.missingPlanFields', 'Vui lòng điền đầy đủ các thông tin bắt buộc.') });
       return;
     }
 
@@ -247,10 +249,10 @@ function Premium() {
 
       if (editingPlanId) {
         await adminPremiumApi.updatePlan(editingPlanId, payload);
-        showToast({ severity: 'success', message: 'Cập nhật gói cước thành công.' });
+        showToast({ severity: 'success', message: t('adminPortal.premium.planUpdated', 'Cập nhật gói cước thành công.') });
       } else {
         await adminPremiumApi.createPlan(payload);
-        showToast({ severity: 'success', message: 'Tạo gói cước mới thành công.' });
+        showToast({ severity: 'success', message: t('adminPortal.premium.planCreated', 'Tạo gói cước mới thành công.') });
       }
 
       setPlanDialogOpen(false);
@@ -259,8 +261,8 @@ function Premium() {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Thao tác thất bại',
-        message: err.response?.data?.message || 'Có lỗi xảy ra khi lưu gói cước.',
+        title: t('adminPortal.premium.actionFailedTitle', 'Thao tác thất bại'),
+        message: err.response?.data?.message || t('adminPortal.premium.planSaveError', 'Có lỗi xảy ra khi lưu gói cước.'),
       });
     } finally {
       setSubmittingPlan(false);
@@ -282,8 +284,8 @@ function Premium() {
       const res = await adminPremiumApi.deletePlan(deletedId);
       showToast({
         severity: 'success',
-        title: 'Thành công',
-        message: res.data?.message || 'Đã xóa gói cước.',
+        title: t('adminPortal.premium.successTitle', 'Thành công'),
+        message: res.data?.message || t('adminPortal.premium.planDeleted', 'Đã xóa gói cước.'),
       });
       setDeleteDialogOpen(false);
       setSelectedPlan(null);
@@ -292,8 +294,8 @@ function Premium() {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Xóa thất bại',
-        message: err.response?.data?.message || 'Có lỗi xảy ra khi xóa gói cước.',
+        title: t('adminPortal.premium.deleteFailedTitle', 'Xóa thất bại'),
+        message: err.response?.data?.message || t('adminPortal.premium.planDeleteError', 'Có lỗi xảy ra khi xóa gói cước.'),
       });
     } finally {
       setDeletingPlan(false);
@@ -336,13 +338,13 @@ function Premium() {
   const getTxStatusChip = (status) => {
     switch (status) {
       case 'success':
-        return <Chip icon={<SuccessIcon />} label="Thành công" color="success" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
+        return <Chip icon={<SuccessIcon />} label={t('adminPortal.premium.statusSuccess', 'Thành công')} color="success" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
       case 'pending':
-        return <Chip icon={<PendingIcon />} label="Chờ duyệt" color="warning" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
+        return <Chip icon={<PendingIcon />} label={t('adminPortal.premium.statusPendingReview', 'Chờ duyệt')} color="warning" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
       case 'failed':
-        return <Chip icon={<ErrorIcon />} label="Lỗi" color="error" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
+        return <Chip icon={<ErrorIcon />} label={t('adminPortal.premium.statusFailed', 'Lỗi')} color="error" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
       case 'cancelled':
-        return <Chip icon={<CancelledIcon />} label="Đã hủy" color="default" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
+        return <Chip icon={<CancelledIcon />} label={t('adminPortal.premium.statusCancelled', 'Đã hủy')} color="default" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
       default:
         return <Chip label={status} size="small" />;
     }
@@ -352,26 +354,26 @@ function Premium() {
   const getSubStatusChip = (status, endDate) => {
     const isExpired = endDate && new Date(endDate) < new Date();
     if (status === 'active' && !isExpired) {
-      return <Chip icon={<SuccessIcon />} label="Đang hoạt động" color="success" size="small" sx={{ fontWeight: 700 }} />;
+      return <Chip icon={<SuccessIcon />} label={t('adminPortal.premium.statusActive', 'Đang hoạt động')} color="success" size="small" sx={{ fontWeight: 700 }} />;
     }
     if (status === 'expired' || isExpired) {
-      return <Chip icon={<ErrorIcon />} label="Hết hạn" color="error" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
+      return <Chip icon={<ErrorIcon />} label={t('adminPortal.premium.statusExpired', 'Hết hạn')} color="error" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
     }
     if (status === 'cancelled') {
-      return <Chip icon={<CancelledIcon />} label="Đã huỷ" color="default" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
+      return <Chip icon={<CancelledIcon />} label={t('adminPortal.premium.statusCancelled', 'Đã huỷ')} color="default" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
     }
-    return <Chip icon={<PendingIcon />} label="Chờ kích hoạt" color="warning" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
+    return <Chip icon={<PendingIcon />} label={t('adminPortal.premium.statusPendingActivate', 'Chờ kích hoạt')} color="warning" size="small" variant="outlined" sx={{ fontWeight: 700 }} />;
   };
 
   return (
-    <Layout title="Quản lý Premium & Plans">
+    <Layout title={t('adminPortal.premium.layoutTitle', 'Quản lý Premium & Plans')}>
       <Stack spacing={4}>
         {/* Header toolbar */}
         <Stack direction="row" justifyContent="space-between" alignItems="center">
           <Typography variant="h5" fontWeight={900} sx={{ letterSpacing: '-0.5px' }}>
-            Bảng điều khiển Premium
+            {t('adminPortal.premium.dashboardTitle', 'Bảng điều khiển Premium')}
           </Typography>
-          <Tooltip title="Tải lại dữ liệu">
+          <Tooltip title={t('adminPortal.premium.reloadTooltip', 'Tải lại dữ liệu')}>
             <IconButton onClick={refreshActiveTab} sx={{ bgcolor: 'action.hover' }}>
               <RefreshIcon />
             </IconButton>
@@ -394,7 +396,7 @@ function Premium() {
                   </Box>
                   <Box>
                     <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                      TỔNG DOANH THU (SUCCESS)
+                      {t('adminPortal.premium.statTotalRevenue', 'TỔNG DOANH THU (SUCCESS)')}
                     </Typography>
                     <Typography variant="h5" fontWeight={900} color="#6c63ff" sx={{ mt: 0.5 }}>
                       {stats.totalRevenue.toLocaleString('vi-VN')} đ
@@ -413,7 +415,7 @@ function Premium() {
                   </Box>
                   <Box>
                     <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                      PREMIUM USERS HOẠT ĐỘNG
+                      {t('adminPortal.premium.statActiveUsers', 'PREMIUM USERS HOẠT ĐỘNG')}
                     </Typography>
                     <Typography variant="h5" fontWeight={900} color="#22c55e" sx={{ mt: 0.5 }}>
                       {stats.activePremiumUsers} users
@@ -432,10 +434,10 @@ function Premium() {
                   </Box>
                   <Box>
                     <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                      GIAO DỊCH THÀNH CÔNG
+                      {t('adminPortal.premium.statSuccessTx', 'GIAO DỊCH THÀNH CÔNG')}
                     </Typography>
                     <Typography variant="h5" fontWeight={900} sx={{ mt: 0.5 }}>
-                      {stats.successCount} / {stats.successCount + stats.failedCount + stats.pendingCount + stats.cancelledCount} gd
+                      {stats.successCount} / {stats.successCount + stats.failedCount + stats.pendingCount + stats.cancelledCount} {t('adminPortal.premium.txUnit', 'gd')}
                     </Typography>
                   </Box>
                 </CardContent>
@@ -451,10 +453,10 @@ function Premium() {
                   </Box>
                   <Box>
                     <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                      GIAO DỊCH ĐANG CHỜ (PENDING)
+                      {t('adminPortal.premium.statPendingTx', 'GIAO DỊCH ĐANG CHỜ (PENDING)')}
                     </Typography>
                     <Typography variant="h5" fontWeight={900} color="#f59e0b" sx={{ mt: 0.5 }}>
-                      {stats.pendingCount} gd
+                      {stats.pendingCount} {t('adminPortal.premium.txUnit', 'gd')}
                     </Typography>
                   </Box>
                 </CardContent>
@@ -477,9 +479,9 @@ function Premium() {
               '& .MuiTab-root': { fontWeight: 800, py: 2 },
             }}
           >
-            <Tab label="Quản lý Gói cước (Plans)" />
-            <Tab label="Lịch sử Giao dịch (Transactions)" />
-            <Tab label="Lịch sử Subscription (Subscriptions)" />
+            <Tab label={t('adminPortal.premium.tabPlans', 'Quản lý Gói cước (Plans)')} />
+            <Tab label={t('adminPortal.premium.tabTransactions', 'Lịch sử Giao dịch (Transactions)')} />
+            <Tab label={t('adminPortal.premium.tabSubscriptions', 'Lịch sử Subscription (Subscriptions)')} />
           </Tabs>
 
           <Box sx={{ p: 3 }}>
@@ -488,7 +490,7 @@ function Premium() {
               <Stack spacing={3}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Typography variant="h6" fontWeight={800}>
-                    Danh sách gói cước (Plans)
+                    {t('adminPortal.premium.plansListTitle', 'Danh sách gói cước (Plans)')}
                   </Typography>
                   <Button
                     variant="contained"
@@ -501,7 +503,7 @@ function Premium() {
                       px: 3,
                     }}
                   >
-                    Thêm gói cước mới
+                    {t('adminPortal.premium.addPlanBtn', 'Thêm gói cước mới')}
                   </Button>
                 </Stack>
 
@@ -511,19 +513,19 @@ function Premium() {
                   </Box>
                 ) : plans.length === 0 ? (
                   <Alert severity="info" sx={{ borderRadius: 1.5 }}>
-                    Chưa cấu hình gói cước Premium nào trong hệ thống.
+                    {t('adminPortal.premium.noPlansAlert', 'Chưa cấu hình gói cước Premium nào trong hệ thống.')}
                   </Alert>
                 ) : (
                   <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5 }}>
                     <Table>
                       <TableHead sx={{ bgcolor: 'action.hover' }}>
                         <TableRow>
-                          <TableCell sx={{ fontWeight: 800 }}>Tên Gói</TableCell>
-                          <TableCell sx={{ fontWeight: 800 }}>Giá Tiền</TableCell>
-                          <TableCell sx={{ fontWeight: 800 }}>Thời hạn (Ngày)</TableCell>
-                          <TableCell sx={{ fontWeight: 800 }}>Mô tả</TableCell>
-                          <TableCell sx={{ fontWeight: 800 }}>Trạng thái</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 800 }}>Thao tác</TableCell>
+                          <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colPlanName', 'Tên Gói')}</TableCell>
+                          <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colPrice', 'Giá Tiền')}</TableCell>
+                          <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colDuration', 'Thời hạn (Ngày)')}</TableCell>
+                          <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colDesc', 'Mô tả')}</TableCell>
+                          <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colStatus', 'Trạng thái')}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colActions', 'Thao tác')}</TableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
@@ -531,25 +533,25 @@ function Premium() {
                           <TableRow key={plan._id} hover>
                             <TableCell sx={{ fontWeight: 700 }}>{plan.name}</TableCell>
                             <TableCell sx={{ fontWeight: 800, color: '#6c63ff' }}>{plan.price.toLocaleString('vi-VN')} đ</TableCell>
-                            <TableCell>{plan.durationInDays} ngày</TableCell>
+                            <TableCell>{plan.durationInDays} {t('adminPortal.premium.daysUnit', 'ngày')}</TableCell>
                             <TableCell sx={{ maxWidth: 300 }}>
                               <Typography variant="body2" noWrap>{plan.description}</Typography>
                             </TableCell>
                             <TableCell>
                               <Chip
-                                label={plan.isActive ? 'Đang hoạt động' : 'Tạm dừng'}
+                                label={plan.isActive ? t('adminPortal.premium.statusActive', 'Đang hoạt động') : t('adminPortal.premium.statusPaused', 'Tạm dừng')}
                                 color={plan.isActive ? 'success' : 'default'}
                                 size="small"
                                 sx={{ fontWeight: 700, borderRadius: 1 }}
                               />
                             </TableCell>
                             <TableCell align="right">
-                              <Tooltip title="Chỉnh sửa">
+                              <Tooltip title={t('adminPortal.premium.editTooltip', 'Chỉnh sửa')}>
                                 <IconButton onClick={() => handleOpenEditPlan(plan)} color="primary" size="small" sx={{ mr: 0.5 }}>
                                   <EditIcon fontSize="small" />
                                 </IconButton>
                               </Tooltip>
-                              <Tooltip title="Xóa/Tắt kích hoạt">
+                              <Tooltip title={t('adminPortal.premium.deleteDeactivateTooltip', 'Xóa/Tắt kích hoạt')}>
                                 <IconButton onClick={() => handleOpenDeletePlan(plan)} color="error" size="small">
                                   <DeleteIcon fontSize="small" />
                                 </IconButton>
@@ -572,7 +574,7 @@ function Premium() {
                   <Grid item xs={12} sm={6} md={7}>
                     <TextField
                       fullWidth
-                      placeholder="Tìm kiếm giao dịch theo Tên/Email khách hàng hoặc Mã Ref..."
+                      placeholder={t('adminPortal.premium.txSearchPlaceholder', 'Tìm kiếm giao dịch theo Tên/Email khách hàng hoặc Mã Ref...')}
                       value={txSearch}
                       onChange={handleTxSearchChange}
                       InputProps={{
@@ -589,18 +591,18 @@ function Premium() {
                     <TextField
                       select
                       fullWidth
-                      label="Trạng thái"
+                      label={t('adminPortal.premium.statusLabel', 'Trạng thái')}
                       value={txStatus}
                       onChange={(e) => handleTxStatusChange(e.target.value)}
                       SelectProps={{ native: true }}
                       InputLabelProps={{ shrink: true }}
                       sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
                     >
-                      <option value="">Tất cả trạng thái</option>
-                      <option value="success">Thành công</option>
-                      <option value="pending">Đang chờ</option>
-                      <option value="failed">Lỗi</option>
-                      <option value="cancelled">Đã hủy</option>
+                      <option value="">{t('adminPortal.premium.allStatuses', 'Tất cả trạng thái')}</option>
+                      <option value="success">{t('adminPortal.premium.statusSuccess', 'Thành công')}</option>
+                      <option value="pending">{t('adminPortal.premium.statusPending', 'Đang chờ')}</option>
+                      <option value="failed">{t('adminPortal.premium.statusFailed', 'Lỗi')}</option>
+                      <option value="cancelled">{t('adminPortal.premium.statusCancelled', 'Đã hủy')}</option>
                     </TextField>
                   </Grid>
                   <Grid item xs={12} sm={3} md={2.5} align="right">
@@ -611,7 +613,7 @@ function Premium() {
                       fullWidth
                       sx={{ borderRadius: 1.5, py: 1.5 }}
                     >
-                      Tải lại gd
+                      {t('adminPortal.premium.reloadTxBtn', 'Tải lại gd')}
                     </Button>
                   </Grid>
                 </Grid>
@@ -622,7 +624,7 @@ function Premium() {
                   </Box>
                 ) : transactions.length === 0 ? (
                   <Alert severity="info" sx={{ borderRadius: 1.5 }}>
-                    Không tìm thấy giao dịch nào khớp với điều kiện tìm kiếm.
+                    {t('adminPortal.premium.noTxAlert', 'Không tìm thấy giao dịch nào khớp với điều kiện tìm kiếm.')}
                   </Alert>
                 ) : (
                   <Stack spacing={2}>
@@ -630,13 +632,13 @@ function Premium() {
                       <Table>
                         <TableHead sx={{ bgcolor: 'action.hover' }}>
                           <TableRow>
-                            <TableCell sx={{ fontWeight: 800 }}>Mã Giao Dịch (Ref)</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Khách Hàng</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Gói Cước</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Số Tiền</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Cổng</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Trạng Thái</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Ngày Tạo</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colTxRef', 'Mã Giao Dịch (Ref)')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colCustomer', 'Khách Hàng')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colPlan', 'Gói Cước')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colAmount', 'Số Tiền')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colGateway', 'Cổng')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colStatus', 'Trạng Thái')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colCreatedAt', 'Ngày Tạo')}</TableCell>
                           </TableRow>
                         </TableHead>
                         <TableBody>
@@ -646,7 +648,7 @@ function Premium() {
                                 {tx.transactionRef}
                               </TableCell>
                               <TableCell>
-                                <Typography variant="body2" fontWeight={750}>{tx.user?.name || 'User ẩn danh'}</Typography>
+                                <Typography variant="body2" fontWeight={750}>{tx.user?.name || t('adminPortal.premium.anonymousUser', 'User ẩn danh')}</Typography>
                                 <Typography variant="caption" color="text.secondary">{tx.user?.email || 'N/A'}</Typography>
                               </TableCell>
                               <TableCell sx={{ fontWeight: 600 }}>{tx.plan?.name || 'N/A'}</TableCell>
@@ -654,7 +656,13 @@ function Premium() {
                               <TableCell>
                                 <Chip
                                   icon={<PaymentIcon />}
-                                  label={tx.paymentMethod === 'vnpay' ? 'VNPay' : 'Mock Pay'}
+                                  label={
+                                    tx.paymentMethod === 'admin'
+                                      ? t('adminPortal.premium.grantedByAdmin', 'Cấp bởi Admin')
+                                      : tx.paymentMethod === 'vnpay'
+                                        ? 'VNPay'
+                                        : 'Mock Pay'
+                                  }
                                   size="small"
                                   variant="outlined"
                                   sx={{ textTransform: 'uppercase', fontSize: '11px', fontWeight: 600, borderRadius: 1 }}
@@ -694,7 +702,7 @@ function Premium() {
                   <Grid item xs={12} sm={6} md={7}>
                     <TextField
                       fullWidth
-                      placeholder="Tìm kiếm Subscription theo Tên hoặc Email người dùng..."
+                      placeholder={t('adminPortal.premium.subSearchPlaceholder', 'Tìm kiếm Subscription theo Tên hoặc Email người dùng...')}
                       value={subSearch}
                       onChange={handleSubSearchChange}
                       InputProps={{
@@ -711,18 +719,18 @@ function Premium() {
                     <TextField
                       select
                       fullWidth
-                      label="Trạng thái"
+                      label={t('adminPortal.premium.statusLabel', 'Trạng thái')}
                       value={subStatus}
                       onChange={(e) => handleSubStatusChange(e.target.value)}
                       SelectProps={{ native: true }}
                       InputLabelProps={{ shrink: true }}
                       sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
                     >
-                      <option value="">Tất cả trạng thái</option>
-                      <option value="active">Đang hoạt động</option>
-                      <option value="expired">Hết hạn</option>
-                      <option value="pending">Chờ kích hoạt</option>
-                      <option value="cancelled">Đã huỷ</option>
+                      <option value="">{t('adminPortal.premium.allStatuses', 'Tất cả trạng thái')}</option>
+                      <option value="active">{t('adminPortal.premium.statusActive', 'Đang hoạt động')}</option>
+                      <option value="expired">{t('adminPortal.premium.statusExpired', 'Hết hạn')}</option>
+                      <option value="pending">{t('adminPortal.premium.statusPendingActivate', 'Chờ kích hoạt')}</option>
+                      <option value="cancelled">{t('adminPortal.premium.statusCancelled', 'Đã huỷ')}</option>
                     </TextField>
                   </Grid>
                   <Grid item xs={12} sm={3} md={2.5} align="right">
@@ -733,7 +741,7 @@ function Premium() {
                       fullWidth
                       sx={{ borderRadius: 1.5, py: 1.5 }}
                     >
-                      Tải lại subs
+                      {t('adminPortal.premium.reloadSubsBtn', 'Tải lại subs')}
                     </Button>
                   </Grid>
                 </Grid>
@@ -744,7 +752,7 @@ function Premium() {
                   </Box>
                 ) : subscriptions.length === 0 ? (
                   <Alert severity="info" sx={{ borderRadius: 1.5 }}>
-                    Không tìm thấy Subscription nào khớp với điều kiện tìm kiếm.
+                    {t('adminPortal.premium.noSubsAlert', 'Không tìm thấy Subscription nào khớp với điều kiện tìm kiếm.')}
                   </Alert>
                 ) : (
                   <Stack spacing={2}>
@@ -752,35 +760,46 @@ function Premium() {
                       <Table>
                         <TableHead sx={{ bgcolor: 'action.hover' }}>
                           <TableRow>
-                            <TableCell sx={{ fontWeight: 800 }}>Khách Hàng</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Gói Premium</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Ngày Bắt Đầu</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Ngày Hết Hạn</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Trạng Thái</TableCell>
-                            <TableCell sx={{ fontWeight: 800 }}>Giao Dịch Gốc (Ref)</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colCustomer', 'Khách Hàng')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colPremiumPlan', 'Gói Premium')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colStartDate', 'Ngày Bắt Đầu')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colEndDate', 'Ngày Hết Hạn')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colStatus', 'Trạng Thái')}</TableCell>
+                            <TableCell sx={{ fontWeight: 800 }}>{t('adminPortal.premium.colOriginTx', 'Giao Dịch Gốc (Ref)')}</TableCell>
                           </TableRow>
                         </TableHead>
                         <TableBody>
                           {subscriptions.map((sub) => (
                             <TableRow key={sub._id} hover>
                               <TableCell>
-                                <Typography variant="body2" fontWeight={750}>{sub.user?.name || 'User ẩn danh'}</Typography>
+                                <Typography variant="body2" fontWeight={750}>{sub.user?.name || t('adminPortal.premium.anonymousUser', 'User ẩn danh')}</Typography>
                                 <Typography variant="caption" color="text.secondary">{sub.user?.email || 'N/A'}</Typography>
                               </TableCell>
                               <TableCell>
                                 <Typography variant="body2" fontWeight={700}>{sub.plan?.name || 'N/A'}</Typography>
-                                <Typography variant="caption" color="text.secondary">{sub.plan?.durationInDays} ngày sử dụng</Typography>
+                                <Typography variant="caption" color="text.secondary">{sub.plan?.durationInDays} {t('adminPortal.premium.daysUsageUnit', 'ngày sử dụng')}</Typography>
+                                {sub.grantSource === 'admin' && (
+                                  <Tooltip title={`${t('adminPortal.premium.grantedByLabel', 'Người cấp')}: ${sub.grantedBy?.name || sub.grantedBy?.email || 'Admin'}`}>
+                                    <Chip
+                                      label={t('adminPortal.premium.directGrantBadge', 'Cấp trực tiếp')}
+                                      size="small"
+                                      color="warning"
+                                      variant="outlined"
+                                      sx={{ mt: 0.5, width: 'fit-content', fontSize: '10px', height: 22 }}
+                                    />
+                                  </Tooltip>
+                                )}
                               </TableCell>
                               <TableCell sx={{ fontSize: '13px' }}>
-                                {sub.startDate ? new Date(sub.startDate).toLocaleDateString('vi-VN') : 'Chưa bắt đầu'}
+                                {sub.startDate ? new Date(sub.startDate).toLocaleDateString('vi-VN') : t('adminPortal.premium.notStarted', 'Chưa bắt đầu')}
                               </TableCell>
                               <TableCell sx={{ fontSize: '13px', fontWeight: 600 }}>
-                                {sub.endDate ? new Date(sub.endDate).toLocaleDateString('vi-VN') : 'Chưa xác định'}
+                                {sub.endDate ? new Date(sub.endDate).toLocaleDateString('vi-VN') : t('adminPortal.premium.undetermined', 'Chưa xác định')}
                               </TableCell>
                               <TableCell>{getSubStatusChip(sub.status, sub.endDate)}</TableCell>
                               <TableCell sx={{ fontSize: '13px', fontFamily: 'monospace' }}>
                                 {sub.transaction?.transactionRef ? (
-                                  <Tooltip title={`Số tiền: ${(sub.transaction?.amount || 0).toLocaleString('vi-VN')} đ`}>
+                                  <Tooltip title={`${t('adminPortal.premium.amountLabel', 'Số tiền')}: ${(sub.transaction?.amount || 0).toLocaleString('vi-VN')} đ`}>
                                     <Chip label={sub.transaction?.transactionRef} size="small" variant="outlined" sx={{ borderRadius: 1 }} />
                                   </Tooltip>
                                 ) : (
@@ -822,24 +841,24 @@ function Premium() {
       >
         <form onSubmit={handleSubmitPlan}>
           <DialogTitle sx={{ fontWeight: 850 }}>
-            {editingPlanId ? 'Chỉnh sửa gói cước' : 'Thêm gói cước Premium mới'}
+            {editingPlanId ? t('adminPortal.premium.editPlanTitle', 'Chỉnh sửa gói cước') : t('adminPortal.premium.createPlanTitle', 'Thêm gói cước Premium mới')}
           </DialogTitle>
           <DialogContent>
             <Stack spacing={2.5} sx={{ mt: 1 }}>
               <TextField
                 required
                 fullWidth
-                label="Tên gói cước"
+                label={t('adminPortal.premium.planNameLabel', 'Tên gói cước')}
                 value={planForm.name}
                 onChange={(e) => setPlanForm(prev => ({ ...prev, name: e.target.value }))}
-                placeholder="Ví dụ: Premium 1 Tháng, VIP 6 Tháng..."
+                placeholder={t('adminPortal.premium.planNamePlaceholder', 'Ví dụ: Premium 1 Tháng, VIP 6 Tháng...')}
                 InputProps={{ sx: { borderRadius: 1.5 } }}
               />
               <TextField
                 required
                 fullWidth
                 type="number"
-                label="Giá cước (VNĐ)"
+                label={t('adminPortal.premium.planPriceLabel', 'Giá cước (VNĐ)')}
                 value={planForm.price}
                 onChange={(e) => setPlanForm(prev => ({ ...prev, price: e.target.value }))}
                 InputProps={{
@@ -852,11 +871,11 @@ function Premium() {
                 required
                 fullWidth
                 type="number"
-                label="Thời hạn sử dụng (Ngày)"
+                label={t('adminPortal.premium.planDurationLabel', 'Thời hạn sử dụng (Ngày)')}
                 value={planForm.durationInDays}
                 onChange={(e) => setPlanForm(prev => ({ ...prev, durationInDays: e.target.value }))}
                 InputProps={{
-                  endAdornment: <InputAdornment position="end">ngày</InputAdornment>,
+                  endAdornment: <InputAdornment position="end">{t('adminPortal.premium.daysUnit', 'ngày')}</InputAdornment>,
                   inputProps: { min: 1 },
                   sx: { borderRadius: 1.5 }
                 }}
@@ -865,11 +884,11 @@ function Premium() {
                 fullWidth
                 multiline
                 rows={3}
-                label="Đặc quyền / Mô tả gói (Cách nhau bởi dấu phẩy)"
+                label={t('adminPortal.premium.planDescLabel', 'Đặc quyền / Mô tả gói (Cách nhau bởi dấu phẩy)')}
                 value={planForm.description}
                 onChange={(e) => setPlanForm(prev => ({ ...prev, description: e.target.value }))}
-                placeholder="Ví dụ: Tải nhạc không giới hạn, Trò chuyện AI không giới hạn, Âm thanh chất lượng cao..."
-                helperText="Mỗi câu phân cách bằng dấu phẩy sẽ hiển thị như 1 gạch đầu dòng quyền lợi."
+                placeholder={t('adminPortal.premium.planDescPlaceholder', 'Ví dụ: Tải nhạc không giới hạn, Trò chuyện AI không giới hạn, Âm thanh chất lượng cao...')}
+                helperText={t('adminPortal.premium.planDescHelper', 'Mỗi câu phân cách bằng dấu phẩy sẽ hiển thị như 1 gạch đầu dòng quyền lợi.')}
                 InputProps={{ sx: { borderRadius: 1.5 } }}
               />
               <FormControlLabel
@@ -880,13 +899,13 @@ function Premium() {
                     color="success"
                   />
                 }
-                label="Gói cước đang hoạt động (Hiển thị cho Client mua cước)"
+                label={t('adminPortal.premium.planActiveLabel', 'Gói cước đang hoạt động (Hiển thị cho Client mua cước)')}
               />
             </Stack>
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 3 }}>
             <Button disabled={submittingPlan} onClick={() => setPlanDialogOpen(false)} color="inherit">
-              Hủy
+              {t('adminPortal.premium.cancelBtn', 'Hủy')}
             </Button>
             <Button
               type="submit"
@@ -899,7 +918,7 @@ function Premium() {
                 px: 3,
               }}
             >
-              {submittingPlan ? <CircularProgress size={20} color="inherit" /> : 'Lưu gói cước'}
+              {submittingPlan ? <CircularProgress size={20} color="inherit" /> : t('adminPortal.premium.savePlanBtn', 'Lưu gói cước')}
             </Button>
           </DialogActions>
         </form>
@@ -913,22 +932,21 @@ function Premium() {
       >
         <DialogTitle sx={{ fontWeight: 850, display: 'flex', alignItems: 'center', gap: 1 }}>
           <ErrorIcon sx={{ color: 'error.main' }} />
-          Xác nhận gỡ gói cước?
+          {t('adminPortal.premium.deletePlanTitle', 'Xác nhận gỡ gói cước?')}
         </DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            Bạn có chắc chắn muốn xóa gói cước <strong>{selectedPlan?.name}</strong>?
+            {t('adminPortal.premium.deletePlanConfirmPrefix', 'Bạn có chắc chắn muốn xóa gói cước')} <strong>{selectedPlan?.name}</strong>?
           </Typography>
           <Box sx={{ mt: 2, p: 1.5, bgcolor: 'action.hover', borderRadius: 1.5 }}>
             <Typography variant="caption" color="text.disabled" sx={{ display: 'block', fontStyle: 'italic' }}>
-              💡 Lưu ý bảo vệ an toàn: Nếu gói cước đã có người đăng ký mua cước hoặc tạo giao dịch trong hệ thống, 
-              hệ thống sẽ tự động ngưng hoạt động (deactivate) gói cước này thay vì xóa cứng khỏi cơ sở dữ liệu để bảo vệ tính toàn vẹn của lịch sử hoá đơn.
+              {t('adminPortal.premium.deletePlanNote', '💡 Lưu ý bảo vệ an toàn: Nếu gói cước đã có người đăng ký mua cước hoặc tạo giao dịch trong hệ thống, hệ thống sẽ tự động ngưng hoạt động (deactivate) gói cước này thay vì xóa cứng khỏi cơ sở dữ liệu để bảo vệ tính toàn vẹn của lịch sử hoá đơn.')}
             </Typography>
           </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button disabled={deletingPlan} onClick={() => setDeleteDialogOpen(false)} color="inherit">
-            Hủy
+            {t('adminPortal.premium.cancelBtn', 'Hủy')}
           </Button>
           <Button
             variant="contained"
@@ -937,7 +955,7 @@ function Premium() {
             onClick={handleDeletePlan}
             sx={{ borderRadius: 1.5, px: 3 }}
           >
-            {deletingPlan ? <CircularProgress size={20} color="inherit" /> : 'Đồng ý xóa'}
+            {deletingPlan ? <CircularProgress size={20} color="inherit" /> : t('adminPortal.premium.confirmDeleteBtn', 'Đồng ý xóa')}
           </Button>
         </DialogActions>
       </Dialog>

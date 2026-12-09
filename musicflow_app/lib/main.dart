@@ -17,6 +17,8 @@ import 'package:musicflow_app/core/config/api_config.dart';
 import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/core/services/app_settings_service.dart';
 import 'package:musicflow_app/core/services/app_tab_service.dart';
+import 'package:musicflow_app/core/services/deep_link_service.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/presentation/widgets/music_flow_floating_nav_bar.dart';
 import 'package:musicflow_app/presentation/widgets/music_flow_backdrop.dart';
 import 'package:musicflow_app/presentation/widgets/ai_floating_assistant_orb.dart';
@@ -26,6 +28,7 @@ void main() async {
   await ApiConfig.init();
   await ThemeService().init();
   await AppSettingsService().init();
+  await LanguageService().init();
   runApp(const MusicFlowApp());
   unawaited(_bootstrapAudioServices());
 }
@@ -37,6 +40,7 @@ Future<void> _bootstrapAudioServices() async {
   } catch (e) {
     debugPrint('AudioService init failed: $e');
   }
+  await DeepLinkService.init();
 }
 
 class MusicFlowApp extends StatelessWidget {
@@ -45,10 +49,11 @@ class MusicFlowApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: ThemeService(),
+      animation: Listenable.merge([ThemeService(), LanguageService()]),
       builder: (context, child) {
         return MaterialApp(
           title: 'MusicFlow',
+          navigatorKey: DeepLinkService.navigatorKey,
           debugShowCheckedModeBanner: false,
           themeMode: ThemeService().themeMode,
           theme: AppTheme.lightTheme,
@@ -81,6 +86,9 @@ class MainScreenState extends State<MainScreen> {
     super.initState();
     _tabCache[0] = _buildTab(0);
     AppTabService().addListener(_onTabServiceChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      DeepLinkService.markReadyAndConsumePending();
+    });
   }
 
   @override
@@ -212,31 +220,31 @@ class MainScreenState extends State<MainScreen> {
                   MusicFlowFloatingNavBar(
                     currentIndex: _currentIndex,
                     onTap: _handleTabTap,
-                    items: const [
+                    items: [
                       FloatingNavBarItem(
                         icon: Icons.home_outlined,
                         activeIcon: Icons.home_rounded,
-                        label: 'Home',
+                        label: LanguageService().tr('nav.home'),
                       ),
                       FloatingNavBarItem(
                         icon: Icons.trending_up_rounded,
                         activeIcon: Icons.trending_up_rounded,
-                        label: 'Trending',
+                        label: LanguageService().tr('nav.trending'),
                       ),
                       FloatingNavBarItem(
                         icon: Icons.search_rounded,
                         activeIcon: Icons.search_rounded,
-                        label: 'Search',
+                        label: LanguageService().tr('nav.search'),
                       ),
                       FloatingNavBarItem(
                         icon: Icons.auto_awesome_outlined,
                         activeIcon: Icons.auto_awesome_rounded,
-                        label: 'AI Assistant',
+                        label: LanguageService().tr('nav.aiAssistant'),
                       ),
                       FloatingNavBarItem(
                         icon: Icons.library_music_outlined,
                         activeIcon: Icons.library_music_rounded,
-                        label: 'Library',
+                        label: LanguageService().tr('nav.library'),
                       ),
                     ],
                   ),

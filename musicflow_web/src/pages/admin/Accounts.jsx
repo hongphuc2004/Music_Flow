@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Box,
   Paper,
@@ -42,12 +43,14 @@ import {
   AutoAwesomeRounded as AiQuotaIcon,
   Close as CloseIcon,
   FlashOn as FlashIcon,
+  WorkspacePremiumRounded as PremiumPlanIcon,
 } from '@mui/icons-material';
 import { Layout } from '../../components/Layout';
 
-import { accountsApi } from '../../services/admin.service';
+import { accountsApi, adminPremiumApi } from '../../services/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
 import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
+import { useLanguage } from '../../context/LanguageContext';
 
 const emptyEditForm = {
   name: '',
@@ -67,6 +70,7 @@ const emptyCreateForm = {
 
 function Accounts() {
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
   const [allAccounts, setAllAccounts] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -75,7 +79,16 @@ function Accounts() {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [total, setTotal] = useState(0);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
+
+  useEffect(() => {
+    const paramSearch = searchParams.get('search') || '';
+    if (paramSearch) {
+      setSearchQuery(paramSearch);
+      setPage(0);
+    }
+  }, [searchParams]);
   const [orderBy, setOrderBy] = useState('createdAt');
   const [order, setOrder] = useState('desc');
 
@@ -93,6 +106,15 @@ function Accounts() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [createForm, setCreateForm] = useState(emptyCreateForm);
   const [createLoading, setCreateLoading] = useState(false);
+  const [planGrantDialog, setPlanGrantDialog] = useState({
+    open: false,
+    user: null,
+    plans: [],
+    planId: '',
+    loading: false,
+    saving: false,
+    loadError: '',
+  });
 
   // AI Quota management state
   const [aiQuotaDialog, setAiQuotaDialog] = useState({
@@ -117,7 +139,7 @@ function Accounts() {
     });
 
     try {
-      const res = await accountsApi.getUserAiQuota(user._id);
+      const res = await accountsApi.getUserAiQuota(user._id, user.role);
       if (res.data?.success) {
         const info = res.data.data;
         setAiQuotaDialog({
@@ -131,7 +153,7 @@ function Accounts() {
         });
       }
     } catch (err) {
-      showToast({ message: err.response?.data?.message || 'Không thể lấy thông tin hạn mức AI.', severity: 'error' });
+      showToast({ message: err.response?.data?.message || t('adminPortal.accounts.fetchAiQuotaError', 'Không thể lấy thông tin hạn mức AI.'), severity: 'error' });
       setAiQuotaDialog((prev) => ({ ...prev, loading: false }));
     }
   };
@@ -141,24 +163,96 @@ function Accounts() {
   };
 
   const handleSaveAiQuota = async () => {
-    if (!aiQuotaDialog.user) return;
+    if (!aiQuotaDialog.user || aiQuotaDialog.info?.unlimited) return;
     setAiQuotaDialog((prev) => ({ ...prev, saving: true }));
 
     try {
       const payload = {
         customAiLimit: aiQuotaDialog.customAiLimit === '' ? null : Number(aiQuotaDialog.customAiLimit),
         bonusAiQuota: Number(aiQuotaDialog.bonusAiQuota || 0),
+        accountRole: aiQuotaDialog.user.role,
       };
 
       const res = await accountsApi.updateUserAiQuota(aiQuotaDialog.user._id, payload);
       if (res.data?.success) {
-        showToast({ message: 'Cập nhật hạn mức AI thành công!', severity: 'success' });
+        showToast({ message: t('adminPortal.accounts.updateAiQuotaSuccess', 'Cập nhật hạn mức AI thành công!'), severity: 'success' });
         handleCloseAiQuota();
         fetchAccounts();
       }
     } catch (err) {
-      showToast({ message: err.response?.data?.message || 'Lỗi khi cập nhật hạn mức AI.', severity: 'error' });
+      showToast({ message: err.response?.data?.message || t('adminPortal.accounts.updateAiQuotaError', 'Lỗi khi cập nhật hạn mức AI.'), severity: 'error' });
       setAiQuotaDialog((prev) => ({ ...prev, saving: false }));
+    }
+  };
+
+  const handleOpenPlanGrant = async (user) => {
+    setPlanGrantDialog({
+      open: true,
+      user,
+      plans: [],
+      planId: '',
+      loading: true,
+      saving: false,
+      loadError: '',
+    });
+
+    try {
+      const response = await adminPremiumApi.getPlans();
+      const plans = (response.data?.data || []).filter(
+        (plan) =>
+          plan.isActive &&
+          plan.targetRole === 'user' &&
+          ['Gói PLUS', 'Gói PREMIUM'].includes(plan.name)
+      );
+      setPlanGrantDialog((current) => ({
+        ...current,
+        plans,
+        planId: plans[0]?._id || '',
+        loading: false,
+      }));
+    } catch (err) {
+      setPlanGrantDialog((current) => ({
+        ...current,
+        loading: false,
+        loadError: err.response?.data?.message || t('adminPortal.accounts.loadPlansError', 'Không thể tải danh sách gói.'),
+      }));
+    }
+  };
+
+  const handleClosePlanGrant = () => {
+    setPlanGrantDialog({
+      open: false,
+      user: null,
+      plans: [],
+      planId: '',
+      loading: false,
+      saving: false,
+      loadError: '',
+    });
+  };
+
+  const handleGrantPlan = async () => {
+    if (!planGrantDialog.user || !planGrantDialog.planId) return;
+    setPlanGrantDialog((current) => ({ ...current, saving: true }));
+
+    try {
+      const response = await adminPremiumApi.grantUserPlan(planGrantDialog.user._id, {
+        planId: planGrantDialog.planId,
+      });
+      const expiry = response.data?.data?.user?.premiumExpiry;
+      const expiryText = expiry ? ` ${t('adminPortal.accounts.expiresPrefix', 'Hết hạn')} ${new Date(expiry).toLocaleDateString('vi-VN')}.` : '';
+      showToast({
+        message: `${response.data?.message || t('adminPortal.accounts.grantPlanSuccess', 'Đã cấp gói thành công.')}${expiryText}`,
+        severity: 'success',
+      });
+      handleClosePlanGrant();
+      await fetchAccounts(false);
+    } catch (err) {
+      showToast({
+        message: err.response?.data?.message || t('adminPortal.accounts.grantPlanError', 'Không thể cấp gói cho tài khoản.'),
+        severity: 'error',
+      });
+      setPlanGrantDialog((current) => ({ ...current, saving: false }));
     }
   };
 
@@ -436,7 +530,7 @@ function Accounts() {
               Accounts Workspace
             </Typography>
             <Typography variant="body2" color="text.secondary" fontWeight={500}>
-              Quản trị tài khoản thành viên hệ thống MusicFlow (Người dùng, Nghệ sĩ, Quản trị viên).
+              {t('adminPortal.accounts.subtitle', 'Quản trị tài khoản thành viên hệ thống MusicFlow (Người dùng, Nghệ sĩ, Quản trị viên).')}
             </Typography>
           </Stack>
           <Stack direction="row" spacing={1.5}>
@@ -453,7 +547,7 @@ function Accounts() {
                 '&:hover': { bgcolor: '#534bae' },
               }}
             >
-              Tạo tài khoản
+              {t('adminPortal.accounts.createAccountBtn', 'Tạo tài khoản')}
             </Button>
             <IconButton onClick={fetchAccounts} disabled={loading} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5 }}>
               <RefreshIcon />
@@ -527,7 +621,7 @@ function Accounts() {
             <TextField
               fullWidth
               size="small"
-              placeholder="Tìm kiếm tài khoản theo tên hiển thị hoặc email..."
+              placeholder={t('adminPortal.accounts.searchPlaceholder', 'Tìm kiếm tài khoản theo tên hiển thị hoặc email...')}
               value={searchQuery}
               onChange={handleSearchChange}
               InputProps={{
@@ -548,10 +642,10 @@ function Accounts() {
             {loading ? (
               <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 8, gap: 2 }}>
                 <CircularProgress size={36} sx={{ color: '#6c63ff' }} />
-                <Typography variant="body2" color="text.secondary" fontWeight={600}>Đang tải danh sách thành viên...</Typography>
+                <Typography variant="body2" color="text.secondary" fontWeight={600}>{t('adminPortal.accounts.loadingAccounts', 'Đang tải danh sách thành viên...')}</Typography>
               </Box>
             ) : (
-              <Table sx={{ minWidth: 700 }}>
+              <Table sx={{ minWidth: 850 }}>
                 <TableHead>
                   <TableRow sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : '#f8fafc' }}>
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary', pl: 3 }}>
@@ -565,7 +659,7 @@ function Accounts() {
                           '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
                         }}
                       >
-                        Thành viên
+                        {t('adminPortal.accounts.colMember', 'Thành viên')}
                       </TableSortLabel>
                     </TableCell>
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
@@ -593,9 +687,10 @@ function Accounts() {
                           '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
                         }}
                       >
-                        Vai trò (Role)
+                        {t('adminPortal.accounts.colRole', 'Vai trò (Role)')}
                       </TableSortLabel>
                     </TableCell>
+                    <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>{t('adminPortal.accounts.colMembership', 'Gói hội viên')}</TableCell>
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
                       <TableSortLabel
                         active={orderBy === 'provider'}
@@ -607,7 +702,7 @@ function Accounts() {
                           '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
                         }}
                       >
-                        Đăng nhập qua
+                        {t('adminPortal.accounts.colProvider', 'Đăng nhập qua')}
                       </TableSortLabel>
                     </TableCell>
                     <TableCell sx={{ fontWeight: 800, color: 'text.secondary' }}>
@@ -621,17 +716,17 @@ function Accounts() {
                           '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
                         }}
                       >
-                        Ngày tham gia
+                        {t('adminPortal.accounts.colJoinedDate', 'Ngày tham gia')}
                       </TableSortLabel>
                     </TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 800, color: 'text.secondary', pr: 3 }}>Hành động</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 800, color: 'text.secondary', pr: 3 }}>{t('adminPortal.accounts.colActions', 'Hành động')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {users.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} align="center" sx={{ py: 8, color: 'text.secondary' }}>
-                        Không tìm thấy tài khoản phù hợp.
+                      <TableCell colSpan={7} align="center" sx={{ py: 8, color: 'text.secondary' }}>
+                        {t('adminPortal.accounts.emptyAccounts', 'Không tìm thấy tài khoản phù hợp.')}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -680,6 +775,34 @@ function Accounts() {
                           </Select>
                         </TableCell>
                         <TableCell>
+                          {user.role === 'user' ? (() => {
+                            const premiumActive =
+                              user.isPremium &&
+                              user.premiumExpiry &&
+                              new Date(user.premiumExpiry) > new Date();
+                            const planName =
+                              typeof user.premiumPlan === 'object'
+                                ? user.premiumPlan?.name
+                                : '';
+                            return (
+                              <Stack spacing={0.5} alignItems="flex-start">
+                                <Chip
+                                  label={premiumActive ? (planName || 'Premium') : t('adminPortal.accounts.freeTier', 'Miễn phí')}
+                                  size="small"
+                                  color={premiumActive ? 'secondary' : 'default'}
+                                  variant={premiumActive ? 'filled' : 'outlined'}
+                                  sx={{ fontWeight: 700 }}
+                                />
+                                {premiumActive && (
+                                  <Typography variant="caption" color="text.secondary">
+                                    {t('adminPortal.accounts.expiresPrefix', 'Hết hạn')} {formatDate(user.premiumExpiry)}
+                                  </Typography>
+                                )}
+                              </Stack>
+                            );
+                          })() : '—'}
+                        </TableCell>
+                        <TableCell>
                           <Chip
                             label={user.provider || user.role || 'local'}
                             size="small"
@@ -698,7 +821,24 @@ function Accounts() {
                         </TableCell>
                         <TableCell align="right" sx={{ pr: 3 }}>
                           <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                            <Tooltip title="Quản lý Hạn Mức AI (Rate Limit)" arrow>
+                            {user.role === 'user' && (
+                              <Tooltip title={t('adminPortal.accounts.grantPlanTooltip', 'Cấp hoặc đổi gói PLUS/PREMIUM')} arrow>
+                                <IconButton
+                                  size="small"
+                                  onClick={() => handleOpenPlanGrant(user)}
+                                  sx={{
+                                    color: '#d4a017',
+                                    bgcolor: 'rgba(212,160,23,0.08)',
+                                    borderRadius: 1.5,
+                                    border: '1px solid rgba(212,160,23,0.2)',
+                                    '&:hover': { bgcolor: 'rgba(212,160,23,0.18)' },
+                                  }}
+                                >
+                                  <PremiumPlanIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                            )}
+                            <Tooltip title={t('adminPortal.accounts.aiQuotaTooltip', 'Quản lý Hạn Mức AI (Rate Limit)')} arrow>
                               <IconButton
                                 size="small"
                                 onClick={() => handleOpenAiQuota(user)}
@@ -713,7 +853,7 @@ function Accounts() {
                                 <AiQuotaIcon fontSize="small" />
                               </IconButton>
                             </Tooltip>
-                            <Tooltip title="Hiệu chỉnh thông tin" arrow>
+                            <Tooltip title={t('adminPortal.accounts.editTooltip', 'Hiệu chỉnh thông tin')} arrow>
                               <IconButton
                                 size="small"
                                 color="primary"
@@ -723,7 +863,7 @@ function Accounts() {
                                 <EditIcon fontSize="small" />
                               </IconButton>
                             </Tooltip>
-                            <Tooltip title="Xóa tài khoản" arrow>
+                            <Tooltip title={t('adminPortal.accounts.deleteTooltip', 'Xóa tài khoản')} arrow>
                               <IconButton
                                 size="small"
                                 color="error"
@@ -766,20 +906,20 @@ function Accounts() {
         PaperProps={{ sx: { borderRadius: 2.5, overflow: 'hidden' } }}
       >
         <Box sx={{ background: 'linear-gradient(135deg, #6c63ff 0%, #00bcd4 100%)', p: 3.5, color: '#fff' }}>
-          <Typography variant="h5" fontWeight={900}>Tạo tài khoản mới</Typography>
-          <Typography variant="body2" sx={{ opacity: 0.85, mt: 0.5 }}>Cung cấp thông tin đầy đủ để thiết lập tài khoản thành viên thủ công.</Typography>
+          <Typography variant="h5" fontWeight={900}>{t('adminPortal.accounts.createDialogTitle', 'Tạo tài khoản mới')}</Typography>
+          <Typography variant="body2" sx={{ opacity: 0.85, mt: 0.5 }}>{t('adminPortal.accounts.createDialogSubtitle', 'Cung cấp thông tin đầy đủ để thiết lập tài khoản thành viên thủ công.')}</Typography>
         </Box>
         <DialogContent sx={{ p: 4, pt: 3.5 }}>
           <Stack spacing={2.5}>
             <TextField
-              label="Họ và tên hiển thị *"
+              label={t('adminPortal.accounts.nameLabel', 'Họ và tên hiển thị *')}
               fullWidth
               value={createForm.name}
               onChange={handleCreateFieldChange('name')}
               InputProps={{ sx: { borderRadius: 1.5 } }}
             />
             <TextField
-              label="Địa chỉ Email *"
+              label={t('adminPortal.accounts.emailLabel', 'Địa chỉ Email *')}
               fullWidth
               type="email"
               value={createForm.email}
@@ -788,19 +928,19 @@ function Accounts() {
             />
             <TextField
               select
-              label="Phân quyền (Role) *"
+              label={t('adminPortal.accounts.roleLabel', 'Phân quyền (Role) *')}
               fullWidth
               value={createForm.role}
               onChange={handleCreateFieldChange('role')}
               InputProps={{ sx: { borderRadius: 1.5 } }}
             >
-              <MenuItem value="user">User (Thành viên nghe nhạc)</MenuItem>
-              <MenuItem value="admin">Admin (Quản trị hệ thống)</MenuItem>
-              <MenuItem value="artist">Artist (Nghệ sĩ phát hành)</MenuItem>
+              <MenuItem value="user">{t('adminPortal.accounts.roleUserDesc', 'User (Thành viên nghe nhạc)')}</MenuItem>
+              <MenuItem value="admin">{t('adminPortal.accounts.roleAdminDesc', 'Admin (Quản trị hệ thống)')}</MenuItem>
+              <MenuItem value="artist">{t('adminPortal.accounts.roleArtistDesc', 'Artist (Nghệ sĩ phát hành)')}</MenuItem>
             </TextField>
             {createForm.role === 'artist' && (
               <TextField
-                label="Tiểu sử nghệ sĩ (Bio)"
+                label={t('adminPortal.accounts.bioLabel', 'Tiểu sử nghệ sĩ (Bio)')}
                 fullWidth
                 multiline
                 minRows={3}
@@ -810,19 +950,19 @@ function Accounts() {
               />
             )}
             <TextField
-              label="Mật khẩu thiết lập *"
+              label={t('adminPortal.accounts.passwordLabel', 'Mật khẩu thiết lập *')}
               fullWidth
               type="password"
               value={createForm.password}
               onChange={handleCreateFieldChange('password')}
-              helperText="Mật khẩu tối thiểu cần có 6 ký tự."
+              helperText={t('adminPortal.accounts.passwordHelper', 'Mật khẩu tối thiểu cần có 6 ký tự.')}
               InputProps={{ sx: { borderRadius: 1.5 } }}
             />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 4, pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
           <Button onClick={closeCreateDialog} disabled={createLoading} sx={{ borderRadius: 1.5, fontWeight: 700 }}>
-            Hủy bỏ
+            {t('adminPortal.accounts.cancelBtn', 'Hủy bỏ')}
           </Button>
           <Button 
             variant="contained" 
@@ -830,7 +970,7 @@ function Accounts() {
             disabled={createLoading}
             sx={{ borderRadius: 1.5, fontWeight: 800, px: 3, bgcolor: '#6c63ff', '&:hover': { bgcolor: '#534bae' } }}
           >
-            {createLoading ? <CircularProgress size={20} color="inherit" /> : 'Tạo tài khoản'}
+            {createLoading ? <CircularProgress size={20} color="inherit" /> : t('adminPortal.accounts.createAccountBtn', 'Tạo tài khoản')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -844,20 +984,20 @@ function Accounts() {
         PaperProps={{ sx: { borderRadius: 2.5, overflow: 'hidden' } }}
       >
         <Box sx={{ background: 'linear-gradient(135deg, #6c63ff 0%, #00bcd4 100%)', p: 3.5, color: '#fff' }}>
-          <Typography variant="h5" fontWeight={900}>Hiệu chỉnh tài khoản</Typography>
-          <Typography variant="body2" sx={{ opacity: 0.85, mt: 0.5 }}>Cập nhật thông tin chi tiết hoặc đặt lại mật khẩu cho thành viên.</Typography>
+          <Typography variant="h5" fontWeight={900}>{t('adminPortal.accounts.editDialogTitle', 'Hiệu chỉnh tài khoản')}</Typography>
+          <Typography variant="body2" sx={{ opacity: 0.85, mt: 0.5 }}>{t('adminPortal.accounts.editDialogSubtitle', 'Cập nhật thông tin chi tiết hoặc đặt lại mật khẩu cho thành viên.')}</Typography>
         </Box>
         <DialogContent sx={{ p: 4, pt: 3.5 }}>
           <Stack spacing={2.5}>
             <TextField
-              label="Họ và tên hiển thị *"
+              label={t('adminPortal.accounts.nameLabel', 'Họ và tên hiển thị *')}
               fullWidth
               value={editForm.name}
               onChange={handleEditFieldChange('name')}
               InputProps={{ sx: { borderRadius: 1.5 } }}
             />
             <TextField
-              label="Địa chỉ Email *"
+              label={t('adminPortal.accounts.emailLabel', 'Địa chỉ Email *')}
               fullWidth
               type="email"
               value={editForm.email}
@@ -866,7 +1006,7 @@ function Accounts() {
             />
             {editDialog.user?.role === 'artist' ? (
               <TextField
-                label="Tiểu sử nghệ sĩ (Bio)"
+                label={t('adminPortal.accounts.bioLabel', 'Tiểu sử nghệ sĩ (Bio)')}
                 fullWidth
                 multiline
                 minRows={3}
@@ -877,7 +1017,7 @@ function Accounts() {
             ) : (
               <TextField
                 select
-                label="Phân quyền (Role) *"
+                label={t('adminPortal.accounts.roleLabel', 'Phân quyền (Role) *')}
                 fullWidth
                 value={editForm.role}
                 onChange={handleEditFieldChange('role')}
@@ -888,19 +1028,19 @@ function Accounts() {
               </TextField>
             )}
             <TextField
-              label="Đặt lại mật khẩu mới"
+              label={t('adminPortal.accounts.newPasswordLabel', 'Đặt lại mật khẩu mới')}
               fullWidth
               type="password"
               value={editForm.password}
               onChange={handleEditFieldChange('password')}
-              helperText="Bỏ trống nếu bạn không có nhu cầu đổi mật khẩu cho tài khoản này."
+              helperText={t('adminPortal.accounts.newPasswordHelper', 'Bỏ trống nếu bạn không có nhu cầu đổi mật khẩu cho tài khoản này.')}
               InputProps={{ sx: { borderRadius: 1.5 } }}
             />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 4, pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
           <Button onClick={handleCloseEdit} disabled={editLoading} sx={{ borderRadius: 1.5, fontWeight: 700 }}>
-            Hủy bỏ
+            {t('adminPortal.accounts.cancelBtn', 'Hủy bỏ')}
           </Button>
           <Button 
             variant="contained" 
@@ -908,7 +1048,7 @@ function Accounts() {
             disabled={editLoading}
             sx={{ borderRadius: 1.5, fontWeight: 800, px: 3, bgcolor: '#6c63ff', '&:hover': { bgcolor: '#534bae' } }}
           >
-            {editLoading ? <CircularProgress size={20} color="inherit" /> : 'Lưu thay đổi'}
+            {editLoading ? <CircularProgress size={20} color="inherit" /> : t('adminPortal.accounts.saveChangesBtn', 'Lưu thay đổi')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -919,14 +1059,14 @@ function Accounts() {
         onClose={() => setDeleteDialog({ open: false, user: null })}
         PaperProps={{ sx: { borderRadius: 2.5 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, color: 'error.main' }}>Xác nhận xóa tài khoản</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 800, color: 'error.main' }}>{t('adminPortal.accounts.deleteDialogTitle', 'Xác nhận xóa tài khoản')}</DialogTitle>
         <DialogContent>
-          Bạn có chắc chắn muốn xóa tài khoản của thành viên <b>{deleteDialog.user?.name}</b>?
-          Mọi dữ liệu cá nhân liên quan của tài khoản sẽ bị loại bỏ vĩnh viễn khỏi cơ sở dữ liệu.
+          {t('adminPortal.accounts.deleteConfirmPrefix', 'Bạn có chắc chắn muốn xóa tài khoản của thành viên')} <b>{deleteDialog.user?.name}</b>?{' '}
+          {t('adminPortal.accounts.deleteConfirmNote', 'Mọi dữ liệu cá nhân liên quan của tài khoản sẽ bị loại bỏ vĩnh viễn khỏi cơ sở dữ liệu.')}
         </DialogContent>
         <DialogActions sx={{ p: 3, pt: 1 }}>
           <Button onClick={() => setDeleteDialog({ open: false, user: null })} disabled={deleteLoading} sx={{ borderRadius: 1.5, fontWeight: 700 }}>
-            Hủy
+            {t('adminPortal.accounts.cancelShortBtn', 'Hủy')}
           </Button>
           <Button
             color="error"
@@ -935,7 +1075,75 @@ function Accounts() {
             disabled={deleteLoading}
             sx={{ borderRadius: 1.5, fontWeight: 800 }}
           >
-            {deleteLoading ? <CircularProgress size={20} color="inherit" /> : 'Xác nhận xóa'}
+            {deleteLoading ? <CircularProgress size={20} color="inherit" /> : t('adminPortal.accounts.confirmDeleteBtn', 'Xác nhận xóa')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={planGrantDialog.open}
+        onClose={planGrantDialog.saving ? undefined : handleClosePlanGrant}
+        fullWidth
+        maxWidth="sm"
+        PaperProps={{ sx: { borderRadius: 2.5 } }}
+      >
+        <DialogTitle sx={{ fontWeight: 850 }}>{t('adminPortal.accounts.grantPlanTitle', 'Cấp gói PLUS/PREMIUM')}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              {t('adminPortal.accounts.accountLabel', 'Tài khoản')}: <strong>{planGrantDialog.user?.name}</strong> ({planGrantDialog.user?.email})
+            </Typography>
+            <Alert severity="info">
+              {t('adminPortal.accounts.grantPlanInfo', 'Đây là quyền cấp trực tiếp, không qua thanh toán. Thời hạn theo Plan được cộng nối tiếp nếu tài khoản đang còn gói hoạt động.')}
+            </Alert>
+            {planGrantDialog.loading && (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+                <CircularProgress size={28} />
+              </Box>
+            )}
+            {planGrantDialog.loadError && (
+              <Alert severity="error">{planGrantDialog.loadError}</Alert>
+            )}
+            {!planGrantDialog.loading && !planGrantDialog.loadError && planGrantDialog.plans.length === 0 && (
+              <Alert severity="warning">
+                {t('adminPortal.accounts.noActivePlansWarning', 'Không có Plan PLUS/PREMIUM đang hoạt động. Hãy kiểm tra cấu hình gói cước trước.')}
+              </Alert>
+            )}
+            {!planGrantDialog.loading && planGrantDialog.plans.length > 0 && (
+              <TextField
+                select
+                fullWidth
+                label={t('adminPortal.accounts.selectPlanLabel', 'Chọn gói')}
+                value={planGrantDialog.planId}
+                onChange={(event) =>
+                  setPlanGrantDialog((current) => ({ ...current, planId: event.target.value }))
+                }
+              >
+                {planGrantDialog.plans.map((plan) => (
+                  <MenuItem key={plan._id} value={plan._id}>
+                    {plan.name} · {plan.durationInDays} {t('adminPortal.accounts.daysUnit', 'ngày')}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ p: 2.5, pt: 1 }}>
+          <Button onClick={handleClosePlanGrant} disabled={planGrantDialog.saving}>
+            {t('adminPortal.accounts.cancelShortBtn', 'Hủy')}
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleGrantPlan}
+            disabled={
+              planGrantDialog.loading ||
+              planGrantDialog.saving ||
+              !planGrantDialog.planId
+            }
+            startIcon={planGrantDialog.saving ? <CircularProgress size={16} color="inherit" /> : <PremiumPlanIcon />}
+            sx={{ fontWeight: 800, bgcolor: '#6c63ff', '&:hover': { bgcolor: '#534bae' } }}
+          >
+            {planGrantDialog.saving ? t('adminPortal.accounts.grantingBtn', 'Đang cấp...') : t('adminPortal.accounts.grantPlanBtn', 'Cấp gói')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1004,7 +1212,7 @@ function Accounts() {
             <Box sx={{ minWidth: 0, pr: 3 }}>
               <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
                 <Typography variant="h6" fontWeight={850} letterSpacing="-0.02em">
-                  Quản Lý Hạn Mức AI
+                  {t('adminPortal.accounts.aiQuotaTitle', 'Quản Lý Hạn Mức AI')}
                 </Typography>
                 <Chip
                   label="Rate Limit"
@@ -1032,7 +1240,7 @@ function Accounts() {
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', py: 6, gap: 2 }}>
               <CircularProgress size={36} sx={{ color: '#8b5cf6' }} />
               <Typography variant="body2" color="text.secondary" fontWeight={600}>
-                Đang tải thông tin hạn mức AI...
+                {t('adminPortal.accounts.loadingAiQuota', 'Đang tải thông tin hạn mức AI...')}
               </Typography>
             </Box>
           ) : (
@@ -1064,10 +1272,10 @@ function Accounts() {
                       noWrap
                       sx={{ fontSize: '0.66rem', letterSpacing: 0.3, width: '100%', textAlign: 'center' }}
                     >
-                      Gói Mặc Định
+                      {t('adminPortal.accounts.defaultTierLabel', 'Gói Mặc Định')}
                     </Typography>
                     <Typography variant="h6" fontWeight={900} noWrap sx={{ color: '#a78bfa', mt: 0.5, lineHeight: 1.2 }}>
-                      {aiQuotaDialog.info?.tierLimit ?? 3} <Typography component="span" variant="caption" fontWeight={700}>lượt</Typography>
+                      {aiQuotaDialog.info?.unlimited ? '∞' : (aiQuotaDialog.info?.tierLimit ?? 3)} <Typography component="span" variant="caption" fontWeight={700}>{aiQuotaDialog.info?.unlimited ? t('adminPortal.accounts.unlimited', 'không giới hạn') : t('adminPortal.accounts.turnsUnit', 'lượt')}</Typography>
                     </Typography>
                   </Paper>
                 </Grid>
@@ -1097,10 +1305,10 @@ function Accounts() {
                       noWrap
                       sx={{ fontSize: '0.66rem', letterSpacing: 0.3, width: '100%', textAlign: 'center' }}
                     >
-                      Đã Dùng Hôm Nay
+                      {t('adminPortal.accounts.usedTodayLabel', 'Đã Dùng Hôm Nay')}
                     </Typography>
                     <Typography variant="h6" fontWeight={900} noWrap sx={{ color: '#60a5fa', mt: 0.5, lineHeight: 1.2 }}>
-                      {(aiQuotaDialog.info?.usedToday ?? aiQuotaDialog.info?.used24h ?? 0)} <Typography component="span" variant="caption" fontWeight={700}>lượt</Typography>
+                      {aiQuotaDialog.info?.usedToday ?? aiQuotaDialog.info?.used24h ?? 0} <Typography component="span" variant="caption" fontWeight={700}>{t('adminPortal.accounts.turnsUnit', 'lượt')}</Typography>
                     </Typography>
                   </Paper>
                 </Grid>
@@ -1130,10 +1338,10 @@ function Accounts() {
                       noWrap
                       sx={{ fontSize: '0.66rem', letterSpacing: 0.3, width: '100%', textAlign: 'center' }}
                     >
-                      Lượt Còn Lại
+                      {t('adminPortal.accounts.remainingTurnsLabel', 'Lượt Còn Lại')}
                     </Typography>
                     <Typography variant="h6" fontWeight={900} noWrap sx={{ color: '#34d399', mt: 0.5, lineHeight: 1.2 }}>
-                      {aiQuotaDialog.info?.remaining ?? 0} <Typography component="span" variant="caption" fontWeight={700}>lượt</Typography>
+                      {aiQuotaDialog.info?.unlimited ? '∞' : (aiQuotaDialog.info?.remaining ?? 0)} <Typography component="span" variant="caption" fontWeight={700}>{aiQuotaDialog.info?.unlimited ? t('adminPortal.accounts.unlimited', 'không giới hạn') : t('adminPortal.accounts.turnsUnit', 'lượt')}</Typography>
                     </Typography>
                   </Paper>
                 </Grid>
@@ -1164,10 +1372,10 @@ function Accounts() {
                       noWrap
                       sx={{ fontSize: '0.66rem', letterSpacing: 0.3, width: '100%', textAlign: 'center' }}
                     >
-                      Hạn Mức Tổng
+                      {t('adminPortal.accounts.totalQuotaLabel', 'Hạn Mức Tổng')}
                     </Typography>
                     <Typography variant="h6" fontWeight={900} noWrap sx={{ color: '#fbbf24', mt: 0.5, lineHeight: 1.2 }}>
-                      {aiQuotaDialog.info?.effectiveLimit ?? 5} <Typography component="span" variant="caption" fontWeight={700}>/ngày</Typography>
+                      {aiQuotaDialog.info?.unlimited ? '∞' : (aiQuotaDialog.info?.effectiveLimit ?? 5)} <Typography component="span" variant="caption" fontWeight={700}>{aiQuotaDialog.info?.unlimited ? t('adminPortal.accounts.unlimited', 'không giới hạn') : t('adminPortal.accounts.perDayUnit', '/ngày')}</Typography>
                     </Typography>
                   </Paper>
                 </Grid>
@@ -1185,24 +1393,30 @@ function Accounts() {
                   bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : '#f8fafc'),
                 }}
               >
+                {aiQuotaDialog.info?.unlimited && (
+                  <Alert severity="info" sx={{ mb: 2 }}>
+                    {t('adminPortal.accounts.adminUnlimitedNote', 'Tài khoản Admin không bị giới hạn lượt AI, nên không cần cấu hình thêm.')}
+                  </Alert>
+                )}
                 <Typography variant="subtitle2" fontWeight={800} sx={{ mb: 2, color: 'text.primary' }}>
-                  Cấu Hình Hạn Mức Tùy Chỉnh
+                  {t('adminPortal.accounts.customQuotaConfigHeading', 'Cấu Hình Hạn Mức Tùy Chỉnh')}
                 </Typography>
 
                 <Stack spacing={2.5}>
                   {/* Custom AI Limit Override */}
                   <Box>
                     <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
-                      Hạn mức cố định riêng cho user (Custom Limit Override)
+                      {t('adminPortal.accounts.customLimitForRole', { roleLabel: aiQuotaDialog.user?.role === 'artist' ? t('adminPortal.accounts.roleArtistShort', 'nghệ sĩ') : 'user', defaultValue: 'Hạn mức cố định riêng cho {{roleLabel}} (Custom Limit Override)' })}
                     </Typography>
                     <TextField
-                      placeholder="Bỏ trống để dùng mặc định của gói tài khoản"
+                      placeholder={t('adminPortal.accounts.customLimitPlaceholder', 'Bỏ trống để dùng mặc định của gói tài khoản')}
                       type="number"
                       fullWidth
                       value={aiQuotaDialog.customAiLimit}
+                      disabled={aiQuotaDialog.info?.unlimited}
                       onChange={(e) => setAiQuotaDialog((prev) => ({ ...prev, customAiLimit: e.target.value }))}
                       InputProps={{
-                        endAdornment: <InputAdornment position="end">lượt / ngày</InputAdornment>,
+                        endAdornment: <InputAdornment position="end">{t('adminPortal.accounts.turnsPerDayUnit', 'lượt / ngày')}</InputAdornment>,
                         sx: {
                           borderRadius: 1.5,
                           fontWeight: 700,
@@ -1212,23 +1426,24 @@ function Accounts() {
                       }}
                     />
                     <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block', fontSize: 11 }}>
-                      💡 Ví dụ nhập 50: User sẽ có 50 lượt/ngày thay vì hạn mức mặc định của gói ({aiQuotaDialog.info?.tierLimit ?? 3} lượt).
+                      {t('adminPortal.accounts.customLimitExample', { tierLimit: aiQuotaDialog.info?.tierLimit ?? 3, defaultValue: '💡 Ví dụ nhập 50: tài khoản sẽ có 50 lượt/ngày thay vì hạn mức mặc định ({{tierLimit}} lượt).' })}
                     </Typography>
                   </Box>
 
                   {/* Bonus AI Quota */}
                   <Box>
                     <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
-                      Số lượt AI thưởng thêm (Bonus AI Quota)
+                      {t('adminPortal.accounts.bonusQuotaLabel', 'Số lượt AI thưởng thêm (Bonus AI Quota)')}
                     </Typography>
                     <TextField
                       placeholder="0"
                       type="number"
                       fullWidth
                       value={aiQuotaDialog.bonusAiQuota}
+                      disabled={aiQuotaDialog.info?.unlimited}
                       onChange={(e) => setAiQuotaDialog((prev) => ({ ...prev, bonusAiQuota: e.target.value }))}
                       InputProps={{
-                        endAdornment: <InputAdornment position="end">lượt cộng thêm</InputAdornment>,
+                        endAdornment: <InputAdornment position="end">{t('adminPortal.accounts.bonusTurnsUnit', 'lượt cộng thêm')}</InputAdornment>,
                         sx: {
                           borderRadius: 1.5,
                           fontWeight: 700,
@@ -1241,13 +1456,14 @@ function Accounts() {
                     {/* Quick Boost Preset Buttons */}
                     <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1.25, flexWrap: 'wrap', gap: 0.75 }}>
                       <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ mr: 0.5 }}>
-                        Tặng nhanh:
+                        {t('adminPortal.accounts.quickBoostLabel', 'Tặng nhanh:')}
                       </Typography>
                       {[5, 10, 20, 50].map((preset) => (
                         <Chip
                           key={preset}
                           label={`+${preset}`}
                           size="small"
+                          disabled={aiQuotaDialog.info?.unlimited}
                           onClick={() => setAiQuotaDialog((prev) => ({ ...prev, bonusAiQuota: (Number(prev.bonusAiQuota) || 0) + preset }))}
                           clickable
                           sx={{
@@ -1264,6 +1480,7 @@ function Accounts() {
                       <Chip
                         label="Reset 0"
                         size="small"
+                        disabled={aiQuotaDialog.info?.unlimited}
                         onClick={() => setAiQuotaDialog((prev) => ({ ...prev, bonusAiQuota: 0 }))}
                         clickable
                         sx={{
@@ -1308,12 +1525,16 @@ function Accounts() {
 
                 <Box sx={{ flexGrow: 1 }}>
                   <Typography variant="caption" color="text.secondary" fontWeight={700} display="block">
-                    TỔNG HẠN MỨC HIỆU LỰC MỚI CỦA USER
+                    {t('adminPortal.accounts.totalEffectiveLimitHeading', { roleLabel: aiQuotaDialog.user?.role === 'artist' ? t('adminPortal.accounts.roleArtistUpper', 'NGHỆ SĨ') : 'USER', defaultValue: 'TỔNG HẠN MỨC HIỆU LỰC MỚI CỦA {{roleLabel}}' })}
                   </Typography>
                   <Typography variant="subtitle1" fontWeight={900} sx={{ color: 'text.primary' }}>
-                    {(aiQuotaDialog.customAiLimit !== '' ? Number(aiQuotaDialog.customAiLimit) : (aiQuotaDialog.info?.tierLimit ?? 3)) +
-                      Number(aiQuotaDialog.bonusAiQuota || 0)}{' '}
-                    <span style={{ fontSize: 13, fontWeight: 600, color: '#a78bfa' }}>yêu cầu / 24 giờ</span>
+                    {aiQuotaDialog.info?.unlimited ? t('adminPortal.accounts.unlimitedTitle', 'Không giới hạn') : (
+                      <>
+                        {(aiQuotaDialog.customAiLimit !== '' ? Number(aiQuotaDialog.customAiLimit) : (aiQuotaDialog.info?.tierLimit ?? 3)) +
+                          Number(aiQuotaDialog.bonusAiQuota || 0)}{' '}
+                        <span style={{ fontSize: 13, fontWeight: 600, color: '#a78bfa' }}>{t('adminPortal.accounts.requestsPer24h', 'yêu cầu / 24 giờ')}</span>
+                      </>
+                    )}
                   </Typography>
                 </Box>
               </Box>
@@ -1327,12 +1548,12 @@ function Accounts() {
             disabled={aiQuotaDialog.saving}
             sx={{ borderRadius: 1.5, fontWeight: 700, px: 2.5, color: 'text.secondary' }}
           >
-            Hủy Bỏ
+            {t('adminPortal.accounts.cancelBtn', 'Hủy bỏ')}
           </Button>
           <Button
             variant="contained"
             onClick={handleSaveAiQuota}
-            disabled={aiQuotaDialog.saving || aiQuotaDialog.loading}
+            disabled={aiQuotaDialog.saving || aiQuotaDialog.loading || aiQuotaDialog.info?.unlimited}
             sx={{
               borderRadius: 1.5,
               fontWeight: 800,
@@ -1346,7 +1567,7 @@ function Accounts() {
               },
             }}
           >
-            {aiQuotaDialog.saving ? <CircularProgress size={20} color="inherit" /> : 'Cập Nhật Hạn Mức'}
+            {aiQuotaDialog.saving ? <CircularProgress size={20} color="inherit" /> : t('adminPortal.accounts.updateQuotaBtn', 'Cập Nhật Hạn Mức')}
           </Button>
         </DialogActions>
       </Dialog>

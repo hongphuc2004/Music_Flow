@@ -27,6 +27,7 @@ import {
   VisibilityOff,
 } from '@mui/icons-material';
 import FloatingTextField from '../../components/common/ui/FloatingTextField';
+import { useLanguage } from '../../context/LanguageContext';
 
 const ArtistRegister = () => {
   const [form, setForm] = useState({ name: '', email: '', password: '', avatar: '', bio: '' });
@@ -35,6 +36,7 @@ const ArtistRegister = () => {
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
+  const { t } = useLanguage();
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -48,13 +50,13 @@ const ArtistRegister = () => {
     setError('');
     try {
       const res = await api.post('/artist/register', form);
-      setMessage(res.data.message || 'Đăng ký thành công!');
+      setMessage(res.data.message || t('artistPortal.register.registerSuccess', 'Đăng ký thành công!'));
       localStorage.removeItem('role');
       setTimeout(() => {
         window.location.replace('/artist/dashboard?auth=login');
       }, 1200);
     } catch (err) {
-      setError(err.response?.data?.message || 'Đăng ký thất bại');
+      setError(err.response?.data?.message || t('artistPortal.register.registerFailed', 'Đăng ký thất bại'));
     }
     setLoading(false);
   };
@@ -127,10 +129,10 @@ const ArtistRegister = () => {
               />
             </Box>
             <Typography variant="h4" fontWeight={850} gutterBottom sx={{ color: '#0f172a' }}>
-              Đăng ký Artist
+              {t('artistPortal.register.title', 'Đăng ký Artist')}
             </Typography>
             <Typography sx={{ fontSize: 15.5, color: '#475569' }}>
-              Tạo hồ sơ nghệ sĩ để phát hành và quản lý nhạc
+              {t('artistPortal.register.subtitle', 'Tạo hồ sơ nghệ sĩ để phát hành và quản lý nhạc')}
             </Typography>
           </Box>
 
@@ -140,7 +142,7 @@ const ArtistRegister = () => {
           <form onSubmit={handleSubmit}>
             <FloatingTextField
               name="name"
-              label="Tên nghệ sĩ"
+              label={t('artistPortal.register.artistName', 'Tên nghệ sĩ')}
               fullWidth
               sx={fieldSx}
               value={form.name}
@@ -173,7 +175,7 @@ const ArtistRegister = () => {
             />
             <FloatingTextField
               name="password"
-              label="Mật khẩu"
+              label={t('artistPortal.register.password', 'Mật khẩu')}
               type={showPassword ? 'text' : 'password'}
               fullWidth
               sx={fieldSx}
@@ -189,7 +191,7 @@ const ArtistRegister = () => {
                 ),
                 endAdornment: (
                   <InputAdornment position="end">
-                    <IconButton onClick={() => setShowPassword(!showPassword)} edge="end" aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}>
+                    <IconButton onClick={() => setShowPassword(!showPassword)} edge="end" aria-label={showPassword ? t('artistPortal.register.hidePassword', 'Ẩn mật khẩu') : t('artistPortal.register.showPassword', 'Hiện mật khẩu')}>
                       {showPassword ? <VisibilityOff /> : <Visibility />}
                     </IconButton>
                   </InputAdornment>
@@ -213,7 +215,7 @@ const ArtistRegister = () => {
             />
             <FloatingTextField
               name="bio"
-              label="Giới thiệu"
+              label={t('artistPortal.register.bio', 'Giới thiệu')}
               fullWidth
               multiline
               minRows={3}
@@ -229,13 +231,13 @@ const ArtistRegister = () => {
               }}
             />
             <Button type="submit" fullWidth variant="contained" size="large" disabled={loading} sx={{ py: 1.55, borderRadius: 2, fontSize: 16, background: 'linear-gradient(135deg, #00bcd4 0%, #6c63ff 76%)', boxShadow: '0 14px 28px rgba(0, 188, 212, 0.24)', '&:hover': { background: 'linear-gradient(135deg, #00a9bd 0%, #5f57f4 76%)' } }}>
-              {loading ? 'Đang đăng ký...' : 'Đăng ký'}
+              {loading ? t('artistPortal.register.registering', 'Đang đăng ký...') : t('artistPortal.register.submit', 'Đăng ký')}
             </Button>
           </form>
 
           <Box sx={{ mt: 3.5, textAlign: 'center' }}>
             <Button variant="text" sx={{ color: '#00a9bd', fontWeight: 800 }} onClick={() => navigate('/artist/dashboard?auth=login')}>
-              Đã có tài khoản Artist? Đăng nhập
+              {t('artistPortal.register.alreadyHaveAccount', 'Đã có tài khoản Artist? Đăng nhập')}
             </Button>
           </Box>
         </Paper>
@@ -243,16 +245,16 @@ const ArtistRegister = () => {
         <Box sx={{ color: '#111827', display: { xs: 'none', md: 'block' } }}>
           <Chip icon={<MicExternalOnOutlined />} label="Creator profile" sx={{ mb: 3, color: '#175a66', bgcolor: 'rgba(255,255,255,0.72)', border: '1px solid rgba(23,90,102,0.14)', '& .MuiChip-icon': { color: '#00bcd4' } }} />
           <Typography component="h1" sx={{ maxWidth: 540, fontSize: { md: 52, lg: 60 }, lineHeight: 1, fontWeight: 850, mb: 2 }}>
-            Đưa âm nhạc của bạn lên MusicFlow.
+            {t('artistPortal.register.heroTitle', 'Đưa âm nhạc của bạn lên MusicFlow.')}
           </Typography>
           <Typography sx={{ maxWidth: 480, color: '#536070', fontSize: 17, lineHeight: 1.7 }}>
-            Tạo hồ sơ nghệ sĩ, quản lý bài phát hành và xây dựng sự hiện diện của bạn với người nghe.
+            {t('artistPortal.register.heroSubtitle', 'Tạo hồ sơ nghệ sĩ, quản lý bài phát hành và xây dựng sự hiện diện của bạn với người nghe.')}
           </Typography>
           <Stack direction="row" spacing={2} sx={{ mt: 5 }}>
             {[
-              { icon: <AlbumOutlined />, label: 'Phát hành' },
-              { icon: <GraphicEqOutlined />, label: 'Theo dõi' },
-              { icon: <MicExternalOnOutlined />, label: 'Hồ sơ' },
+              { icon: <AlbumOutlined />, label: t('artistPortal.register.featureRelease', 'Phát hành') },
+              { icon: <GraphicEqOutlined />, label: t('artistPortal.register.featureTrack', 'Theo dõi') },
+              { icon: <MicExternalOnOutlined />, label: t('artistPortal.register.featureProfile', 'Hồ sơ') },
             ].map((item) => (
               <Box key={item.label} sx={{ minWidth: 118, p: 2, borderRadius: 2, bgcolor: 'rgba(255,255,255,0.68)', border: '1px solid rgba(17,24,39,0.08)', boxShadow: '0 18px 42px rgba(37, 47, 74, 0.08)' }}>
                 <Box sx={{ color: '#00bcd4', mb: 1, display: 'flex' }}>{item.icon}</Box>

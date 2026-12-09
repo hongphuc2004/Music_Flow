@@ -26,8 +26,10 @@ import ClientLayout from '../../components/Layout/client/ClientLayout';
 import { clientPlaylistsApi } from '../../services/client.service';
 import { useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
+import { useLanguage } from '../../context/LanguageContext';
 
 function ClientCollection() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { collectionId } = useParams();
   const { playSong } = useClientPlayerActions();
@@ -49,14 +51,14 @@ function ClientCollection() {
         setPlaylist(playlistData);
         setSongs(Array.isArray(playlistData?.songs) ? playlistData.songs : []);
       } catch (err) {
-        setError(err.response?.data?.message || 'Không thể tải dữ liệu bộ sưu tập.');
+        setError(err.response?.data?.message || t('collection.loadError', 'Không thể tải dữ liệu bộ sưu tập.'));
       } finally {
         setLoading(false);
       }
     };
 
     if (collectionId) fetchPlaylist();
-  }, [collectionId]);
+  }, [collectionId, t]);
 
   const totalPlays = useMemo(() => {
     return songs.reduce((sum, s) => sum + (s.playCount || 0), 0);
@@ -68,7 +70,7 @@ function ClientCollection() {
   };
 
   return (
-    <ClientLayout title="Chi tiết Bộ sưu tập">
+    <ClientLayout title={t('collection.title', 'Chi tiết Bộ sưu tập')}>
       {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 3 }}>{error}</Alert>}
 
       <Stack spacing={3.5}>
@@ -93,7 +95,7 @@ function ClientCollection() {
               transition: 'all 0.2s ease'
             }}
           >
-            Quay lại
+            {t('collection.back', 'Quay lại')}
           </Button>
         </Box>
 
@@ -167,7 +169,7 @@ function ClientCollection() {
                 <Box sx={{ minWidth: 0 }}>
                   <Chip 
                     icon={<CollectionCategoryIcon style={{ fontSize: 12, color: '#fff' }} />}
-                    label="BỘ SƯU TẬP" 
+                    label={t('collection.badge', 'BỘ SƯU TẬP')} 
                     size="small" 
                     sx={{ 
                       bgcolor: '#6c63ff', 
@@ -190,7 +192,7 @@ function ClientCollection() {
                       mb: 1
                     }}
                   >
-                    {playlist?.name || 'Untitled collection'}
+                    {playlist?.name || t('collection.untitled', 'Bộ sưu tập chưa đặt tên')}
                   </Typography>
 
                   {playlist?.description && (
@@ -212,15 +214,15 @@ function ClientCollection() {
                   )}
 
                   <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: { xs: 'center', sm: 'flex-start' }, gap: 1 }}>
-                    <span>{songs.length} bài hát</span>
+                    <span>{t('collection.songsCount', { count: songs.length, defaultValue: `${songs.length} bài hát` })}</span>
                     <span>•</span>
-                    <span>Hệ thống phân phối</span>
+                    <span>{t('collection.systemCurated', 'Hệ thống phân phối')}</span>
                     {totalPlays > 0 && (
                       <>
                         <span>•</span>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                           <PlayCountIcon sx={{ fontSize: 15 }} />
-                          {totalPlays.toLocaleString('vi-VN')} lượt phát
+                          {t('collection.playsCount', { count: totalPlays.toLocaleString('vi-VN'), defaultValue: `${totalPlays.toLocaleString('vi-VN')} lượt phát` })}
                         </span>
                       </>
                     )}
@@ -254,7 +256,7 @@ function ClientCollection() {
                     }
                   }}
                 >
-                  Phát Tất Cả
+                  {t('collection.playAll', 'Phát Tất Cả')}
                 </Button>
               </Box>
             </Stack>
@@ -275,7 +277,7 @@ function ClientCollection() {
           }}
         >
           <Typography variant="h5" sx={{ fontWeight: 900, mb: 3, letterSpacing: '-0.5px' }}>
-            Danh sách bài hát
+            {t('collection.tracklistTitle', 'Danh sách bài hát')}
           </Typography>
 
           {loading ? (
@@ -347,20 +349,20 @@ function ClientCollection() {
                         {song.title}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" noWrap sx={{ fontWeight: 500 }}>
-                        {(song.artists || []).map((artist) => artist?.name).filter(Boolean).join(', ') || 'Nghệ sĩ ẩn danh'}
+                        {(song.artists || []).map((artist) => artist?.name).filter(Boolean).join(', ') || t('collection.unknownArtist', 'Nghệ sĩ ẩn danh')}
                       </Typography>
                     </Box>
 
                     {/* Stats */}
                     <Box sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 100, textAlign: 'right', mr: 2 }}>
                       <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
-                        {(song.playCount || 0).toLocaleString('vi-VN')} lượt phát
+                        {t('collection.playsCount', { count: (song.playCount || 0).toLocaleString('vi-VN'), defaultValue: `${(song.playCount || 0).toLocaleString('vi-VN')} lượt phát` })}
                       </Typography>
                     </Box>
 
                     {/* Action Row */}
                     <Stack direction="row" spacing={1} alignItems="center" onClick={(e) => e.stopPropagation()}>
-                      <Tooltip title="Phát bài hát" arrow>
+                      <Tooltip title={t('collection.playSong', 'Phát bài hát')} arrow>
                         <IconButton
                           size="small"
                           onClick={() => playSong(song, { queue: songs })}
@@ -405,7 +407,7 @@ function ClientCollection() {
 
               {!songs.length && (
                 <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center', fontWeight: 555 }}>
-                  Bộ sưu tập này chưa có bài hát nào.
+                  {t('collection.empty', 'Bộ sưu tập này chưa có bài hát nào.')}
                 </Typography>
               )}
             </Stack>

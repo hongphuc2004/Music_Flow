@@ -9,6 +9,7 @@ import {
   PublicRounded as PublicIcon,
 } from '@mui/icons-material';
 import { getOptimizedImageUrl } from '../../../utils/imageUtil';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const ClientPlaylistCard = ({
   playlist,
@@ -18,6 +19,7 @@ const ClientPlaylistCard = ({
   onDelete = null,
   showPrivacyBadge = false,
 }) => {
+  const { t } = useLanguage();
   const hasCover = playlist.coverImage && playlist.coverImage.trim() !== '';
   const songCount = playlist.songCount !== undefined ? playlist.songCount : (playlist.songs?.length || 0);
 
@@ -191,7 +193,7 @@ const ClientPlaylistCard = ({
           >
             {playlist.isPublic ? <PublicIcon sx={{ fontSize: 11 }} /> : <LockIcon sx={{ fontSize: 11 }} />}
             <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 800 }}>
-              {playlist.isPublic ? 'Public' : 'Private'}
+              {playlist.isPublic ? t('playlist.public', 'Công khai') : t('playlist.private', 'Riêng tư')}
             </Typography>
           </Box>
         )}
@@ -210,7 +212,7 @@ const ClientPlaylistCard = ({
           }}
           noWrap
         >
-          {playlist.name || 'Không tên'}
+          {playlist.name || t('playlist.untitled', 'Không tên')}
         </Typography>
         <Typography
           variant="caption"
@@ -227,7 +229,7 @@ const ClientPlaylistCard = ({
             width: '100%',
           }}
         >
-          {playlist.description || 'Không có mô tả.'}
+          {playlist.description || t('playlist.noDescription', 'Không có mô tả.')}
         </Typography>
         <Typography
           variant="caption"
@@ -239,7 +241,7 @@ const ClientPlaylistCard = ({
             color: 'primary.main',
           }}
         >
-          {songCount} bài hát
+          {t('playlist.songCount', { defaultValue: '{{count}} bài hát', count: songCount })}
         </Typography>
       </Box>
     </Box>

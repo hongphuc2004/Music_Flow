@@ -31,6 +31,7 @@ import { syncArtistSession } from '../../../utils/artistSession';
 import useAppToast from '../../../components/common/js/useAppToast';
 import FloatingTextField from '../../common/ui/FloatingTextField';
 import ForgotPasswordDialog from '../../auth/ForgotPasswordDialog';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
@@ -74,9 +75,9 @@ const initializeGoogle = (clientId) => {
   initializedGoogleClientId = clientId;
 };
 
-const requestGoogleAccessToken = ({ clientId, onSuccess, onError }) => {
+const requestGoogleAccessToken = ({ clientId, onSuccess, onError, t }) => {
   if (!window.google?.accounts?.oauth2 || !clientId) {
-    onError?.(new Error('Google OAuth chưa sẵn sàng.'));
+    onError?.(new Error(t('artistPortal.authDialog.googleNotReady', 'Google OAuth chưa sẵn sàng.')));
     return;
   }
 
@@ -88,10 +89,10 @@ const requestGoogleAccessToken = ({ clientId, onSuccess, onError }) => {
         onSuccess(response.access_token);
         return;
       }
-      onError?.(new Error(response?.error || 'Không lấy được Google token.'));
+      onError?.(new Error(response?.error || t('artistPortal.authDialog.googleTokenError', 'Không lấy được Google token.')));
     },
     error_callback: (error) => {
-      onError?.(new Error(error?.message || error?.type || 'Đăng nhập Google bị hủy.'));
+      onError?.(new Error(error?.message || error?.type || t('artistPortal.authDialog.googleCancelled', 'Đăng nhập Google bị hủy.')));
     },
   });
 
@@ -102,6 +103,7 @@ function ArtistAuthDialog() {
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   
   const authParam = params.get('auth');
@@ -125,8 +127,8 @@ function ArtistAuthDialog() {
         initializeGoogle(GOOGLE_CLIENT_ID);
         setGoogleReady(true);
       })
-      .catch(() => setError('Không thể tải Google SDK.'));
-  }, []);
+      .catch(() => setError(t('artistPortal.authDialog.googleSdkError', 'Không thể tải Google SDK.')));
+  }, [t]);
 
   const closeDialog = useCallback(() => {
     if (!localStorage.getItem('role') || localStorage.getItem('role') !== 'artist') {
@@ -183,7 +185,7 @@ function ArtistAuthDialog() {
       const res = await api.post('/artist/login', formData);
       completeArtistAuth(res.data);
     } catch (err) {
-      setError(err.response?.data?.message || 'Email hoặc mật khẩu không đúng.');
+      setError(err.response?.data?.message || t('artistPortal.authDialog.invalidCredentials', 'Email hoặc mật khẩu không đúng.'));
     } finally {
       setLoading(false);
     }
@@ -198,13 +200,13 @@ function ArtistAuthDialog() {
       await api.post('/artist/register', registerForm);
       showToast({
         severity: 'success',
-        title: 'Đăng ký thành công!',
-        message: 'Tài khoản nghệ sĩ đã được tạo. Vui lòng đăng nhập.',
+        title: t('artistPortal.authDialog.registerSuccessTitle', 'Đăng ký thành công!'),
+        message: t('artistPortal.authDialog.registerSuccessMessage', 'Tài khoản nghệ sĩ đã được tạo. Vui lòng đăng nhập.'),
       });
       setRegisterForm({ name: '', email: '', password: '', avatar: '', bio: '' });
       switchMode('login');
     } catch (err) {
-      setError(err.response?.data?.message || 'Đăng ký nghệ sĩ thất bại.');
+      setError(err.response?.data?.message || t('artistPortal.authDialog.registerFailed', 'Đăng ký nghệ sĩ thất bại.'));
     } finally {
       setLoading(false);
     }
@@ -212,7 +214,7 @@ function ArtistAuthDialog() {
 
   const handleGoogleLogin = async () => {
     if (!GOOGLE_CLIENT_ID) {
-      setError('Chua cau hinh Google Login.');
+      setError(t('artistPortal.authDialog.googleNotConfigured', 'Chưa cấu hình Google Login.'));
       return;
     }
 
@@ -226,6 +228,7 @@ function ArtistAuthDialog() {
 
       requestGoogleAccessToken({
         clientId: GOOGLE_CLIENT_ID,
+        t,
         onSuccess: async (accessToken) => {
           try {
             const res = await api.post('/artist/google', {
@@ -234,18 +237,18 @@ function ArtistAuthDialog() {
             });
             completeArtistAuth(res.data, 'google');
           } catch (err) {
-            setError(err.response?.data?.error || err.response?.data?.message || 'Dang nhap Google that bai.');
+            setError(err.response?.data?.error || err.response?.data?.message || t('artistPortal.authDialog.googleLoginFailed', 'Đăng nhập Google thất bại.'));
           } finally {
             setGoogleLoading(false);
           }
         },
         onError: (err) => {
-          setError(err.message || 'Đăng nhập Google thất bại.');
+          setError(err.message || t('artistPortal.authDialog.googleLoginFailed', 'Đăng nhập Google thất bại.'));
           setGoogleLoading(false);
         },
       });
     } catch {
-      setError('Không thể tải Google SDK.');
+      setError(t('artistPortal.authDialog.googleSdkError', 'Không thể tải Google SDK.'));
       setGoogleLoading(false);
     }
   };
@@ -344,10 +347,12 @@ function ArtistAuthDialog() {
               />
             </Box>
             <Typography variant="h5" fontWeight={850}>
-              {isRegister ? 'Đăng ký Artist' : 'Artist Studio'}
+              {isRegister ? t('artistPortal.authDialog.registerArtist', 'Đăng ký Artist') : 'Artist Studio'}
             </Typography>
             <Typography color="text.secondary" sx={{ fontSize: 14.5, mt: 0.5 }}>
-              {isRegister ? 'Tạo hồ sơ nghệ sĩ để phát hành và quản lý nhạc' : 'Đăng nhập tài khoản nghệ sĩ của bạn'}
+              {isRegister
+                ? t('artistPortal.authDialog.registerSubtitle', 'Tạo hồ sơ nghệ sĩ để phát hành và quản lý nhạc')
+                : t('artistPortal.authDialog.loginSubtitle', 'Đăng nhập tài khoản nghệ sĩ của bạn')}
             </Typography>
           </Box>
 
@@ -358,7 +363,7 @@ function ArtistAuthDialog() {
               <Stack spacing={1.6}>
                 <FloatingTextField
                   fullWidth
-                  label="Tên nghệ sĩ"
+                  label={t('artistPortal.authDialog.artistName', 'Tên nghệ sĩ')}
                   value={registerForm.name}
                   onChange={handleRegisterChange('name')}
                   sx={fieldSx}
@@ -389,7 +394,7 @@ function ArtistAuthDialog() {
                 />
                 <FloatingTextField
                   fullWidth
-                  label="Mật khẩu"
+                  label={t('artistPortal.authDialog.password', 'Mật khẩu')}
                   type={showPassword ? 'text' : 'password'}
                   value={registerForm.password}
                   onChange={handleRegisterChange('password')}
@@ -427,7 +432,7 @@ function ArtistAuthDialog() {
                 />
                 <FloatingTextField
                   fullWidth
-                  label="Giới thiệu"
+                  label={t('artistPortal.authDialog.bio', 'Giới thiệu')}
                   multiline
                   minRows={3}
                   value={registerForm.bio}
@@ -454,7 +459,7 @@ function ArtistAuthDialog() {
                     fontWeight: 700,
                   }}
                 >
-                  {loading ? 'Đang đăng ký nghệ sĩ...' : 'Đăng ký Artist'}
+                  {loading ? t('artistPortal.authDialog.registering', 'Đang đăng ký nghệ sĩ...') : t('artistPortal.authDialog.registerArtist', 'Đăng ký Artist')}
                 </Button>
               </Stack>
             </Box>
@@ -480,7 +485,7 @@ function ArtistAuthDialog() {
                   />
                   <FloatingTextField
                     fullWidth
-                    label="Mật khẩu"
+                    label={t('artistPortal.authDialog.password', 'Mật khẩu')}
                     type={showPassword ? 'text' : 'password'}
                     value={formData.password}
                     onChange={handleLoginChange('password')}
@@ -519,7 +524,7 @@ function ArtistAuthDialog() {
                         },
                       }}
                     >
-                      Quên mật khẩu?
+                      {t('artistPortal.authDialog.forgotPassword', 'Quên mật khẩu?')}
                     </Button>
                   </Box>
                   <Button
@@ -535,19 +540,19 @@ function ArtistAuthDialog() {
                       fontWeight: 700,
                     }}
                   >
-                    {loading ? 'Đang đăng nhập...' : 'Đăng nhập Artist'}
+                    {loading ? t('artistPortal.authDialog.loggingIn', 'Đang đăng nhập...') : t('artistPortal.authDialog.loginArtist', 'Đăng nhập Artist')}
                   </Button>
                 </Stack>
               </Box>
 
-              <Divider>Hoặc</Divider>
+              <Divider>{t('artistPortal.authDialog.or', 'Hoặc')}</Divider>
               {GOOGLE_CLIENT_ID ? (
                 <Button type="button" fullWidth variant="outlined" startIcon={<GoogleIcon />} disabled={googleLoading || !googleReady} onClick={handleGoogleLogin} sx={{ py: 1.1, borderRadius: 2, borderColor: '#d8dce6', color: '#db4437', fontWeight: 700 }}>
-                  {googleLoading ? 'Đang xử lý...' : 'Đăng nhập Artist bằng Google'}
+                  {googleLoading ? t('artistPortal.authDialog.processing', 'Đang xử lý...') : t('artistPortal.authDialog.loginWithGoogle', 'Đăng nhập Artist bằng Google')}
                 </Button>
               ) : (
                 <Button type="button" fullWidth variant="outlined" startIcon={<GoogleIcon />} disabled sx={{ py: 1.1, borderRadius: 2, borderColor: '#d8dce6', color: '#db4437', fontWeight: 700 }}>
-                  Chưa cấu hình Google Login
+                  {t('artistPortal.authDialog.googleNotConfigured', 'Chưa cấu hình Google Login.')}
                 </Button>
               )}
             </>
@@ -560,7 +565,7 @@ function ArtistAuthDialog() {
               sx={{ fontWeight: 800, color: '#6c63ff' }}
               onClick={() => switchMode(isRegister ? 'login' : 'register')}
             >
-              {isRegister ? 'Đã có tài khoản? Đăng nhập Artist' : 'Đăng ký Artist'}
+              {isRegister ? t('artistPortal.authDialog.alreadyHaveAccount', 'Đã có tài khoản? Đăng nhập Artist') : t('artistPortal.authDialog.registerArtist', 'Đăng ký Artist')}
             </Button>
           </Box>
         </Stack>

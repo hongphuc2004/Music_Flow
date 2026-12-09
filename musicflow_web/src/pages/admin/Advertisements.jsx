@@ -30,7 +30,7 @@ import {
   MenuItem,
   FormControlLabel,
   Checkbox,
-  FormGroup,
+  LinearProgress,
   useTheme,
   Avatar,
 } from '@mui/material';
@@ -46,7 +46,9 @@ import {
   VisibilityRounded as ImpressionsIcon,
   TouchAppRounded as ClicksIcon,
   TrendingUpRounded as CtrIcon,
-  CloudUploadRounded as UploadIcon,
+  ContentCopyRounded as CloneIcon,
+  PlayArrowRounded as PlayIcon,
+  PauseRounded as PauseIcon,
   LinkRounded as LinkIcon,
 } from '@mui/icons-material';
 import { Layout } from '../../components/Layout';
@@ -54,6 +56,8 @@ import { adminAdsApi } from '../../services/admin.service';
 import api from '../../services/api';
 import useAppToast from '../../components/common/js/useAppToast';
 import EnhancedPagination from '../../components/common/ui/EnhancedPagination';
+import AdCampaignDialog from '../../components/admin/AdCampaignDialog';
+import { useLanguage } from '../../context/LanguageContext';
 
 const INITIAL_FORM_DATA = {
   title: '',
@@ -70,16 +74,17 @@ const INITIAL_FORM_DATA = {
   priority: 1,
 };
 
-const TIERS_CONFIG = [
-  { value: 'basic', label: 'Gói FREE (Basic)', color: '#9e9e9e' },
-  { value: 'plus', label: 'Gói PLUS (20k)', color: '#00bcd4' },
-  { value: 'premium', label: 'Gói PREMIUM (50k)', color: '#6c63ff' },
-];
-
 export default function Advertisements() {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
+
+  const tiersConfig = useMemo(() => [
+    { value: 'basic', label: t('adminPortal.ads.tierFree', 'Gói FREE (Basic)'), color: '#9e9e9e' },
+    { value: 'plus', label: t('adminPortal.ads.tierPlus', 'Gói PLUS (20k)'), color: '#00bcd4' },
+    { value: 'premium', label: t('adminPortal.ads.tierPremium', 'Gói PREMIUM (50k)'), color: '#6c63ff' },
+  ], [t]);
 
   const [ads, setAds] = useState([]);
   const [stats, setStats] = useState({
@@ -115,6 +120,8 @@ export default function Advertisements() {
   const [formLoading, setFormLoading] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [playingAdId, setPlayingAdId] = useState(null);
+  const adAudioRef = useRef(null);
 
 
   const sortedAds = useMemo(() => {
@@ -195,13 +202,13 @@ export default function Advertisements() {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lỗi',
-        message: err.response?.data?.message || 'Không thể tải danh sách quảng cáo.',
+        title: t('adminPortal.ads.errorTitle', 'Lỗi'),
+        message: err.response?.data?.message || t('adminPortal.ads.loadError', 'Không thể tải danh sách quảng cáo.'),
       });
     } finally {
       if (showSkeleton) setLoading(false);
     }
-  }, [page, rowsPerPage, searchQuery, typeFilter, statusFilter, showToast]);
+  }, [page, rowsPerPage, searchQuery, typeFilter, statusFilter, showToast, t]);
 
   useEffect(() => {
     fetchStats();
@@ -215,8 +222,8 @@ export default function Advertisements() {
       if (res.data?.success) {
         showToast({
           severity: 'success',
-          title: 'Thành công',
-          message: res.data.message || 'Đã cập nhật trạng thái quảng cáo.',
+          title: t('adminPortal.ads.successTitle', 'Thành công'),
+          message: res.data.message || t('adminPortal.ads.statusUpdated', 'Đã cập nhật trạng thái quảng cáo.'),
         });
         setAds((prev) =>
           prev.map((item) => (item._id === ad._id ? { ...item, isActive: !item.isActive } : item))
@@ -226,8 +233,8 @@ export default function Advertisements() {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lỗi',
-        message: err.response?.data?.message || 'Không thể cập nhật trạng thái.',
+        title: t('adminPortal.ads.errorTitle', 'Lỗi'),
+        message: err.response?.data?.message || t('adminPortal.ads.statusUpdateFailed', 'Không thể cập nhật trạng thái.'),
       });
     }
   };
@@ -257,6 +264,41 @@ export default function Advertisements() {
     setEditDialog({ open: true, isEdit: true, adId: ad._id });
   };
 
+  // Clone Campaign (1-click duplicate)
+  const handleCloneAd = (ad) => {
+    setFormData({
+      title: `${ad.title || 'Chiến dịch'} (Bản sao)`,
+      description: ad.description || '',
+      type: ad.type || 'banner',
+      audioUrl: ad.audioUrl || '',
+      imageUrl: ad.imageUrl || '',
+      targetUrl: ad.targetUrl || '/client/premium',
+      duration: ad.duration || 15,
+      canSkip: Boolean(ad.canSkip),
+      skipAfterSeconds: ad.skipAfterSeconds || 5,
+      applicableTiers: Array.isArray(ad.applicableTiers) ? ad.applicableTiers : ['basic'],
+      isActive: false,
+      priority: ad.priority || 1,
+    });
+    setEditDialog({ open: true, isEdit: false, adId: null });
+  };
+
+  // Quick audio preview in table
+  const handleToggleAudioPreview = (ad) => {
+    if (!ad.audioUrl) return;
+    if (playingAdId === ad._id) {
+      adAudioRef.current?.pause();
+      setPlayingAdId(null);
+      return;
+    }
+    if (adAudioRef.current) adAudioRef.current.pause();
+    const audio = new Audio(ad.audioUrl);
+    adAudioRef.current = audio;
+    audio.onended = () => setPlayingAdId(null);
+    audio.play().catch(() => setPlayingAdId(null));
+    setPlayingAdId(ad._id);
+  };
+
   // Handle Upload Image
   const handleImageFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -271,13 +313,13 @@ export default function Advertisements() {
       });
       if (res.data?.url) {
         setFormData((prev) => ({ ...prev, imageUrl: res.data.url }));
-        showToast({ severity: 'success', title: 'Tải ảnh lên thành công!' });
+        showToast({ severity: 'success', title: t('adminPortal.ads.uploadImageSuccess', 'Tải ảnh lên thành công!') });
       }
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Tải ảnh thất bại',
-        message: err.response?.data?.message || 'Vui lòng thử lại.',
+        title: t('adminPortal.ads.uploadImageFailed', 'Tải ảnh thất bại'),
+        message: err.response?.data?.message || t('adminPortal.ads.tryAgain', 'Vui lòng thử lại.'),
       });
     } finally {
       setUploadingImage(false);
@@ -299,13 +341,13 @@ export default function Advertisements() {
       });
       if (res.data?.url) {
         setFormData((prev) => ({ ...prev, audioUrl: res.data.url }));
-        showToast({ severity: 'success', title: 'Tải file âm thanh thành công!' });
+        showToast({ severity: 'success', title: t('adminPortal.ads.uploadAudioSuccess', 'Tải file âm thanh thành công!') });
       }
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Tải audio thất bại',
-        message: err.response?.data?.message || 'Vui lòng kiểm tra định dạng mp3/wav.',
+        title: t('adminPortal.ads.uploadAudioFailed', 'Tải audio thất bại'),
+        message: err.response?.data?.message || t('adminPortal.ads.checkAudioFormat', 'Vui lòng kiểm tra định dạng mp3/wav.'),
       });
     } finally {
       setUploadingAudio(false);
@@ -317,11 +359,11 @@ export default function Advertisements() {
   const handleSubmitForm = async (e) => {
     e.preventDefault();
     if (!formData.title.trim()) {
-      showToast({ severity: 'warning', title: 'Vui lòng nhập tiêu đề chiến dịch.' });
+      showToast({ severity: 'warning', title: t('adminPortal.ads.missingTitle', 'Vui lòng nhập tiêu đề chiến dịch.') });
       return;
     }
     if (formData.type === 'audio' && !formData.audioUrl.trim()) {
-      showToast({ severity: 'warning', title: 'Quảng cáo Audio yêu cầu phải có Audio URL.' });
+      showToast({ severity: 'warning', title: t('adminPortal.ads.missingAudioUrl', 'Quảng cáo Audio yêu cầu phải có Audio URL.') });
       return;
     }
 
@@ -329,10 +371,10 @@ export default function Advertisements() {
       setFormLoading(true);
       if (editDialog.isEdit) {
         await adminAdsApi.update(editDialog.adId, formData);
-        showToast({ severity: 'success', title: 'Cập nhật chiến dịch thành công!' });
+        showToast({ severity: 'success', title: t('adminPortal.ads.updateSuccess', 'Cập nhật chiến dịch thành công!') });
       } else {
         await adminAdsApi.create(formData);
-        showToast({ severity: 'success', title: 'Tạo chiến dịch quảng cáo mới thành công!' });
+        showToast({ severity: 'success', title: t('adminPortal.ads.createSuccess', 'Tạo chiến dịch quảng cáo mới thành công!') });
       }
       setEditDialog({ open: false, isEdit: false, adId: null });
       fetchAds();
@@ -340,8 +382,8 @@ export default function Advertisements() {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lỗi',
-        message: err.response?.data?.message || 'Không thể lưu quảng cáo.',
+        title: t('adminPortal.ads.errorTitle', 'Lỗi'),
+        message: err.response?.data?.message || t('adminPortal.ads.saveFailed', 'Không thể lưu quảng cáo.'),
       });
     } finally {
       setFormLoading(false);
@@ -355,7 +397,7 @@ export default function Advertisements() {
       const deletedId = deleteDialog.ad._id;
       setDeleteLoading(true);
       await adminAdsApi.delete(deletedId);
-      showToast({ severity: 'success', title: 'Đã xóa chiến dịch quảng cáo.' });
+      showToast({ severity: 'success', title: t('adminPortal.ads.deleteSuccess', 'Đã xóa chiến dịch quảng cáo.') });
       setDeleteDialog({ open: false, ad: null });
       setAds((prev) => prev.filter((a) => a._id !== deletedId));
       setTotal((prev) => Math.max(0, prev - 1));
@@ -364,8 +406,8 @@ export default function Advertisements() {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lỗi xóa',
-        message: err.response?.data?.message || 'Không thể xóa quảng cáo.',
+        title: t('adminPortal.ads.deleteErrorTitle', 'Lỗi xóa'),
+        message: err.response?.data?.message || t('adminPortal.ads.deleteFailed', 'Không thể xóa quảng cáo.'),
       });
     } finally {
       setDeleteLoading(false);
@@ -384,7 +426,7 @@ export default function Advertisements() {
   };
 
   return (
-    <Layout title="Quản Lý Quảng Cáo">
+    <Layout title={t('adminPortal.ads.pageTitle', 'Quản Lý Quảng Cáo')}>
       <Box sx={{ width: '100%', pb: 3 }}>
         {/* Header */}
         <Stack
@@ -411,16 +453,16 @@ export default function Advertisements() {
                 <CampaignIcon sx={{ fontSize: 22 }} />
               </Box>
               <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: -0.5 }}>
-                Quản Lý Quảng Cáo
+                {t('adminPortal.ads.pageTitle', 'Quản Lý Quảng Cáo')}
               </Typography>
             </Stack>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              Kiểm soát chiến dịch Banner & Audio Ads xen kẽ, theo dõi Impressions, Clicks và CTR thực tế.
+              {t('adminPortal.ads.subtitle', 'Kiểm soát chiến dịch Banner & Audio Ads xen kẽ, theo dõi Impressions, Clicks và CTR thực tế.')}
             </Typography>
           </Box>
 
           <Stack direction="row" spacing={1.5} alignItems="center">
-            <Tooltip title="Làm mới dữ liệu">
+            <Tooltip title={t('adminPortal.ads.refreshTooltip', 'Làm mới dữ liệu')}>
               <IconButton
                 onClick={() => {
                   fetchStats();
@@ -450,7 +492,7 @@ export default function Advertisements() {
                 boxShadow: '0 4px 14px rgba(108, 99, 255, 0.3)',
               }}
             >
-              Tạo Chiến Dịch
+              {t('adminPortal.ads.createCampaignBtn', 'Tạo Chiến Dịch')}
             </Button>
           </Stack>
         </Stack>
@@ -474,13 +516,13 @@ export default function Advertisements() {
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Box>
                     <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                      Chiến Dịch
+                      {t('adminPortal.ads.statCampaigns', 'Chiến Dịch')}
                     </Typography>
                     <Typography variant="h4" sx={{ fontWeight: 800, mt: 0.5, color: '#6c63ff' }}>
                       {stats.totalAds}
                     </Typography>
                     <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      {stats.activeAds} đang chạy • {stats.audioCount} audio, {stats.bannerCount} banner
+                      {t('adminPortal.ads.statCampaignsSub', { active: stats.activeAds, audio: stats.audioCount, banner: stats.bannerCount, defaultValue: '{{active}} đang chạy • {{audio}} audio, {{banner}} banner' })}
                     </Typography>
                   </Box>
                   <Box
@@ -519,13 +561,13 @@ export default function Advertisements() {
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Box>
                     <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                      Lượt Hiển Thị (Impressions)
+                      {t('adminPortal.ads.statImpressions', 'Lượt Hiển Thị (Impressions)')}
                     </Typography>
                     <Typography variant="h4" sx={{ fontWeight: 800, mt: 0.5, color: '#00bcd4' }}>
                       {stats.totalImpressions.toLocaleString('vi-VN')}
                     </Typography>
                     <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      Tracking thực tế từ Client & App
+                      {t('adminPortal.ads.statImpressionsSub', 'Tracking thực tế từ Client & App')}
                     </Typography>
                   </Box>
                   <Box
@@ -564,13 +606,13 @@ export default function Advertisements() {
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Box>
                     <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                      Lượt Tương Tác (Clicks)
+                      {t('adminPortal.ads.statClicks', 'Lượt Tương Tác (Clicks)')}
                     </Typography>
                     <Typography variant="h4" sx={{ fontWeight: 800, mt: 0.5, color: '#10b981' }}>
                       {stats.totalClicks.toLocaleString('vi-VN')}
                     </Typography>
                     <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      Lượt bấm vào link chiến dịch
+                      {t('adminPortal.ads.statClicksSub', 'Lượt bấm vào link chiến dịch')}
                     </Typography>
                   </Box>
                   <Box
@@ -609,13 +651,13 @@ export default function Advertisements() {
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Box>
                     <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                      Tỷ Lệ Nhấp (CTR)
+                      {t('adminPortal.ads.statCtr', 'Tỷ Lệ Nhấp (CTR)')}
                     </Typography>
                     <Typography variant="h4" sx={{ fontWeight: 800, mt: 0.5, color: '#f59e0b' }}>
                       {stats.ctr}%
                     </Typography>
                     <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      Hiệu quả chuyển đổi trung bình
+                      {t('adminPortal.ads.statCtrSub', 'Hiệu quả chuyển đổi trung bình')}
                     </Typography>
                   </Box>
                   <Box
@@ -654,7 +696,7 @@ export default function Advertisements() {
               <TextField
                 fullWidth
                 size="small"
-                placeholder="Tìm kiếm theo tiêu đề hoặc nội dung..."
+                placeholder={t('adminPortal.ads.searchPlaceholder', 'Tìm kiếm theo tiêu đề hoặc nội dung...')}
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -680,7 +722,7 @@ export default function Advertisements() {
                 select
                 fullWidth
                 size="small"
-                label="Loại quảng cáo"
+                label={t('adminPortal.ads.adTypeLabel', 'Loại quảng cáo')}
                 value={typeFilter}
                 onChange={(e) => {
                   setTypeFilter(e.target.value);
@@ -688,9 +730,9 @@ export default function Advertisements() {
                 }}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
               >
-                <MenuItem value="all">Tất cả định dạng</MenuItem>
-                <MenuItem value="audio">Audio Ad (Âm thanh xen kẽ)</MenuItem>
-                <MenuItem value="banner">Banner Ad (Hiển thị thẻ banner)</MenuItem>
+                <MenuItem value="all">{t('adminPortal.ads.allFormats', 'Tất cả định dạng')}</MenuItem>
+                <MenuItem value="audio">{t('adminPortal.ads.audioAdOption', 'Audio Ad (Âm thanh xen kẽ)')}</MenuItem>
+                <MenuItem value="banner">{t('adminPortal.ads.bannerAdOption', 'Banner Ad (Hiển thị thẻ banner)')}</MenuItem>
               </TextField>
             </Grid>
 
@@ -699,7 +741,7 @@ export default function Advertisements() {
                 select
                 fullWidth
                 size="small"
-                label="Trạng thái"
+                label={t('adminPortal.ads.statusLabel', 'Trạng thái')}
                 value={statusFilter}
                 onChange={(e) => {
                   setStatusFilter(e.target.value);
@@ -707,9 +749,9 @@ export default function Advertisements() {
                 }}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
               >
-                <MenuItem value="all">Tất cả trạng thái</MenuItem>
-                <MenuItem value="active">Đang kích hoạt</MenuItem>
-                <MenuItem value="inactive">Đã tạm dừng</MenuItem>
+                <MenuItem value="all">{t('adminPortal.ads.allStatuses', 'Tất cả trạng thái')}</MenuItem>
+                <MenuItem value="active">{t('adminPortal.ads.statusActiveFilter', 'Đang kích hoạt')}</MenuItem>
+                <MenuItem value="inactive">{t('adminPortal.ads.statusInactiveFilter', 'Đã tạm dừng')}</MenuItem>
               </TextField>
             </Grid>
           </Grid>
@@ -740,7 +782,7 @@ export default function Advertisements() {
                         '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
                       }}
                     >
-                      Chiến Dịch
+                      {t('adminPortal.ads.colCampaign', 'Chiến Dịch')}
                     </TableSortLabel>
                   </TableCell>
                   <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
@@ -754,7 +796,7 @@ export default function Advertisements() {
                         '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
                       }}
                     >
-                      Định Dạng
+                      {t('adminPortal.ads.colFormat', 'Định Dạng')}
                     </TableSortLabel>
                   </TableCell>
                   <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
@@ -768,7 +810,7 @@ export default function Advertisements() {
                         '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
                       }}
                     >
-                      Gói Áp Dụng
+                      {t('adminPortal.ads.colTiers', 'Gói Áp Dụng')}
                     </TableSortLabel>
                   </TableCell>
                   <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
@@ -782,7 +824,7 @@ export default function Advertisements() {
                         '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
                       }}
                     >
-                      Ưu Tiên
+                      {t('adminPortal.ads.colPriority', 'Ưu Tiên')}
                     </TableSortLabel>
                   </TableCell>
                   <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
@@ -796,7 +838,7 @@ export default function Advertisements() {
                         '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
                       }}
                     >
-                      Hiển Thị / Click
+                      {t('adminPortal.ads.colImpressionsClicks', 'Hiển Thị / Click')}
                     </TableSortLabel>
                   </TableCell>
                   <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
@@ -824,10 +866,10 @@ export default function Advertisements() {
                         '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
                       }}
                     >
-                      Trạng Thái
+                      {t('adminPortal.ads.colStatus', 'Trạng Thái')}
                     </TableSortLabel>
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 800, py: 1.6 }}>Hành Động</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 800, py: 1.6 }}>{t('adminPortal.ads.colActions', 'Hành Động')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -841,7 +883,7 @@ export default function Advertisements() {
                   <TableRow>
                     <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
                       <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                        Không tìm thấy chiến dịch quảng cáo nào phù hợp.
+                        {t('adminPortal.ads.emptyAds', 'Không tìm thấy chiến dịch quảng cáo nào phù hợp.')}
                       </Typography>
                     </TableCell>
                   </TableRow>
@@ -882,7 +924,7 @@ export default function Advertisements() {
                                 {ad.title}
                               </Typography>
                               <Typography variant="caption" sx={{ color: 'text.secondary' }} noWrap display="block">
-                                {ad.description || 'Không có mô tả'}
+                                {ad.description || t('adminPortal.ads.noDescription', 'Không có mô tả')}
                               </Typography>
                               {ad.targetUrl && (
                                 <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.3 }}>
@@ -913,7 +955,7 @@ export default function Advertisements() {
                             />
                             {ad.type === 'audio' && (
                               <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 11 }}>
-                                {ad.duration || 15}s {ad.canSkip ? `• Bỏ qua sau ${ad.skipAfterSeconds}s` : '• Không skip'}
+                                {ad.duration || 15}s {ad.canSkip ? t('adminPortal.ads.skipAfterLabel', { seconds: ad.skipAfterSeconds, defaultValue: '• Bỏ qua sau {{seconds}}s' }) : t('adminPortal.ads.noSkipLabel', '• Không skip')}
                               </Typography>
                             )}
                           </Stack>
@@ -923,7 +965,7 @@ export default function Advertisements() {
                         <TableCell sx={{ py: 1.8 }}>
                           <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ maxWidth: 180 }}>
                             {(ad.applicableTiers || ['basic']).map((tier) => {
-                              const config = TIERS_CONFIG.find((t) => t.value === tier);
+                              const config = tiersConfig.find((item) => item.value === tier);
                               return (
                                 <Chip
                                   key={tier}
@@ -961,18 +1003,33 @@ export default function Advertisements() {
                         </TableCell>
 
                         {/* Cột CTR */}
-                        <TableCell sx={{ py: 1.8 }}>
-                          <Chip
-                            size="small"
-                            label={`${adCtr}%`}
-                            sx={{
-                              fontWeight: 800,
-                              fontSize: 11,
-                              borderRadius: 1,
-                              bgcolor: Number(adCtr) > 5 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-                              color: Number(adCtr) > 5 ? '#10b981' : '#f59e0b',
-                            }}
-                          />
+                        <TableCell sx={{ py: 1.8, minWidth: 110 }}>
+                          <Stack spacing={0.5}>
+                            <Chip
+                              size="small"
+                              label={`${adCtr}%`}
+                              sx={{
+                                width: 'fit-content',
+                                fontWeight: 800,
+                                fontSize: 11,
+                                borderRadius: 1,
+                                bgcolor: Number(adCtr) > 5 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+                                color: Number(adCtr) > 5 ? '#10b981' : '#f59e0b',
+                              }}
+                            />
+                            <LinearProgress
+                              variant="determinate"
+                              value={Math.min(100, Number(adCtr) * 10)}
+                              sx={{
+                                height: 4,
+                                borderRadius: 99,
+                                bgcolor: 'rgba(255,255,255,0.08)',
+                                '& .MuiLinearProgress-bar': {
+                                  bgcolor: Number(adCtr) > 5 ? '#10b981' : '#f59e0b',
+                                },
+                              }}
+                            />
+                          </Stack>
                         </TableCell>
 
                         {/* Cột Trạng thái */}
@@ -988,7 +1045,7 @@ export default function Advertisements() {
                             }
                             label={
                               <Typography variant="caption" sx={{ fontWeight: 700, color: ad.isActive ? '#10b981' : 'text.disabled' }}>
-                                {ad.isActive ? 'Đang chạy' : 'Tạm dừng'}
+                                {ad.isActive ? t('adminPortal.ads.statusRunning', 'Đang chạy') : t('adminPortal.ads.statusPaused', 'Tạm dừng')}
                               </Typography>
                             }
                           />
@@ -997,7 +1054,27 @@ export default function Advertisements() {
                         {/* Cột Hành động */}
                         <TableCell align="right" sx={{ py: 1.8 }}>
                           <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                            <Tooltip title="Chỉnh sửa">
+                            {ad.type === 'audio' && ad.audioUrl && (
+                              <Tooltip title={playingAdId === ad._id ? 'Dừng nghe thử' : 'Nghe thử Audio Ad'}>
+                                <IconButton
+                                  size="small"
+                                  onClick={() => handleToggleAudioPreview(ad)}
+                                  sx={{ color: '#00bcd4', borderRadius: 1 }}
+                                >
+                                  {playingAdId === ad._id ? <PauseIcon fontSize="small" /> : <PlayIcon fontSize="small" />}
+                                </IconButton>
+                              </Tooltip>
+                            )}
+                            <Tooltip title="Nhân bản chiến dịch">
+                              <IconButton
+                                size="small"
+                                onClick={() => handleCloneAd(ad)}
+                                sx={{ color: 'text.secondary', borderRadius: 1 }}
+                              >
+                                <CloneIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title={t('adminPortal.ads.editTooltip', 'Chỉnh sửa')}>
                               <IconButton
                                 size="small"
                                 onClick={() => handleOpenEdit(ad)}
@@ -1006,7 +1083,7 @@ export default function Advertisements() {
                                 <EditIcon fontSize="small" />
                               </IconButton>
                             </Tooltip>
-                            <Tooltip title="Xóa">
+                            <Tooltip title={t('adminPortal.ads.deleteTooltip', 'Xóa')}>
                               <IconButton
                                 size="small"
                                 onClick={() => setDeleteDialog({ open: true, ad })}
@@ -1040,293 +1117,23 @@ export default function Advertisements() {
         </Paper>
 
         {/* ── Dialog Thêm / Sửa Chiến Dịch ── */}
-        <Dialog
+        <AdCampaignDialog
           open={editDialog.open}
-          onClose={() => !formLoading && setEditDialog({ open: false, isEdit: false, adId: null })}
-          maxWidth="md"
-          fullWidth
-          PaperProps={{
-            sx: {
-              borderRadius: 2,
-              bgcolor: isDark ? '#131826' : '#fff',
-              backgroundImage: 'none',
-            },
-          }}
-        >
-          <form onSubmit={handleSubmitForm}>
-            <DialogTitle sx={{ pb: 1, fontWeight: 800 }}>
-              {editDialog.isEdit ? 'Chỉnh Sửa Chiến Dịch Quảng Cáo' : 'Tạo Chiến Dịch Quảng Cáo Mới'}
-            </DialogTitle>
-            <Divider />
-
-            <DialogContent sx={{ py: 2.5 }}>
-              <Grid container spacing={2.5}>
-                {/* Tiêu đề */}
-                <Grid size={{ xs: 12, md: 8 }}>
-                  <TextField
-                    fullWidth
-                    required
-                    label="Tiêu đề chiến dịch"
-                    placeholder="VD: Nâng cấp Gói PLUS nghe nhạc không gián đoạn"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
-                  />
-                </Grid>
-
-                {/* Loại quảng cáo */}
-                <Grid size={{ xs: 12, md: 4 }}>
-                  <TextField
-                    select
-                    fullWidth
-                    label="Loại quảng cáo"
-                    value={formData.type}
-                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
-                  >
-                    <MenuItem value="banner">Banner Ad (Hiển thị thẻ banner)</MenuItem>
-                    <MenuItem value="audio">Audio Ad (Âm thanh xen kẽ)</MenuItem>
-                  </TextField>
-                </Grid>
-
-                {/* Mô tả */}
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    fullWidth
-                    multiline
-                    rows={2}
-                    label="Mô tả / Thông điệp quảng cáo"
-                    placeholder="VD: Chỉ 19.000đ/tháng mở khóa chuyển bài không giới hạn và giảm quảng cáo..."
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
-                  />
-                </Grid>
-
-                {/* Target URL */}
-                <Grid size={{ xs: 12, md: 8 }}>
-                  <TextField
-                    fullWidth
-                    label="Target URL (Đích đến khi người dùng click)"
-                    placeholder="VD: /client/premium hoặc https://..."
-                    value={formData.targetUrl}
-                    onChange={(e) => setFormData({ ...formData, targetUrl: e.target.value })}
-                    helperText="Có thể là trang nội bộ (/client/premium) hoặc link ngoài (https://...)"
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
-                  />
-                </Grid>
-
-                {/* Priority */}
-                <Grid size={{ xs: 12, md: 4 }}>
-                  <TextField
-                    fullWidth
-                    type="number"
-                    label="Độ ưu tiên (Priority)"
-                    value={formData.priority}
-                    onChange={(e) => setFormData({ ...formData, priority: parseInt(e.target.value, 10) || 1 })}
-                    helperText="Số càng lớn càng được ưu tiên xuất hiện trước"
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
-                  />
-                </Grid>
-
-                {/* Ảnh quảng cáo / Banner Image */}
-                <Grid size={{ xs: 12 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                    Hình ảnh Banner / Thumbnail
-                  </Typography>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="center">
-                    <TextField
-                      fullWidth
-                      size="small"
-                      label="Image URL"
-                      placeholder="https://res.cloudinary.com/..."
-                      value={formData.imageUrl}
-                      onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                      sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
-                    />
-                    <input
-                      ref={imageInputRef}
-                      type="file"
-                      accept="image/*"
-                      style={{ display: 'none' }}
-                      onChange={handleImageFileChange}
-                    />
-                    <Button
-                      variant="outlined"
-                      startIcon={uploadingImage ? <CircularProgress size={18} /> : <UploadIcon />}
-                      onClick={() => imageInputRef.current?.click()}
-                      disabled={uploadingImage}
-                      sx={{ borderRadius: 1.5, minWidth: 140, textTransform: 'none', py: 0.9 }}
-                    >
-                      {uploadingImage ? 'Đang tải...' : 'Tải ảnh lên'}
-                    </Button>
-                  </Stack>
-                  {formData.imageUrl && (
-                    <Box sx={{ mt: 1.5 }}>
-                      <Box
-                        component="img"
-                        src={formData.imageUrl}
-                        alt="Preview"
-                        sx={{
-                          height: 70,
-                          borderRadius: 1.5,
-                          objectFit: 'cover',
-                          border: '1px solid',
-                          borderColor: 'divider',
-                        }}
-                      />
-                    </Box>
-                  )}
-                </Grid>
-
-                {/* Audio Settings (Nếu type là Audio) */}
-                {formData.type === 'audio' && (
-                  <>
-                    <Grid size={{ xs: 12 }}>
-                      <Divider sx={{ my: 0.5 }}>
-                        <Chip label="Cấu hình Audio Ad Xen Kẽ" size="small" sx={{ fontWeight: 700, borderRadius: 1 }} />
-                      </Divider>
-                    </Grid>
-
-                    <Grid size={{ xs: 12 }}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                        File Âm Thanh Quảng Cáo (Audio URL)*
-                      </Typography>
-                      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="center">
-                        <TextField
-                          fullWidth
-                          required
-                          size="small"
-                          label="Audio URL"
-                          placeholder="https://res.cloudinary.com/.../audio.mp3"
-                          value={formData.audioUrl}
-                          onChange={(e) => setFormData({ ...formData, audioUrl: e.target.value })}
-                          sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
-                        />
-                        <input
-                          ref={audioInputRef}
-                          type="file"
-                          accept="audio/*"
-                          style={{ display: 'none' }}
-                          onChange={handleAudioFileChange}
-                        />
-                        <Button
-                          variant="outlined"
-                          startIcon={uploadingAudio ? <CircularProgress size={18} /> : <UploadIcon />}
-                          onClick={() => audioInputRef.current?.click()}
-                          disabled={uploadingAudio}
-                          sx={{ borderRadius: 1.5, minWidth: 140, textTransform: 'none', py: 0.9 }}
-                        >
-                          {uploadingAudio ? 'Đang tải...' : 'Tải audio lên'}
-                        </Button>
-                      </Stack>
-                    </Grid>
-
-                    <Grid size={{ xs: 12, sm: 4 }}>
-                      <TextField
-                        fullWidth
-                        type="number"
-                        label="Thời lượng ước tính (giây)"
-                        value={formData.duration}
-                        onChange={(e) => setFormData({ ...formData, duration: parseInt(e.target.value, 10) || 15 })}
-                        sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
-                      />
-                    </Grid>
-
-                    <Grid size={{ xs: 12, sm: 4 }}>
-                      <FormControlLabel
-                        control={
-                          <Checkbox
-                            checked={formData.canSkip}
-                            onChange={(e) => setFormData({ ...formData, canSkip: e.target.checked })}
-                          />
-                        }
-                        label="Cho phép bỏ qua (Skip)"
-                        sx={{ mt: 1 }}
-                      />
-                    </Grid>
-
-                    <Grid size={{ xs: 12, sm: 4 }}>
-                      <TextField
-                        fullWidth
-                        type="number"
-                        label="Bỏ qua sau (giây)"
-                        disabled={!formData.canSkip}
-                        value={formData.skipAfterSeconds}
-                        onChange={(e) => setFormData({ ...formData, skipAfterSeconds: parseInt(e.target.value, 10) || 5 })}
-                        sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
-                      />
-                    </Grid>
-                  </>
-                )}
-
-                {/* Gói áp dụng */}
-                <Grid size={{ xs: 12 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-                    Gói tài khoản áp dụng hiển thị quảng cáo:
-                  </Typography>
-                  <FormGroup row>
-                    {TIERS_CONFIG.map((tier) => (
-                      <FormControlLabel
-                        key={tier.value}
-                        control={
-                          <Checkbox
-                            checked={formData.applicableTiers.includes(tier.value)}
-                            onChange={() => handleTierToggle(tier.value)}
-                          />
-                        }
-                        label={tier.label}
-                      />
-                    ))}
-                  </FormGroup>
-                </Grid>
-
-                {/* Trạng thái kích hoạt */}
-                <Grid size={{ xs: 12 }}>
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={formData.isActive}
-                        onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                        color="primary"
-                      />
-                    }
-                    label={
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                        Kích hoạt ngay khi lưu chiến dịch
-                      </Typography>
-                    }
-                  />
-                </Grid>
-              </Grid>
-            </DialogContent>
-
-            <Divider />
-            <DialogActions sx={{ p: 2 }}>
-              <Button
-                onClick={() => setEditDialog({ open: false, isEdit: false, adId: null })}
-                disabled={formLoading}
-                sx={{ textTransform: 'none', color: 'text.secondary', borderRadius: 1.5 }}
-              >
-                Hủy
-              </Button>
-              <Button
-                type="submit"
-                variant="contained"
-                disabled={formLoading}
-                sx={{
-                  background: 'linear-gradient(135deg, #6c63ff 0%, #00bcd4 100%)',
-                  fontWeight: 700,
-                  borderRadius: 1.5,
-                  px: 3,
-                  textTransform: 'none',
-                }}
-              >
-                {formLoading ? <CircularProgress size={20} color="inherit" /> : editDialog.isEdit ? 'Lưu Thay Đổi' : 'Tạo Chiến Dịch'}
-              </Button>
-            </DialogActions>
-          </form>
-        </Dialog>
+          isEdit={editDialog.isEdit}
+          formData={formData}
+          setFormData={setFormData}
+          formLoading={formLoading}
+          uploadingImage={uploadingImage}
+          uploadingAudio={uploadingAudio}
+          imageInputRef={imageInputRef}
+          audioInputRef={audioInputRef}
+          tiersConfig={tiersConfig}
+          onImageFileChange={handleImageFileChange}
+          onAudioFileChange={handleAudioFileChange}
+          onTierToggle={handleTierToggle}
+          onClose={() => setEditDialog({ open: false, isEdit: false, adId: null })}
+          onSubmit={handleSubmitForm}
+        />
 
         {/* ── Dialog Xác Nhận Xóa ── */}
         <Dialog
@@ -1334,10 +1141,11 @@ export default function Advertisements() {
           onClose={() => !deleteLoading && setDeleteDialog({ open: false, ad: null })}
           PaperProps={{ sx: { borderRadius: 2, p: 1 } }}
         >
-          <DialogTitle sx={{ fontWeight: 800 }}>Xác nhận xóa chiến dịch quảng cáo?</DialogTitle>
+          <DialogTitle sx={{ fontWeight: 800 }}>{t('adminPortal.ads.deleteDialogTitle', 'Xác nhận xóa chiến dịch quảng cáo?')}</DialogTitle>
           <DialogContent>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              Bạn có chắc chắn muốn xóa chiến dịch <strong>"{deleteDialog.ad?.title}"</strong>? Lịch sử thống kê impressions và clicks của chiến dịch này sẽ bị xóa khỏi hệ thống.
+              {t('adminPortal.ads.deleteConfirmPrefix', 'Bạn có chắc chắn muốn xóa chiến dịch')} <strong>"{deleteDialog.ad?.title}"</strong>?{' '}
+              {t('adminPortal.ads.deleteConfirmNote', 'Lịch sử thống kê impressions và clicks của chiến dịch này sẽ bị xóa khỏi hệ thống.')}
             </Typography>
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -1346,7 +1154,7 @@ export default function Advertisements() {
               disabled={deleteLoading}
               sx={{ textTransform: 'none', borderRadius: 1.5 }}
             >
-              Hủy
+              {t('adminPortal.ads.cancelBtn', 'Hủy')}
             </Button>
             <Button
               onClick={handleConfirmDelete}
@@ -1355,7 +1163,7 @@ export default function Advertisements() {
               disabled={deleteLoading}
               sx={{ textTransform: 'none', borderRadius: 1.5 }}
             >
-              {deleteLoading ? <CircularProgress size={20} color="inherit" /> : 'Xác nhận xóa'}
+              {deleteLoading ? <CircularProgress size={20} color="inherit" /> : t('adminPortal.ads.confirmDeleteBtn', 'Xác nhận xóa')}
             </Button>
           </DialogActions>
         </Dialog>

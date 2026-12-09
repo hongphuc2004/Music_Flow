@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   Box,
   IconButton,
@@ -50,7 +50,7 @@ import { PaperPlaneSendButton } from './PaperPlaneSendButton';
 import FormattedBotContent from './FormattedBotContent';
 
 export default function AssistantHost() {
-  const { t } = useTranslation();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const {
@@ -153,7 +153,7 @@ export default function AssistantHost() {
       return;
     }
     if (!isVoiceSupported) {
-      alert('Trình duyệt của bạn chưa hỗ trợ nhận diện giọng nói Web Speech API.');
+      alert(t('assistant.voiceUnsupported', 'Trình duyệt của bạn chưa hỗ trợ nhận diện giọng nói Web Speech API.'));
       return;
     }
 
@@ -486,16 +486,16 @@ export default function AssistantHost() {
     const actor = getActorRole();
     if (actor === 'artist') {
       return [
-        { label: '📊 Thống kê lượt nghe', text: 'Thống kê lượt nghe của tôi' },
-        { label: '🎵 Nhạc đã đăng', text: 'Danh sách nhạc tôi đã upload' },
-        { label: '📤 Tải bài hát mới', text: 'Mở trang upload nhạc' },
+        { label: t('assistant.prompts.artistStatsLabel', '📊 Thống kê lượt nghe'), text: t('assistant.prompts.artistStatsText', 'Thống kê lượt nghe của tôi') },
+        { label: t('assistant.prompts.artistSongsLabel', '🎵 Nhạc đã đăng'), text: t('assistant.prompts.artistSongsText', 'Danh sách nhạc tôi đã upload') },
+        { label: t('assistant.prompts.artistUploadLabel', '📤 Tải bài hát mới'), text: t('assistant.prompts.artistUploadText', 'Mở trang upload nhạc') },
       ];
     }
     if (actor === 'admin') {
       return [
-        { label: '📈 Stats hệ thống', text: 'Hệ thống có bao nhiêu bài hát' },
-        { label: '👥 Quản lý tài khoản', text: 'Tìm tài khoản email admin@musicflow.com' },
-        { label: '⚙️ Trang Dashboard', text: 'Mở trang Dashboard admin' },
+        { label: t('assistant.prompts.adminStatsLabel', '📈 Stats hệ thống'), text: t('assistant.prompts.adminStatsText', 'Hệ thống có bao nhiêu bài hát') },
+        { label: t('assistant.prompts.adminAccountsLabel', '👥 Quản lý tài khoản'), text: t('assistant.prompts.adminAccountsText', 'Tìm tài khoản email admin@musicflow.com') },
+        { label: t('assistant.prompts.adminDashboardLabel', '⚙️ Trang Dashboard'), text: t('assistant.prompts.adminDashboardText', 'Mở trang Dashboard admin') },
       ];
     }
     return [
@@ -547,7 +547,7 @@ export default function AssistantHost() {
           <IconButton
             onPointerDown={handlePointerDown}
             onClick={handleButtonClick}
-            aria-label={isOpen ? 'Đóng trợ lý AI' : 'Mở trợ lý AI'}
+            aria-label={isOpen ? t('assistant.tooltipClose', 'Đóng trợ lý AI') : t('assistant.tooltipOpen', 'Mở trợ lý AI')}
             aria-expanded={isOpen}
             sx={{
               position: 'relative',
@@ -706,7 +706,7 @@ export default function AssistantHost() {
         {!isMobile && (
           <>
             {/* Top-Left Corner Handle (Width & Height) */}
-            <Tooltip title="Kéo để chỉnh kích thước (Rộng & Cao)" placement="top-start">
+            <Tooltip title={t('assistant.resizeCornerTooltip', 'Kéo để chỉnh kích thước (Rộng & Cao)')} placement="top-start">
               <Box
                 onPointerDown={(e) => handleResizeStart(e, 'nw')}
                 sx={{
@@ -747,7 +747,7 @@ export default function AssistantHost() {
             </Tooltip>
 
             {/* Left Edge Handle (Width) */}
-            <Tooltip title="Kéo để chỉnh độ rộng" placement="left">
+            <Tooltip title={t('assistant.resizeWidthTooltip', 'Kéo để chỉnh độ rộng')} placement="left">
               <Box
                 onPointerDown={(e) => handleResizeStart(e, 'w')}
                 sx={{
@@ -768,7 +768,7 @@ export default function AssistantHost() {
             </Tooltip>
 
             {/* Top Edge Handle (Height) */}
-            <Tooltip title="Kéo để chỉnh độ cao" placement="top">
+            <Tooltip title={t('assistant.resizeHeightTooltip', 'Kéo để chỉnh độ cao')} placement="top">
               <Box
                 onPointerDown={(e) => handleResizeStart(e, 'n')}
                 sx={{
@@ -828,7 +828,7 @@ export default function AssistantHost() {
                 </Tooltip>
               ) : (
                 <>
-                  <Tooltip title={autoTTS ? "Tự động phản hồi bằng giọng nói khi dùng Voice: BẬT" : "Tự động phản hồi bằng giọng nói: TẮT"}>
+                  <Tooltip title={autoTTS ? t('assistant.autoTtsOn', 'Tự động phản hồi bằng giọng nói khi dùng Voice: BẬT') : t('assistant.autoTtsOff', 'Tự động phản hồi bằng giọng nói: TẮT')}>
                     <IconButton
                       size="small"
                       onClick={toggleAutoTTS}
@@ -846,18 +846,18 @@ export default function AssistantHost() {
                       {autoTTS ? <VolumeUpIcon sx={{ fontSize: 18 }} /> : <VolumeOffIcon sx={{ fontSize: 18 }} />}
                     </IconButton>
                   </Tooltip>
-                  <Tooltip title="Cuộc trò chuyện mới">
+                  <Tooltip title={t('assistant.newChatTooltip', 'Cuộc trò chuyện mới')}>
                     <IconButton size="small" onClick={() => startNewConversation('global')}>
                       <AddIcon />
                     </IconButton>
                   </Tooltip>
-                  <Tooltip title="Lịch sử chat">
+                  <Tooltip title={t('assistant.historyTooltip', 'Lịch sử chat')}>
                     <IconButton size="small" onClick={() => setShowHistory(true)}>
                       <HistoryIcon />
                     </IconButton>
                   </Tooltip>
                   {!isMobile && (
-                    <Tooltip title={panelSize.width > 500 ? "Thu nhỏ về kích thước chuẩn (420x600)" : "Mở rộng khung chat (680x720)"}>
+                    <Tooltip title={panelSize.width > 500 ? t('assistant.shrinkPanelTooltip', 'Thu nhỏ về kích thước chuẩn (420x600)') : t('assistant.expandPanelTooltip', 'Mở rộng khung chat (680x720)')}>
                       <IconButton
                         size="small"
                         onClick={() => {
@@ -904,12 +904,12 @@ export default function AssistantHost() {
               /* HISTORY VIEW */
               <Box sx={{ p: 1.5 }}>
                 <Typography variant="overline" color="text.secondary" sx={{ px: 1, display: 'block', mb: 1 }}>
-                  Lịch sử hội thoại
+                  {t('assistant.historyTitle', 'Lịch sử hội thoại')}
                 </Typography>
                 {conversations.length === 0 ? (
                   <Stack spacing={2} alignItems="center" justifyContent="center" sx={{ py: 8, color: 'text.secondary' }}>
                     <ChatIcon sx={{ fontSize: 40, opacity: 0.5 }} />
-                    <Typography variant="body2">Chưa có cuộc hội thoại nào.</Typography>
+                    <Typography variant="body2">{t('assistant.historyEmpty', 'Chưa có cuộc hội thoại nào.')}</Typography>
                   </Stack>
                 ) : (
                   <List disablePadding>
@@ -944,8 +944,8 @@ export default function AssistantHost() {
                           }}
                         >
                           <ListItemText
-                            primary={conv.title || 'Hội thoại không tiêu đề'}
-                            secondary={conv.lastMessage || 'Trống'}
+                            primary={conv.title || t('assistant.untitledConversation', 'Hội thoại không tiêu đề')}
+                            secondary={conv.lastMessage || t('assistant.emptyConversation', 'Trống')}
                             primaryTypographyProps={{
                               noWrap: true,
                               fontSize: 14,
@@ -972,7 +972,12 @@ export default function AssistantHost() {
                     justifyContent="center"
                     sx={{ flexGrow: 1, py: 6, textAlign: 'center', px: 2 }}
                   >
-                    <SparklesIcon sx={{ fontSize: 48, color: 'primary.main', opacity: 0.8 }} />
+                    <Box
+                      component="img"
+                      src="/ai-assistant-icon.png"
+                      alt=""
+                      sx={{ width: 48, height: 48, objectFit: 'contain' }}
+                    />
                     <Box>
                       <Typography variant="subtitle1" fontWeight={800} gutterBottom>
                         {t('assistant.welcomeTitle')}
@@ -1002,15 +1007,10 @@ export default function AssistantHost() {
                       >
                         {isAssistant && (
                           <Avatar
-                            sx={{
-                              bgcolor: 'primary.main',
-                              width: 28,
-                              height: 28,
-                              fontSize: 12,
-                            }}
-                          >
-                            <SparklesIcon sx={{ fontSize: 14 }} />
-                          </Avatar>
+                            src="/ai-assistant-icon.png"
+                            alt="MusicFlow AI"
+                            sx={{ width: 28, height: 28 }}
+                          />
                         )}
                         <Stack spacing={1} sx={{ minWidth: 0, flexGrow: 1 }}>
                           <Paper
@@ -1112,7 +1112,7 @@ export default function AssistantHost() {
                                         '&:hover': { bgcolor: '#ffffff' },
                                       }}
                                     >
-                                      Xem full HD
+                                      {t('assistant.viewFullHd', 'Xem full HD')}
                                     </Button>
                                   </Box>
                                 </Box>
@@ -1158,7 +1158,7 @@ export default function AssistantHost() {
                                       },
                                     }}
                                   >
-                                    Tải về
+                                    {t('assistant.download', 'Tải về')}
                                   </Button>
                                 </Stack>
                               </Box>
@@ -1167,7 +1167,7 @@ export default function AssistantHost() {
                             {/* TTS Voice Speaker Button */}
                             {isAssistant && cleanContent && (
                               <Stack direction="row" spacing={0.8} alignItems="center" sx={{ mt: 0.8 }}>
-                                <Tooltip title={speakingMessageId === msg._id ? "Tắt giọng nói AI (Dừng đọc)" : "Nghe giọng đọc tiếng Việt"}>
+                                <Tooltip title={speakingMessageId === msg._id ? t('assistant.stopTtsTooltip', 'Tắt giọng nói AI (Dừng đọc)') : t('assistant.playTtsTooltip', 'Nghe giọng đọc tiếng Việt')}>
                                   <IconButton
                                     size="small"
                                     onClick={() => {
@@ -1218,7 +1218,7 @@ export default function AssistantHost() {
                                       '&:hover': { color: '#ff5252', textDecoration: 'underline' },
                                     }}
                                   >
-                                    Đang phát giọng nói (nhấn để tắt)...
+                                    {t('assistant.speakingIndicator', 'Đang phát giọng nói (nhấn để tắt)...')}
                                   </Typography>
                                 )}
                               </Stack>
@@ -1242,9 +1242,11 @@ export default function AssistantHost() {
                 {/* Loader Pulse bubble */}
                 {isLoading && (
                   <Stack direction="row" spacing={1} sx={{ maxWidth: '85%', alignSelf: 'flex-start' }}>
-                    <Avatar sx={{ bgcolor: 'primary.main', width: 28, height: 28 }}>
-                      <SparklesIcon sx={{ fontSize: 14 }} />
-                    </Avatar>
+                    <Avatar
+                      src="/ai-assistant-icon.png"
+                      alt="MusicFlow AI"
+                      sx={{ width: 28, height: 28 }}
+                    />
                     <Paper
                       sx={{
                         p: 1.5,
@@ -1377,7 +1379,7 @@ export default function AssistantHost() {
                   input: {
                     endAdornment: (
                       <InputAdornment position="end" sx={{ gap: 0.5, alignItems: 'center' }}>
-                        <Tooltip title={isVoiceListening ? "Đang nghe... Bấm để dừng" : "Nói chuyện bằng giọng nói"}>
+                        <Tooltip title={isVoiceListening ? t('assistant.voiceListeningTooltip', 'Đang nghe... Bấm để dừng') : t('assistant.voiceSpeakTooltip', 'Nói chuyện bằng giọng nói')}>
                           <IconButton
                             size="small"
                             onClick={handleToggleVoice}
@@ -1465,13 +1467,13 @@ export default function AssistantHost() {
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
           }}>
-            Hết hạn mức AI hôm nay
+            {t('assistant.quotaTitle', 'Hết hạn mức AI hôm nay')}
           </Typography>
           
           <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3 }}>
             {localStorage.getItem('role') === 'artist'
-              ? 'Tài khoản Nghệ sĩ của bạn đã đạt giới hạn yêu cầu trợ lý AI Studio trong 24 giờ. Nâng cấp Artist Studio Pro để nhận 70 lượt/24h và mở rộng kho lưu trữ 5GB!'
-              : 'Tài khoản của bạn đã sử dụng hết số lượt yêu cầu trợ lý AI trong ngày. Nâng cấp các gói cước Premium để mở rộng hạn mức và trò chuyện AI không giới hạn!'}
+              ? t('assistant.quotaArtistDesc', 'Tài khoản Nghệ sĩ của bạn đã đạt giới hạn yêu cầu trợ lý AI Studio trong ngày. Nâng cấp Artist Studio Pro để nhận 20 lượt/ngày và mở rộng kho lưu trữ 5GB!')
+              : t('assistant.quotaUserDesc', 'Tài khoản của bạn đã sử dụng hết số lượt yêu cầu trợ lý AI trong ngày. Nâng cấp các gói cước Premium để mở rộng hạn mức và trò chuyện AI không giới hạn!')}
           </Typography>
 
           <Stack spacing={1}>
@@ -1496,7 +1498,7 @@ export default function AssistantHost() {
                 textTransform: 'none',
               }}
             >
-              {localStorage.getItem('role') === 'artist' ? 'Nâng cấp Artist Studio Pro' : 'Nâng cấp tài khoản ngay'}
+              {localStorage.getItem('role') === 'artist' ? t('assistant.upgradeArtistPro', 'Nâng cấp Artist Studio Pro') : t('assistant.upgradePremiumNow', 'Nâng cấp tài khoản ngay')}
             </Button>
             <Button
               variant="text"
@@ -1509,7 +1511,7 @@ export default function AssistantHost() {
                 textTransform: 'none',
               }}
             >
-              Để sau
+              {t('assistant.later', 'Để sau')}
             </Button>
           </Stack>
         </DialogContent>
@@ -1520,6 +1522,7 @@ export default function AssistantHost() {
 
 // Hỗ trợ hiển thị Playlist thu nhỏ trong khung chat trợ lý
 function CompactPlaylistCard({ playlistId, playlists, onPlaySong, onPlayAll }) {
+  const { t } = useLanguage();
   const playlist = playlists.find(p => p._id === playlistId || p.id === playlistId);
   const { currentSong, isPlaying, executeCapability } = useAssistant();
   const containerRef = useRef(null);
@@ -1587,7 +1590,7 @@ function CompactPlaylistCard({ playlistId, playlists, onPlaySong, onPlayAll }) {
         </Typography>
 
         {songs.length > 0 && (
-          <Tooltip title={isCurrentPlaylistPlaying ? "Tạm dừng" : "Phát tất cả"}>
+          <Tooltip title={isCurrentPlaylistPlaying ? t('assistant.pause', 'Tạm dừng') : t('assistant.playAll', 'Phát tất cả')}>
             <IconButton
               size="small"
               onClick={handlePlayAllClick}
@@ -1636,7 +1639,7 @@ function CompactPlaylistCard({ playlistId, playlists, onPlaySong, onPlayAll }) {
           if (!song) return null;
           const artistName = Array.isArray(song.artists)
             ? song.artists.map((a) => a?.name || a).filter(Boolean).join(', ')
-            : 'Nghệ sĩ ẩn danh';
+            : t('assistant.unknownArtist', 'Nghệ sĩ ẩn danh');
 
           const isCurrentSong = currentSong && (currentSong._id === song._id || currentSong.id === song._id);
 
@@ -1689,7 +1692,7 @@ function CompactPlaylistCard({ playlistId, playlists, onPlaySong, onPlayAll }) {
         })}
         {songs.length === 0 && (
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', p: 1, textAlign: 'center' }}>
-            Chưa có bài hát nào.
+            {t('assistant.noSongs', 'Chưa có bài hát nào.')}
           </Typography>
         )}
       </Stack>

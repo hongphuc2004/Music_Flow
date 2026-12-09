@@ -1,9 +1,12 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../core/services/language_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/models/mv_model.dart';
 import '../../../data/models/song_model.dart';
+import '../../../data/services/mv_api_service.dart';
 import '../../../data/services/song_api_service.dart';
+import '../artist/artist_screen.dart';
 import '../../widgets/song_options_menu.dart';
 
 class FlowchartScreen extends StatefulWidget {
@@ -23,20 +26,21 @@ class FlowchartScreen extends StatefulWidget {
 }
 
 class _FlowchartScreenState extends State<FlowchartScreen> {
+  static const List<String> _periods = ['today', 'week', 'month'];
+
   bool _isLoading = true;
   String? _error;
-
-  List<Song> _flowSongs = <Song>[];
-  int _flowDisplayLimit = 10;
+  String _selectedPeriod = 'week';
+  int _selectedSection = 0; // 0: Songs, 1: Artists, 2: MVs
+  RankingsDataResult? _data;
   Timer? _realtimeRefreshTimer;
-
 
   @override
   void initState() {
     super.initState();
-    _loadTrendingData();
-    _realtimeRefreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      _loadTrendingData(showLoading: false);
+    _loadRankingsData();
+    _realtimeRefreshTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      _loadRankingsData(showLoading: false);
     });
   }
 
@@ -50,55 +54,48 @@ class _FlowchartScreenState extends State<FlowchartScreen> {
   void didUpdateWidget(covariant FlowchartScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.refreshTrigger != oldWidget.refreshTrigger) {
-      _loadTrendingData(showLoading: false);
+      _loadRankingsData(showLoading: false);
     }
   }
 
-  Future<void> _loadTrendingData({bool showLoading = true}) async {
+  Future<void> _loadRankingsData({bool showLoading = true}) async {
     if (showLoading) {
       setState(() {
         _isLoading = true;
         _error = null;
       });
     } else {
-      setState(() {
-        _error = null;
-      });
+      setState(() => _error = null);
     }
 
     try {
-      final flowResult = await SongApiService.fetchFlowchartData(hours: 12, limit: 50, mode: 'flow');
-
-      if (!mounted) {
-        return;
-      }
-
+      final result = await RankingsDataResult.fetch(
+        period: _selectedPeriod,
+        includeDiscoveryFallback: true,
+      );
+      if (!mounted) return;
       setState(() {
-        _flowSongs = List<Song>.from(flowResult.topSongs);
+        _data = result;
         _isLoading = false;
       });
     } catch (e) {
-      if (!mounted) {
-        return;
-      }
-
+      if (!mounted) return;
       setState(() {
-        _error = e.toString();
-        if (showLoading) {
-          _isLoading = false;
-        }
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _isLoading = false;
       });
     }
   }
 
-  String _nowLabel() {
-    final now = DateTime.now();
-    final day = now.day.toString().padLeft(2, '0');
-    final month = now.month.toString().padLeft(2, '0');
-    final year = now.year.toString();
-    final hour = now.hour.toString().padLeft(2, '0');
-    final minute = now.minute.toString().padLeft(2, '0');
-    return '$day.$month.$year - $hour:$minute';
+  void _playSongAt(int index) {
+    final items = _data?.songsInView ?? const <RankedSongItem>[];
+    if (items.isEmpty) return;
+    final queue = items.map((e) => e.song).toList();
+    if (widget.onPlayWithQueue != null) {
+      widget.onPlayWithQueue!(queue, index);
+    } else if (widget.onSongTap != null) {
+      widget.onSongTap!(queue[index]);
+    }
   }
 
   String _formatCount(int value) {
@@ -111,697 +108,597 @@ class _FlowchartScreenState extends State<FlowchartScreen> {
     return '$value';
   }
 
-  void _playFromQueue(List<Song> songs, int index) {
-    if (songs.isEmpty || index < 0 || index >= songs.length) {
-      return;
+  String _songMetricLabel(RankedSongItem item) {
+    final tr = LanguageService().tr;
+    if (item.periodPlayCount > 0) {
+      return '${_formatCount(item.periodPlayCount)} ${tr('rankings.playsInPeriod')}';
     }
-
-    if (widget.onPlayWithQueue != null) {
-      widget.onPlayWithQueue!(songs, index);
-      return;
+    final cumulative = item.cumulativePlayCount > 0
+        ? item.cumulativePlayCount
+        : item.song.playCount;
+    if (cumulative > 0) {
+      return '${_formatCount(cumulative)} ${tr('rankings.cumulativePlays')}';
     }
+    if (item.song.likeCount > 0) {
+      return '${_formatCount(item.song.likeCount)} ${tr('rankings.likes')}';
+    }
+    return tr('rankings.inCatalog');
+  }
 
-    widget.onSongTap?.call(songs[index]);
+  String _artistMetricLabel(RankedArtist artist) {
+    final tr = LanguageService().tr;
+    if (_data?.hasPeriodArtistData == true && artist.periodPlayCount > 0) {
+      return '${_formatCount(artist.periodPlayCount)} ${tr('rankings.playsInPeriod')}';
+    }
+    if (artist.cumulativePlayCount > 0) {
+      return '${_formatCount(artist.cumulativePlayCount)} ${tr('rankings.cumulativePlays')}';
+    }
+    return '${artist.songCount} ${tr('rankings.songsCount')}';
+  }
+
+  String _mvMetricLabel(MvItem mv) {
+    final tr = LanguageService().tr;
+    if (_data?.hasPeriodMvData == true && mv.periodPlayCount > 0) {
+      return '${_formatCount(mv.periodPlayCount)} ${tr('rankings.mvPlays')}';
+    }
+    if (mv.rankingSource == 'youtube' && mv.youtubeViewCount != null) {
+      final yt = '${_formatCount(mv.youtubeViewCount!)} ${tr('rankings.youtubeViews')}';
+      return mv.playCount > 0
+          ? '$yt • ${_formatCount(mv.playCount)} ${tr('rankings.mvPlays')}'
+          : yt;
+    }
+    if (mv.playCount > 0) {
+      return '${_formatCount(mv.playCount)} ${tr('rankings.mvPlays')}';
+    }
+    return tr('rankings.newOnMusicFlow');
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tr = LanguageService().tr;
+    final songs = _data?.songsInView ?? const <RankedSongItem>[];
+    final artists = _data?.artistsInView ?? const <RankedArtist>[];
+    final mvs = _data?.mvsInView ?? const <MvItem>[];
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _loadTrendingData,
-          color: theme.colorScheme.primary,
-          child: _buildBody(),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBody() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    if (_isLoading) {
-      return Center(
-        child: CircularProgressIndicator(color: theme.colorScheme.primary),
-      );
-    }
-
-    if (_error != null) {
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 100, 20, 24),
-        children: [
-          Icon(Icons.wifi_off_rounded, size: 42, color: theme.disabledColor),
-          const SizedBox(height: 12),
-          const Text(
-            'Không tải được Trending Feed',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _error!,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: ElevatedButton(
-              onPressed: _loadTrendingData,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Thử lại'),
-            ),
-          ),
-        ],
-      );
-    }
-
-    final flowTop50 = _flowSongs.take(50).toList();
-    final flowVisible = flowTop50
-        .take(math.min(_flowDisplayLimit, flowTop50.length))
-        .toList();
-
-    return CustomScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-            child: _Header(nowLabel: _nowLabel()),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 18, 12, 0),
-            child: _TrendingSpotlight(
-              songs: flowTop50,
-              formatCount: _formatCount,
-              onTapSong: (index) => _playFromQueue(flowTop50, index),
-            ),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 24, 18, 10),
-            child: Row(
-              children: [
-                Text(
-                  'Top Flow',
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 18),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '(Nghe nhiều nhất)',
-                  style: TextStyle(
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                    fontSize: 12,
+          onRefresh: () => _loadRankingsData(showLoading: false),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.sm,
                   ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          sliver: SliverList(
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final song = flowVisible[index];
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 9),
-                child: _FeedTile(
-                  rank: index + 1,
-                  song: song,
-                  subtitle: _formatCount(song.playCount),
-                  onTap: () => _playFromQueue(flowTop50, index),
-                ),
-              );
-            }, childCount: flowVisible.length),
-          ),
-        ),
-
-        if (flowTop50.length > 10)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
-              child: Center(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      _flowDisplayLimit = _flowDisplayLimit == 10 ? 50 : 10;
-                    });
-                  },
-                  icon: Icon(
-                    _flowDisplayLimit == 10
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_up_rounded,
-                    color: isDark ? Colors.white70 : AppColors.lightTextPrimary,
-                    size: 18,
-                  ),
-                  label: Text(
-                    _flowDisplayLimit == 10
-                        ? 'XEM THÊM TOP FLOW'
-                        : 'RÚT GỌN TOP FLOW',
-                    style: TextStyle(
-                      color: isDark ? Colors.white : AppColors.lightTextPrimary,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.3,
-                      fontSize: 12,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: isDark ? Colors.white.withOpacity(0.02) : Colors.black.withOpacity(0.01),
-                    foregroundColor: isDark ? Colors.white : AppColors.lightTextPrimary,
-                    side: BorderSide(color: isDark ? Colors.white12 : Colors.black12),
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 11,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  final String nowLabel;
-
-  const _Header({required this.nowLabel});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Row(
-      children: [
-        Expanded(
-          child: RichText(
-            text: const TextSpan(
-              style: TextStyle(
-                fontSize: 36,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -1.3,
-              ),
-              children: [
-                TextSpan(
-                  text: '#',
-                  style: TextStyle(color: AppColors.primary),
-                ),
-                TextSpan(
-                  text: 'flow',
-                  style: TextStyle(color: AppColors.secondary),
-                ),
-                TextSpan(
-                  text: 'charts',
-                  style: TextStyle(color: AppColors.accentPink),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              nowLabel,
-              style: TextStyle(
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _TrendingSpotlight extends StatelessWidget {
-  final List<Song> songs;
-  final String Function(int) formatCount;
-  final void Function(int) onTapSong;
-
-  const _TrendingSpotlight({
-    required this.songs,
-    required this.formatCount,
-    required this.onTapSong,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final highlights = songs.take(3).toList();
-    if (highlights.isEmpty) return const SizedBox.shrink();
-
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    Song? first = highlights.isNotEmpty ? highlights[0] : null;
-    Song? second = highlights.length > 1 ? highlights[1] : null;
-    Song? third = highlights.length > 2 ? highlights[2] : null;
-
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: AppRadius.mediumBorder,
-        color: isDark ? AppColors.darkSurfaceGlass : AppColors.lightSurfaceGlass,
-        border: Border.all(color: isDark ? AppColors.darkBorderGlass : AppColors.lightBorderGlass),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 20),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.star_rounded, color: Colors.amber, size: 20),
-              const SizedBox(width: 6),
-              Text(
-                'Top 3 Dẫn Đầu',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              // 2nd Place
-              if (second != null)
-                Expanded(
-                  child: _PodiumItem(
-                    song: second,
-                    rank: 2,
-                    medalColor: const Color(0xFFC0C0C0),
-                    onTap: () => onTapSong(1),
-                    formatCount: formatCount,
-                  ),
-                )
-              else
-                const Spacer(),
-
-              // 1st Place
-              if (first != null)
-                Expanded(
-                  child: _PodiumItem(
-                    song: first,
-                    rank: 1,
-                    medalColor: const Color(0xFFFFD700),
-                    onTap: () => onTapSong(0),
-                    formatCount: formatCount,
-                  ),
-                )
-              else
-                const Spacer(),
-
-              // 3rd Place
-              if (third != null)
-                Expanded(
-                  child: _PodiumItem(
-                    song: third,
-                    rank: 3,
-                    medalColor: const Color(0xFFCD7F32),
-                    onTap: () => onTapSong(2),
-                    formatCount: formatCount,
-                  ),
-                )
-              else
-                const Spacer(),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PodiumItem extends StatelessWidget {
-  final Song song;
-  final int rank;
-  final Color medalColor;
-  final VoidCallback onTap;
-  final String Function(int) formatCount;
-
-  const _PodiumItem({
-    required this.song,
-    required this.rank,
-    required this.medalColor,
-    required this.onTap,
-    required this.formatCount,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final imageSize = rank == 1 ? 82.0 : 66.0;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
-            children: [
-              if (rank == 1)
-                Positioned(
-                  child: Container(
-                    width: imageSize + 12,
-                    height: imageSize + 12,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: medalColor.withOpacity(0.35),
-                          blurRadius: 16,
-                          spreadRadius: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr('rankings.title'),
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w900,
+                                    color: isDark
+                                        ? Colors.white
+                                        : AppColors.lightTextPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  tr('rankings.subtitle'),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: isDark
+                                        ? AppColors.darkTextSecondary
+                                        : AppColors.lightTextSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_selectedSection == 0 && songs.isNotEmpty)
+                            ElevatedButton.icon(
+                              onPressed: () => _playSongAt(0),
+                              icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                              label: Text(tr('rankings.playAll')),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF06B6D4),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      // Period selector
+                      Row(
+                        children: _periods.map((period) {
+                          final active = _selectedPeriod == period;
+                          final label = period == 'today'
+                              ? tr('rankings.today')
+                              : period == 'week'
+                                  ? tr('rankings.week')
+                                  : tr('rankings.month');
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(label),
+                              selected: active,
+                              onSelected: (_) {
+                                if (_selectedPeriod == period) return;
+                                setState(() => _selectedPeriod = period);
+                                _loadRankingsData();
+                              },
+                              selectedColor: const Color(0xFF06B6D4),
+                              labelStyle: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                                color: active
+                                    ? Colors.white
+                                    : (isDark
+                                        ? AppColors.darkTextSecondary
+                                        : AppColors.lightTextSecondary),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 10),
+                      // Category tabs: Songs / Artists / MVs
+                      Row(
+                        children: [
+                          _buildSectionPill(
+                            index: 0,
+                            label: '${tr('rankings.songsTab')} (${songs.length})',
+                            isDark: isDark,
+                          ),
+                          const SizedBox(width: 8),
+                          _buildSectionPill(
+                            index: 1,
+                            label:
+                                '${tr('rankings.artistsTab')} (${artists.length})',
+                            isDark: isDark,
+                          ),
+                          const SizedBox(width: 8),
+                          _buildSectionPill(
+                            index: 2,
+                            label: '${tr('rankings.mvsTab')} (${mvs.length})',
+                            isDark: isDark,
+                          ),
+                        ],
+                      ),
+                      if (!_isLoading &&
+                          _data?.isUsingDiscoveryFallback == true) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF06B6D4)
+                                .withValues(alpha: isDark ? 0.14 : 0.1),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: const Color(0xFF38BDF8)
+                                  .withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.info_outline_rounded,
+                                color: Color(0xFF38BDF8),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  tr('rankings.fallbackNotice'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.85)
+                                        : AppColors.lightTextPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
-                    ),
-                  ),
-                ),
-              Container(
-                width: imageSize,
-                height: imageSize,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: medalColor,
-                    width: rank == 1 ? 3 : 2,
-                  ),
-                ),
-                child: ClipOval(
-                  child: Image.network(
-                    song.imageUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                      child: const Icon(Icons.music_note_rounded, color: Colors.white24),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: -8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: medalColor,
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.2),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      )
                     ],
                   ),
-                  child: Text(
-                    '$rank',
-                    style: const TextStyle(
-                      color: Colors.black,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 12,
-                    ),
-                  ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-            decoration: BoxDecoration(
-              color: isDark ? Colors.white.withOpacity(0.03) : Colors.black.withOpacity(0.02),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isDark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.02),
-              ),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  song.title,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: rank == 1 ? 12 : 11,
-                    color: isDark ? Colors.white : AppColors.lightTextPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  song.artists.join(', '),
-                  style: TextStyle(
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                    fontSize: 9,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.play_arrow_rounded,
-                      size: 11,
-                      color: AppColors.secondary,
-                    ),
-                    const SizedBox(width: 1),
-                    Text(
-                      formatCount(song.playCount),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.secondary,
+              if (_isLoading)
+                const SliverFillRemaining(
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_error != null)
+                SliverFillRemaining(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _error ?? tr('rankings.loadError'),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: _loadRankingsData,
+                            child: Text(tr('rankings.retry')),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                )
+              else if (_selectedSection == 0)
+                _buildSongsSliver(songs, isDark, tr)
+              else if (_selectedSection == 1)
+                _buildArtistsSliver(artists, isDark, tr)
+              else
+                _buildMvsSliver(mvs, isDark, tr),
+              const SliverToBoxAdapter(child: SizedBox(height: 120)),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
-}
 
-class _FeedTile extends StatelessWidget {
-  final int rank;
-  final Song song;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _FeedTile({
-    required this.rank,
-    required this.song,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-
-  String _formatDuration(double? durationInSeconds) {
-    if (durationInSeconds == null) return "0:00";
-    final int totalSeconds = durationInSeconds.toInt();
-    final int minutes = totalSeconds ~/ 60;
-    final int seconds = totalSeconds % 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
+  Widget _buildSectionPill({
+    required int index,
+    required String label,
+    required bool isDark,
+  }) {
+    final active = _selectedSection == index;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _selectedSection = index),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: active
+                ? AppColors.primary.withValues(alpha: 0.22)
+                : (isDark ? const Color(0xFF1B233D) : Colors.white),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: active
+                  ? AppColors.primary
+                  : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+            ),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+              color: active
+                  ? (isDark ? Colors.white : AppColors.primary)
+                  : (isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+  Widget _buildSongsSliver(
+    List<RankedSongItem> songs,
+    bool isDark,
+    String Function(String) tr,
+  ) {
+    if (songs.isEmpty) {
+      return SliverFillRemaining(
+        child: Center(child: Text(tr('rankings.emptySongs'))),
+      );
+    }
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final item = songs[index];
+          final song = item.song;
+          final rank = item.rank;
+          final rankColor = rank == 1
+              ? const Color(0xFFF59E0B)
+              : rank == 2
+                  ? const Color(0xFF94A3B8)
+                  : rank == 3
+                      ? const Color(0xFFF97316)
+                      : (isDark
+                          ? AppColors.darkTextSecondary
+                          : AppColors.lightTextSecondary);
 
-    final rankColor = switch (rank) {
-      1 => const Color(0xFFFFD873),
-      2 => const Color(0xFFE4E7EF),
-      3 => const Color(0xFFFFB07A),
-      _ => isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-    };
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Ink(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          color: isDark ? Colors.white.withOpacity(0.03) : Colors.black.withOpacity(0.02),
-          border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: _SongArt(imageUrl: song.imageUrl, size: 54),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 26,
-                child: Text(
-                  '$rank',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    color: rankColor,
-                    height: 1,
+          return ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 4,
+            ),
+            leading: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    rank < 10 ? '0$rank' : '$rank',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
+                      color: rankColor,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: song.imageUrl.isNotEmpty
+                      ? Image.network(
+                          song.imageUrl,
+                          width: 50,
+                          height: 50,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              const Icon(Icons.music_note_rounded, size: 32),
+                        )
+                      : const Icon(Icons.music_note_rounded, size: 32),
+                ),
+              ],
+            ),
+            title: Text(
+              song.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : AppColors.lightTextPrimary,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      song.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : AppColors.lightTextPrimary,
-                      ),
+            ),
+            subtitle: Text(
+              '${song.artists.join(', ')} • ${_songMetricLabel(item)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
+              ),
+            ),
+            trailing: SongOptionsMenu(song: song),
+            onTap: () => _playSongAt(index),
+          );
+        },
+        childCount: songs.length,
+      ),
+    );
+  }
+
+  Widget _buildArtistsSliver(
+    List<RankedArtist> artists,
+    bool isDark,
+    String Function(String) tr,
+  ) {
+    if (artists.isEmpty) {
+      return SliverFillRemaining(
+        child: Center(child: Text(tr('rankings.emptyArtists'))),
+      );
+    }
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final artist = artists[index];
+          final rank = index + 1;
+          return ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 6,
+            ),
+            leading: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    rank < 10 ? '0$rank' : '$rank',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      song.artists.join(', '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                        fontSize: 12,
-                      ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                CircleAvatar(
+                  radius: 25,
+                  backgroundImage: artist.avatar.isNotEmpty
+                      ? NetworkImage(artist.avatar)
+                      : null,
+                  child: artist.avatar.isEmpty
+                      ? const Icon(Icons.person_rounded)
+                      : null,
+                ),
+              ],
+            ),
+            title: Text(
+              artist.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              _artistMetricLabel(artist),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
+              ),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ArtistScreen(
+                    artistName: artist.name,
+                    onSongTap: widget.onSongTap,
+                    onPlayAll: (list, {startIndex = 0}) =>
+                        widget.onPlayWithQueue?.call(list, startIndex),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+        childCount: artists.length,
+      ),
+    );
+  }
+
+  Widget _buildMvsSliver(
+    List<MvItem> mvs,
+    bool isDark,
+    String Function(String) tr,
+  ) {
+    if (mvs.isEmpty) {
+      return SliverFillRemaining(
+        child: Center(child: Text(tr('rankings.emptyMvs'))),
+      );
+    }
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final mv = mvs[index];
+          final rank = index + 1;
+          return ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 6,
+            ),
+            leading: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    rank < 10 ? '0$rank' : '$rank',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
                     ),
-                    const SizedBox(height: 4),
-                    Row(
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: 84,
+                    height: 48,
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        Icon(
-                          Icons.play_arrow_rounded,
-                          color: isDark ? AppColors.darkTextSecondary.withOpacity(0.7) : AppColors.lightTextSecondary.withOpacity(0.7),
-                          size: 14,
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            color: isDark ? AppColors.secondary : AppColors.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                        if (mv.resolvedThumbnail.isNotEmpty)
+                          Image.network(
+                            mv.resolvedThumbnail,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: Colors.black26,
+                              child: const Icon(Icons.music_video_rounded),
+                            ),
+                          )
+                        else
+                          Container(
+                            color: Colors.black26,
+                            child: const Icon(Icons.music_video_rounded),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '·',
-                          style: TextStyle(
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          _formatDuration(song.duration),
-                          style: TextStyle(
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                            fontSize: 12,
+                        const Center(
+                          child: Icon(
+                            Icons.play_circle_fill_rounded,
+                            color: Colors.white,
+                            size: 24,
                           ),
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
+              ],
+            ),
+            title: Text(
+              mv.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              '${mv.artistNames} • ${_mvMetricLabel(mv)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
               ),
-              const SizedBox(width: 6),
-              IconButton(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                constraints: const BoxConstraints(),
-                icon: Icon(
-                  Icons.more_vert_rounded,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                  size: 20,
-                ),
-                onPressed: () {
-                  showModalBottomSheet(
-                    context: context,
-                    backgroundColor: Colors.transparent,
-                    isScrollControlled: true,
-                    builder: (context) => SongOptionsSheet(song: song),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SongArt extends StatelessWidget {
-  final String imageUrl;
-  final double size;
-
-  const _SongArt({required this.imageUrl, this.size = 52});
-
-  @override
-  Widget build(BuildContext context) {
-    if (imageUrl.isEmpty) {
-      return _fallback();
-    }
-
-    return Image.network(
-      imageUrl,
-      width: size,
-      height: size,
-      fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => _fallback(),
-    );
-  }
-
-  Widget _fallback() {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF4C3A8D), Color(0xFF1B1533)],
-        ),
-      ),
-      child: const Icon(
-        Icons.music_note_rounded,
-        color: Colors.white70,
-        size: 20,
+            ),
+            onTap: () => MvApiService.showMvSheet(
+              context,
+              mv,
+              onPlaySong: widget.onSongTap,
+              onPlayCountUpdated: (nextCount) {
+                if (!mounted) return;
+                setState(() {
+                  final list = _data?.mvsInView;
+                  if (list != null && index < list.length) {
+                    list[index] = MvItem(
+                      id: mv.id,
+                      title: mv.title,
+                      slug: mv.slug,
+                      youtubeId: mv.youtubeId,
+                      thumbnail: mv.thumbnail,
+                      artists: mv.artists,
+                      song: mv.song,
+                      playCount: nextCount,
+                      periodPlayCount: mv.periodPlayCount + 1,
+                      youtubeViewCount: mv.youtubeViewCount,
+                      rankingSource: mv.rankingSource,
+                      rank: mv.rank,
+                      trend: mv.trend,
+                    );
+                  }
+                });
+              },
+            ),
+          );
+        },
+        childCount: mvs.length,
       ),
     );
   }

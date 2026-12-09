@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   Alert,
   Avatar,
@@ -62,7 +62,7 @@ import { getArtistPath } from '../../utils/shareUtil';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function ClientLibrary() {
-  const { t } = useTranslation();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { playSong, currentSong, isPlaying } = useClientPlayer();
   const { showToast, updateToast } = useAppToast();
@@ -150,7 +150,7 @@ function ClientLibrary() {
       const followData = followingRes.data?.data || [];
       setFollowingArtists(followData.map((a) => ({ ...a, isFollowing: true })));
     } catch (err) {
-      setError(err.response?.data?.message || 'Không thể tải thư viện.');
+      setError(err.response?.data?.message || t('library.loadError', 'Không thể tải thư viện.'));
     } finally {
       setLoading(false);
     }
@@ -177,12 +177,24 @@ function ClientLibrary() {
       );
 
       if (!isNowFollowing) {
-        showToast({ severity: 'info', title: 'Đã hủy theo dõi', message: `Đã hủy theo dõi ${artist.name}.` });
+        showToast({
+          severity: 'info',
+          title: t('library.unfollowedTitle', 'Đã hủy theo dõi'),
+          message: t('library.unfollowedMsg', { name: artist.name, defaultValue: `Đã hủy theo dõi ${artist.name}.` }),
+        });
       } else {
-        showToast({ severity: 'success', title: 'Đang theo dõi', message: `Đã theo dõi ${artist.name}.` });
+        showToast({
+          severity: 'success',
+          title: t('library.followingTitle', 'Đang theo dõi'),
+          message: t('library.followingMsg', { name: artist.name, defaultValue: `Đã theo dõi ${artist.name}.` }),
+        });
       }
     } catch (err) {
-      showToast({ severity: 'error', title: 'Thất bại', message: err.response?.data?.message || 'Không thể cập nhật theo dõi.' });
+      showToast({
+        severity: 'error',
+        title: t('library.failedTitle', 'Thất bại'),
+        message: err.response?.data?.message || t('library.followUpdateError', 'Không thể cập nhật theo dõi.'),
+      });
     }
   };
 
@@ -241,12 +253,18 @@ function ClientLibrary() {
     const isEditing = Boolean(editingUploadSong?._id);
 
     if (!isEditing && !uploadAudioFile) {
-      showToast({ severity: 'error', title: 'Thiếu file', message: 'Vui lòng chọn file audio để upload.' });
+      showToast({
+        severity: 'error',
+        title: t('library.missingFileTitle', 'Thiếu file'),
+        message: t('library.missingAudioMsg', 'Vui lòng chọn file audio để upload.'),
+      });
       return;
     }
 
-    const loadingTitle = isEditing ? 'Đang cập nhật' : 'Đang tải lên';
-    const loadingMessage = isEditing ? 'Bài hát của bạn đang được cập nhật...' : 'Bài hát của bạn đang được tải lên...';
+    const loadingTitle = isEditing ? t('library.updatingTitle', 'Đang cập nhật') : t('library.uploadingTitle', 'Đang tải lên');
+    const loadingMessage = isEditing
+      ? t('library.updatingSongMsg', 'Bài hát của bạn đang được cập nhật...')
+      : t('library.uploadingSongMsg', 'Bài hát của bạn đang được tải lên...');
     let visualProgress = 0;
     let progressTimer = null;
     const showUploadToast = (progress) => {
@@ -300,13 +318,21 @@ function ClientLibrary() {
       await loadLibrary();
       showToast({
         severity: 'success',
-        title: 'Thành công',
-        message: isEditing ? 'Cập nhật bài hát thành công!' : 'Tải lên bài hát thành công!',
+        title: t('library.successTitle', 'Thành công'),
+        message: isEditing
+          ? t('library.updateSongSuccess', 'Cập nhật bài hát thành công!')
+          : t('library.uploadSongSuccess', 'Tải lên bài hát thành công!'),
       });
     } catch (err) {
-      const message = err.response?.data?.message || (isEditing ? 'Cập nhật bài hát thất bại.' : 'Upload bài hát thất bại.');
+      const message = err.response?.data?.message || (isEditing
+        ? t('library.updateSongFailed', 'Cập nhật bài hát thất bại.')
+        : t('library.uploadSongFailed', 'Upload bài hát thất bại.'));
       setError(message);
-      showToast({ severity: 'error', title: isEditing ? 'Cập nhật thất bại' : 'Tải lên thất bại', message });
+      showToast({
+        severity: 'error',
+        title: isEditing ? t('library.updateFailedTitle', 'Cập nhật thất bại') : t('library.uploadFailedTitle', 'Tải lên thất bại'),
+        message,
+      });
     } finally {
       if (progressTimer) window.clearInterval(progressTimer);
       setUploading(false);
@@ -340,23 +366,23 @@ function ClientLibrary() {
       if (songDeleteType === 'favorite') {
         await clientFavoritesApi.remove(songToDelete._id);
         setFavoriteSongs((prev) => prev.filter((s) => s._id !== songToDelete._id));
-        showToast({ severity: 'success', title: 'Đã xóa', message: 'Đã xóa khỏi danh sách yêu thích.' });
+        showToast({ severity: 'success', title: t('library.deletedTitle', 'Đã xóa'), message: t('library.removedFavoriteMsg', 'Đã xóa khỏi danh sách yêu thích.') });
       } else if (songDeleteType === 'upload') {
-        showToast({ severity: 'info', title: 'Đang xóa', message: 'Đang xóa bài hát khỏi hệ thống...', loading: true });
+        showToast({ severity: 'info', title: t('library.deletingTitle', 'Đang xóa'), message: t('library.deletingSongMsg', 'Đang xóa bài hát khỏi hệ thống...'), loading: true });
         await clientSongsApi.deleteSong(songToDelete._id);
-        showToast({ severity: 'success', title: 'Đã xóa', message: 'Đã xóa bài hát tải lên thành công.' });
+        showToast({ severity: 'success', title: t('library.deletedTitle', 'Đã xóa'), message: t('library.deletedUploadMsg', 'Đã xóa bài hát tải lên thành công.') });
         await loadLibrary();
       } else if (songDeleteType === 'download') {
         await clientSongsApi.removeFromDownloadHistory(songToDelete._id);
         setDownloadedSongs((prev) => prev.filter((s) => s._id !== songToDelete._id));
-        showToast({ severity: 'success', title: 'Đã xóa', message: 'Đã xóa khỏi lịch sử tải xuống.' });
+        showToast({ severity: 'success', title: t('library.deletedTitle', 'Đã xóa'), message: t('library.removedDownloadMsg', 'Đã xóa khỏi lịch sử tải xuống.') });
       }
       setSongDeleteConfirmOpen(false);
       setSongToDelete(null);
       setSongDeleteType('');
     } catch (err) {
-      const message = err.response?.data?.message || 'Không thể thực hiện thao tác xóa.';
-      showToast({ severity: 'error', title: 'Lỗi', message });
+      const message = err.response?.data?.message || t('library.deleteActionError', 'Không thể thực hiện thao tác xóa.');
+      showToast({ severity: 'error', title: t('library.errorTitle', 'Lỗi'), message });
     }
   };
 
@@ -403,13 +429,13 @@ function ClientLibrary() {
           URL.revokeObjectURL(playlistCoverImageFilePreview);
           setPlaylistCoverImageFilePreview('');
         }
-        showToast({ severity: 'success', title: 'Thành công', message: 'Đã tạo ảnh bìa AI nghệ thuật cho playlist!' });
+        showToast({ severity: 'success', title: t('library.successTitle', 'Thành công'), message: t('library.aiCoverSuccess', 'Đã tạo ảnh bìa AI nghệ thuật cho playlist!') });
       } else {
-        showToast({ severity: 'error', title: 'Lỗi', message: 'Không thể tạo ảnh bìa AI. Vui lòng thử lại!' });
+        showToast({ severity: 'error', title: t('library.errorTitle', 'Lỗi'), message: t('library.aiCoverError', 'Không thể tạo ảnh bìa AI. Vui lòng thử lại!') });
       }
     } catch (err) {
       console.error('Generate AI Cover Error:', err);
-      showToast({ severity: 'error', title: 'Thất bại', message: 'Tạo ảnh bìa AI thất bại. Vui lòng thử lại!' });
+      showToast({ severity: 'error', title: t('library.failedTitle', 'Thất bại'), message: t('library.aiCoverFailed', 'Tạo ảnh bìa AI thất bại. Vui lòng thử lại!') });
     } finally {
       setAiCoverGenerating(false);
     }
@@ -419,11 +445,11 @@ function ClientLibrary() {
     const file = e.target.files[0];
     if (file) {
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-        showToast({ severity: 'error', title: 'Định dạng lỗi', message: 'Chỉ chấp nhận file JPEG, PNG hoặc WebP.' });
+        showToast({ severity: 'error', title: t('library.invalidFormatTitle', 'Định dạng lỗi'), message: t('library.invalidFormatMsg', 'Chỉ chấp nhận file JPEG, PNG hoặc WebP.') });
         return;
       }
       if (file.size > 5 * 1024 * 1024) {
-        showToast({ severity: 'warning', title: 'File quá lớn', message: 'Dung lượng ảnh tối đa là 5MB.' });
+        showToast({ severity: 'warning', title: t('library.fileTooLargeTitle', 'File quá lớn'), message: t('library.fileTooLargeMsg', 'Dung lượng ảnh tối đa là 5MB.') });
         return;
       }
       
@@ -511,7 +537,7 @@ function ClientLibrary() {
 
   const handleSavePlaylist = async () => {
     if (!playlistName.trim()) {
-      showToast({ severity: 'warning', title: 'Nhập thông tin', message: 'Vui lòng nhập tên playlist.' });
+      showToast({ severity: 'warning', title: t('library.enterInfoTitle', 'Nhập thông tin'), message: t('library.enterPlaylistNameMsg', 'Vui lòng nhập tên playlist.') });
       return;
     }
 
@@ -538,10 +564,10 @@ function ClientLibrary() {
 
       if (isEditMode) {
         await clientPlaylistsApi.update(editingPlaylistId, formData);
-        showToast({ severity: 'success', title: 'Cập nhật', message: 'Cập nhật playlist thành công!' });
+        showToast({ severity: 'success', title: t('library.updatedTitle', 'Cập nhật'), message: t('library.updatePlaylistSuccess', 'Cập nhật playlist thành công!') });
       } else {
         await clientPlaylistsApi.create(formData);
-        showToast({ severity: 'success', title: 'Tạo mới', message: 'Tạo playlist thành công!' });
+        showToast({ severity: 'success', title: t('library.createdTitle', 'Tạo mới'), message: t('library.createPlaylistSuccess', 'Tạo playlist thành công!') });
       }
 
       if (playlistCoverImageFilePreview) {
@@ -555,8 +581,8 @@ function ClientLibrary() {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Thất bại',
-        message: err.response?.data?.message || 'Lưu playlist thất bại.',
+        title: t('library.failedTitle', 'Thất bại'),
+        message: err.response?.data?.message || t('library.savePlaylistFailed', 'Lưu playlist thất bại.'),
       });
     } finally {
       setPlaylistSaving(false);
@@ -573,15 +599,15 @@ function ClientLibrary() {
     if (!playlistToDelete) return;
     try {
       await clientPlaylistsApi.delete(playlistToDelete._id);
-      showToast({ severity: 'success', title: 'Đã xóa', message: 'Xóa playlist thành công!' });
+      showToast({ severity: 'success', title: t('library.deletedTitle', 'Đã xóa'), message: t('library.deletePlaylistSuccess', 'Xóa playlist thành công!') });
       setDeleteConfirmOpen(false);
       setPlaylistToDelete(null);
       await loadLibrary();
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Thất bại',
-        message: err.response?.data?.message || 'Xóa playlist thất bại.',
+        title: t('library.failedTitle', 'Thất bại'),
+        message: err.response?.data?.message || t('library.deletePlaylistFailed', 'Xóa playlist thất bại.'),
       });
     }
   };
@@ -694,17 +720,25 @@ function ClientLibrary() {
     }
 
     if (!targetSongs.length) {
-      showToast({ severity: 'info', title: 'Thông báo', message: 'Không tìm thấy bài hát nào để phát.' });
+      showToast({ severity: 'info', title: t('library.noticeTitle', 'Thông báo'), message: t('library.noSongsToPlay', 'Không tìm thấy bài hát nào để phát.') });
       return;
     }
 
     if (shuffleMode) {
       const shuffled = [...targetSongs].sort(() => Math.random() - 0.5);
       playSong(shuffled[0], { queue: shuffled });
-      showToast({ severity: 'success', title: 'Trộn bài', message: `Đang phát ngẫu nhiên ${shuffled.length} bài hát.` });
+      showToast({
+        severity: 'success',
+        title: t('library.shuffleTitle', 'Trộn bài'),
+        message: t('library.playingShuffledMsg', { count: shuffled.length, defaultValue: `Đang phát ngẫu nhiên ${shuffled.length} bài hát.` }),
+      });
     } else {
       playSong(targetSongs[0], { queue: targetSongs });
-      showToast({ severity: 'success', title: 'Phát tất cả', message: `Đang phát tất cả ${targetSongs.length} bài hát.` });
+      showToast({
+        severity: 'success',
+        title: t('library.playAllTitle', 'Phát tất cả'),
+        message: t('library.playingAllMsg', { count: targetSongs.length, defaultValue: `Đang phát tất cả ${targetSongs.length} bài hát.` }),
+      });
     }
   };
 
@@ -712,19 +746,19 @@ function ClientLibrary() {
     event.stopPropagation();
     const playlistSongs = playlist.songs || [];
     if (!playlistSongs.length) {
-      showToast({ severity: 'info', title: 'Thông báo', message: 'Playlist này chưa có bài hát nào.' });
+      showToast({ severity: 'info', title: t('library.noticeTitle', 'Thông báo'), message: t('library.emptyPlaylistToast', 'Playlist này chưa có bài hát nào.') });
       return;
     }
     playSong(playlistSongs[0], { queue: playlistSongs });
   };
 
   const tabColorConfig = useMemo(() => {
-    if (activeTab === 1) return { color: '#ff4e7c', bg: 'linear-gradient(135deg, #ff4e7c 0%, #ff839b 100%)', label: 'Yêu thích' };
-    if (activeTab === 2) return { color: '#a855f7', bg: 'linear-gradient(135deg, #a855f7 0%, #c084fc 100%)', label: 'Đã tải lên' };
-    if (activeTab === 3) return { color: '#06b6d4', bg: 'linear-gradient(135deg, #06b6d4 0%, #22d3ee 100%)', label: 'Đã tải xuống' };
-    if (activeTab === 4) return { color: '#10b981', bg: 'linear-gradient(135deg, #10b981 0%, #06b6d4 100%)', label: 'Đang theo dõi' };
-    return { color: '#6c63ff', bg: 'linear-gradient(135deg, #6c63ff 0%, #00bcd4 100%)', label: 'Danh sách phát' };
-  }, [activeTab]);
+    if (activeTab === 1) return { color: '#ff4e7c', bg: 'linear-gradient(135deg, #ff4e7c 0%, #ff839b 100%)', label: t('library.tabFavoritesLabel', 'Yêu thích') };
+    if (activeTab === 2) return { color: '#a855f7', bg: 'linear-gradient(135deg, #a855f7 0%, #c084fc 100%)', label: t('library.tabUploadsLabel', 'Đã tải lên') };
+    if (activeTab === 3) return { color: '#06b6d4', bg: 'linear-gradient(135deg, #06b6d4 0%, #22d3ee 100%)', label: t('library.tabDownloadsLabel', 'Đã tải xuống') };
+    if (activeTab === 4) return { color: '#10b981', bg: 'linear-gradient(135deg, #10b981 0%, #06b6d4 100%)', label: t('library.tabFollowingLabel', 'Đang theo dõi') };
+    return { color: '#6c63ff', bg: 'linear-gradient(135deg, #6c63ff 0%, #00bcd4 100%)', label: t('library.tabPlaylistsLabel', 'Danh sách phát') };
+  }, [activeTab, t]);
 
   const featuredPlaylist = useMemo(() => {
     if (!playlists.length) return null;
@@ -809,10 +843,10 @@ function ClientLibrary() {
 
           <Box sx={{ zIndex: 1, textAlign: { xs: 'center', sm: 'left' } }}>
             <Typography variant="h3" sx={{ fontWeight: 900, mb: 1, letterSpacing: -1.5, textShadow: '0 2px 4px rgba(0,0,0,0.15)', fontSize: { xs: '1.75rem', sm: '2.25rem', md: '2.75rem' } }}>
-              Chào {userName}!
+              {t('library.greeting', { name: userName, defaultValue: `Chào ${userName}!` })}
             </Typography>
             <Typography variant="body1" sx={{ opacity: 0.9, maxWidth: 650, fontWeight: 555, fontSize: { xs: '0.9rem', sm: '1.05rem' }, lineHeight: 1.4 }}>
-              Chào mừng quay trở lại! Tận hưởng không gian âm nhạc cá nhân hóa đỉnh cao cùng MusicFlow.
+              {t('library.welcomeSubtitle', 'Chào mừng quay trở lại! Tận hưởng không gian âm nhạc cá nhân hóa đỉnh cao cùng MusicFlow.')}
             </Typography>
             <Button
               variant="contained"
@@ -836,7 +870,7 @@ function ClientLibrary() {
                 },
               }}
             >
-              Nghe nhạc yêu thích ngay
+              {t('library.listenFavoritesBtn', 'Nghe nhạc yêu thích ngay')}
             </Button>
           </Box>
 
@@ -1107,7 +1141,7 @@ function ClientLibrary() {
               },
             }}
           >
-            Phát tất cả
+            {t('library.playAllBtn', 'Phát tất cả')}
           </Button>
 
           <Button
@@ -1131,7 +1165,7 @@ function ClientLibrary() {
               },
             }}
           >
-            Trộn bài
+            {t('library.shuffleBtn', 'Trộn bài')}
           </Button>
 
           {activeTab === 2 && (
@@ -1152,7 +1186,7 @@ function ClientLibrary() {
                 '&:hover': { borderWidth: '2px', borderColor: tabColorConfig.color, backgroundColor: `${tabColorConfig.color}08` },
               }}
             >
-              Upload bài hát
+              {t('library.uploadSongBtn', 'Upload bài hát')}
             </Button>
           )}
         </Box>
@@ -1172,7 +1206,7 @@ function ClientLibrary() {
               {featuredPlaylist && !searchQuery && (
                 <Box>
                   <Typography variant="h6" sx={{ fontWeight: 900, mb: 2, letterSpacing: -0.5, opacity: 0.9 }}>
-                    Playlist nổi bật gần đây
+                    {t('library.featuredPlaylistTitle', 'Playlist nổi bật gần đây')}
                   </Typography>
                   <Paper
                     onClick={() => navigate(`/playlists/${featuredPlaylist._id}`)}
@@ -1208,16 +1242,16 @@ function ClientLibrary() {
                       <Grid size={{ xs: 12, sm: 6, md: 8 }} sx={{ minWidth: 0 }}>
                         <Stack spacing={1} alignItems="flex-start">
                           <Box sx={{ bgcolor: 'rgba(108,99,255,0.12)', color: '#6c63ff', px: 1.5, py: 0.5, borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                            Đại diện thư viện
+                            {t('library.featuredPlaylistBadge', 'Đại diện thư viện')}
                           </Box>
                           <Typography variant="h4" sx={{ fontWeight: 900, letterSpacing: -1, fontSize: { xs: '1.5rem', sm: '1.75rem', md: '2rem' } }}>
                             {featuredPlaylist.name}
                           </Typography>
                           <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 550, fontSize: '0.95rem', lineClamp: 2, WebkitLineClamp: 2, display: '-webkit-box', WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                            {featuredPlaylist.description || 'Không có mô tả cho playlist này.'}
+                            {featuredPlaylist.description || t('library.noPlaylistDesc', 'Không có mô tả cho playlist này.')}
                           </Typography>
                           <Typography variant="caption" sx={{ fontWeight: 800, color: 'primary.main', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                            {featuredPlaylist.songs?.length || 0} bài hát
+                            {t('library.songsCount', { count: featuredPlaylist.songs?.length || 0, defaultValue: `${featuredPlaylist.songs?.length || 0} bài hát` })}
                           </Typography>
                         </Stack>
                       </Grid>
@@ -1237,7 +1271,7 @@ function ClientLibrary() {
                             boxShadow: '0 6px 20px rgba(108,99,255,0.3)',
                           }}
                         >
-                          Phát playlist
+                          {t('library.playPlaylistBtn', 'Phát playlist')}
                         </Button>
                         <Stack direction="row" spacing={1} sx={{ width: '100%' }}>
                           <Button
@@ -1247,7 +1281,7 @@ function ClientLibrary() {
                             onClick={(e) => { e.stopPropagation(); handleOpenPlaylistDialog(featuredPlaylist); }}
                             sx={{ borderRadius: '12px', py: 1, borderColor: 'divider', color: 'text.secondary' }}
                           >
-                            Sửa
+                            {t('library.editBtn', 'Sửa')}
                           </Button>
                           <Button
                             variant="outlined"
@@ -1257,7 +1291,7 @@ function ClientLibrary() {
                             onClick={(e) => handleDeletePlaylistClick(e, featuredPlaylist)}
                             sx={{ borderRadius: '12px', py: 1, borderColor: 'divider' }}
                           >
-                            Xóa
+                            {t('library.deleteBtn', 'Xóa')}
                           </Button>
                         </Stack>
                       </Grid>
@@ -1269,7 +1303,7 @@ function ClientLibrary() {
               {/* Proportional Grid Playlists (All cards must have identical sizes/heights) */}
               <Box>
                 <Typography variant="h6" sx={{ fontWeight: 900, mb: 2.5, letterSpacing: -0.5, opacity: 0.9 }}>
-                  Tất cả danh sách phát
+                  {t('library.allPlaylistsTitle', 'Tất cả danh sách phát')}
                 </Typography>
                 <Grid container spacing={3.5}>
                   {/* Card đặc biệt tạo playlist (Strictly matches playlist card sizes) */}
@@ -1333,13 +1367,13 @@ function ClientLibrary() {
                       {/* Name & description (same structure as playlists) */}
                       <Box sx={{ px: 0.5, display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
                         <Typography variant="body1" sx={{ fontWeight: 800, color: 'primary.main' }} noWrap>
-                          Tạo playlist mới
+                          {t('library.createNewPlaylistCardTitle', 'Tạo playlist mới')}
                         </Typography>
                         <Typography variant="caption" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '18px', fontWeight: 550, mt: 0.25 }}>
-                          Tạo danh sách phát cá nhân
+                          {t('library.createNewPlaylistCardDesc', 'Tạo danh sách phát cá nhân')}
                         </Typography>
                         <Typography variant="caption" sx={{ display: 'block', mt: 'auto', pt: 1, fontWeight: 800, color: 'text.secondary' }}>
-                          0 bài hát
+                          {t('library.songsCount', { count: 0, defaultValue: '0 bài hát' })}
                         </Typography>
                       </Box>
                     </Paper>
@@ -1419,7 +1453,7 @@ function ClientLibrary() {
                       {tabColorConfig.label}
                     </Typography>
                     <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 800, mb: 3 }}>
-                      {activeSongsList.length} bài hát
+                      {t('library.songsCount', { count: activeSongsList.length, defaultValue: `${activeSongsList.length} bài hát` })}
                     </Typography>
 
                     {/* Equalizer animation */}
@@ -1453,7 +1487,7 @@ function ClientLibrary() {
                           },
                         }}
                       >
-                        Phát tất cả
+                        {t('library.playAllBtn', 'Phát tất cả')}
                       </Button>
                       <Button
                         variant="outlined"
@@ -1473,7 +1507,7 @@ function ClientLibrary() {
                           },
                         }}
                       >
-                        Trộn bài ngẫu nhiên
+                        {t('library.shuffleRandomBtn', 'Trộn bài ngẫu nhiên')}
                       </Button>
                     </Stack>
                   </Paper>
@@ -1510,7 +1544,7 @@ function ClientLibrary() {
                                 onChange={(e) => handleRemoveFavoriteClick(e, song)}
                                 size={30}
                                 color="#ff4e7c"
-                                title="Bỏ yêu thích"
+                                title={t('library.removeFavoriteTooltip', 'Bỏ yêu thích')}
                               />
                             )}
 
@@ -1523,7 +1557,7 @@ function ClientLibrary() {
                                   backgroundColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
                                   '&:hover': { backgroundColor: 'rgba(255,78,124,0.1)' },
                                 }}
-                                title="Xóa bài hát đã tải lên"
+                                title={t('library.deleteUploadedTooltip', 'Xóa bài hát đã tải lên')}
                               >
                                 <DeleteIcon sx={{ fontSize: 16 }} />
                               </IconButton>
@@ -1538,7 +1572,7 @@ function ClientLibrary() {
                                   backgroundColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
                                   '&:hover': { backgroundColor: 'rgba(255,78,124,0.1)' },
                                 }}
-                                title="Xóa lịch sử tải"
+                                title={t('library.deleteDownloadHistoryTooltip', 'Xóa lịch sử tải')}
                               >
                                 <DeleteIcon sx={{ fontSize: 16 }} />
                               </IconButton>
@@ -1550,7 +1584,7 @@ function ClientLibrary() {
                   ))}
                   {!activeSongsList.length && (
                     <Box sx={{ textAlign: 'center', py: 8, border: '1px dashed', borderColor: 'divider', borderRadius: '14px' }}>
-                      <Typography color="text.secondary" fontWeight={500}>Không tìm thấy bài hát nào.</Typography>
+                      <Typography color="text.secondary" fontWeight={500}>{t('library.noSongsFound', 'Không tìm thấy bài hát nào.')}</Typography>
                     </Box>
                   )}
                 </Box>
@@ -1564,10 +1598,13 @@ function ClientLibrary() {
               <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: -0.5 }}>
-                    Nghệ sĩ bạn đang theo dõi
+                    {t('library.followingArtistsHeading', 'Nghệ sĩ bạn đang theo dõi')}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 550, mt: 0.5 }}>
-                    {followingArtists.filter((a) => a.isFollowing !== false).length} nghệ sĩ trong danh sách quan tâm của bạn
+                    {t('library.followingArtistsCount', {
+                      count: followingArtists.filter((a) => a.isFollowing !== false).length,
+                      defaultValue: `${followingArtists.filter((a) => a.isFollowing !== false).length} nghệ sĩ trong danh sách quan tâm của bạn`,
+                    })}
                   </Typography>
                 </Box>
               </Box>
@@ -1600,12 +1637,12 @@ function ClientLibrary() {
                     <FollowingIcon sx={{ fontSize: 36 }} />
                   </Box>
                   <Typography variant="h6" fontWeight={800} gutterBottom>
-                    {searchQuery ? 'Không tìm thấy nghệ sĩ phù hợp' : 'Bạn chưa theo dõi nghệ sĩ nào'}
+                    {searchQuery ? t('library.noMatchingArtists', 'Không tìm thấy nghệ sĩ phù hợp') : t('library.noFollowingArtists', 'Bạn chưa theo dõi nghệ sĩ nào')}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 420, mx: 'auto', mb: 3 }}>
                     {searchQuery
-                      ? 'Thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc tìm kiếm.'
-                      : 'Hãy khám phá các nghệ sĩ yêu thích và nhấn Theo dõi để cập nhật bài hát và hoạt động mới nhất!'}
+                      ? t('library.tryDifferentSearch', 'Thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc tìm kiếm.')
+                      : t('library.discoverArtistsHint', 'Hãy khám phá các nghệ sĩ yêu thích và nhấn Theo dõi để cập nhật bài hát và hoạt động mới nhất!')}
                   </Typography>
                   {!searchQuery && (
                     <Button
@@ -1621,7 +1658,7 @@ function ClientLibrary() {
                         boxShadow: '0 8px 20px rgba(16, 185, 129, 0.3)',
                       }}
                     >
-                      Khám phá nghệ sĩ
+                      {t('library.discoverArtistsBtn', 'Khám phá nghệ sĩ')}
                     </Button>
                   )}
                 </Paper>
@@ -1757,7 +1794,7 @@ function ClientLibrary() {
                           <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: 'wrap', justifyContent: 'center' }}>
                             <Chip
                               size="small"
-                              label={`${Number(artist.followersCount || 0).toLocaleString('vi-VN')} theo dõi`}
+                              label={t('library.artistFollowersChip', { count: Number(artist.followersCount || 0).toLocaleString('vi-VN'), defaultValue: `${Number(artist.followersCount || 0).toLocaleString('vi-VN')} theo dõi` })}
                               sx={{
                                 fontWeight: 700,
                                 fontSize: '0.72rem',
@@ -1769,7 +1806,7 @@ function ClientLibrary() {
                             {artist.songsCount !== undefined && (
                               <Chip
                                 size="small"
-                                label={`${artist.songsCount} bài hát`}
+                                label={t('library.songsCount', { count: artist.songsCount, defaultValue: `${artist.songsCount} bài hát` })}
                                 sx={{
                                   fontWeight: 700,
                                   fontSize: '0.72rem',
@@ -1824,7 +1861,7 @@ function ClientLibrary() {
                                       display: 'none',
                                     },
                                     '&::after': {
-                                      content: '"Bỏ theo dõi"',
+                                      content: `"${t('library.unfollowBtn', 'Bỏ theo dõi')}"`,
                                     },
                                     '& span': {
                                       display: 'none',
@@ -1832,7 +1869,7 @@ function ClientLibrary() {
                                   },
                                 }}
                               >
-                                <span>Đang theo dõi</span>
+                                <span>{t('library.followingTitle', 'Đang theo dõi')}</span>
                               </Button>
                             ) : (
                               <Button
@@ -1856,7 +1893,7 @@ function ClientLibrary() {
                                   },
                                 }}
                               >
-                                <span>Theo dõi</span>
+                                <span>{t('library.followBtn', 'Theo dõi')}</span>
                               </Button>
                             )}
                           </Box>
@@ -1898,7 +1935,7 @@ function ClientLibrary() {
         }}
       >
         <DialogTitle sx={{ fontWeight: 900, fontSize: '1.35rem', pb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          {isEditMode ? 'Chỉnh sửa playlist' : 'Tạo playlist mới'}
+          {isEditMode ? t('library.editPlaylistDialogTitle', 'Chỉnh sửa playlist') : t('library.createNewPlaylistCardTitle', 'Tạo playlist mới')}
           <IconButton
             size="small"
             onClick={() => {
@@ -1925,7 +1962,7 @@ function ClientLibrary() {
                 : playlistCoverImage;
 
               return (
-                <Tooltip title={activeCoverUrl ? "Click để xem ảnh kích thước đầy đủ" : ""} arrow>
+                <Tooltip title={activeCoverUrl ? t('library.viewFullImageTooltip', 'Click để xem ảnh kích thước đầy đủ') : ''} arrow>
                   <Box
                     onClick={() => activeCoverUrl && handleOpenImagePreview(activeCoverUrl)}
                     sx={{
@@ -1973,7 +2010,7 @@ function ClientLibrary() {
                         >
                           <ViewIcon sx={{ fontSize: 24, color: '#fff' }} />
                           <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 700 }}>
-                            Xem full HD
+                            {t('library.viewFullHd', 'Xem full HD')}
                           </Typography>
                         </Box>
                       </>
@@ -2009,7 +2046,7 @@ function ClientLibrary() {
                 }
               }}
             >
-              Tải ảnh lên
+              {t('library.uploadImageBtn', 'Tải ảnh lên')}
               <input
                 type="file"
                 hidden
@@ -2034,14 +2071,14 @@ function ClientLibrary() {
               </Stack>
             ) : (
               <Typography variant="caption" color="text.secondary">
-                JPEG, PNG, WebP (Tối đa 5MB)
+                {t('library.imageFormatHint', 'JPEG, PNG, WebP (Tối đa 5MB)')}
               </Typography>
             )}
           </Stack>
 
           <TextField
             autoFocus
-            label="Tên playlist *"
+            label={t('library.playlistNameLabel', 'Tên playlist *')}
             value={playlistName}
             onChange={(e) => setPlaylistName(e.target.value)}
             fullWidth
@@ -2060,7 +2097,7 @@ function ClientLibrary() {
           />
 
           <TextField
-            label="Mô tả"
+            label={t('library.descriptionLabel', 'Mô tả')}
             value={playlistDescription}
             onChange={(e) => setPlaylistDescription(e.target.value)}
             fullWidth
@@ -2084,9 +2121,9 @@ function ClientLibrary() {
           <Box>
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Hoặc chọn mẫu gợi ý từ Web:
+                {t('library.webPresetsLabel', 'Hoặc chọn mẫu gợi ý từ Web:')}
               </Typography>
-              <Tooltip title="Làm mới mẫu ảnh gợi ý">
+              <Tooltip title={t('library.refreshPresetsTooltip', 'Làm mới mẫu ảnh gợi ý')}>
                 <span>
                   <IconButton
                     size="small"
@@ -2147,7 +2184,7 @@ function ClientLibrary() {
               ))}
               {!presetsLoading && !currentPresets.length && (
                 <Typography variant="caption" color="text.secondary">
-                  Không tìm thấy gợi ý nào.
+                  {t('library.noPresetsFound', 'Không tìm thấy gợi ý nào.')}
                 </Typography>
               )}
             </Stack>
@@ -2171,7 +2208,7 @@ function ClientLibrary() {
                   <Stack direction="row" spacing={1} alignItems="center">
                     <SparklesIcon sx={{ fontSize: 18, color: '#8b5cf6' }} />
                     <Typography variant="subtitle2" sx={{ fontWeight: 800, fontSize: '0.85rem' }}>
-                      Chưa chọn được ảnh ưng ý? Sáng tạo với AI ✨
+                      {t('library.aiCoverHeading', 'Chưa chọn được ảnh ưng ý? Sáng tạo với AI ✨')}
                     </Typography>
                   </Stack>
                   <Chip
@@ -2188,7 +2225,7 @@ function ClientLibrary() {
 
                 <Stack direction="row" spacing={1} alignItems="center">
                   <TextField
-                    placeholder="Mô tả ảnh bìa (Ví dụ: Bầu trời đêm lung linh, lofi...)"
+                    placeholder={t('library.aiCoverPromptPlaceholder', 'Mô tả ảnh bìa (Ví dụ: Bầu trời đêm lung linh, lofi...)')}
                     size="small"
                     value={aiCoverPrompt}
                     onChange={(e) => setAiCoverPrompt(e.target.value)}
@@ -2231,7 +2268,7 @@ function ClientLibrary() {
                       },
                     }}
                   >
-                    {aiCoverGenerating ? 'Đang tạo...' : 'Tạo với AI'}
+                    {aiCoverGenerating ? t('library.aiCoverGenerating', 'Đang tạo...') : t('library.aiCoverGenerateBtn', 'Tạo với AI')}
                   </Button>
                 </Stack>
               </Stack>
@@ -2249,7 +2286,7 @@ function ClientLibrary() {
             }
             label={
               <Typography variant="body2" fontWeight={700}>
-                {playlistIsPublic ? 'Công khai cho mọi người xem' : 'Chỉ mình bạn truy cập (Riêng tư)'}
+                {playlistIsPublic ? t('library.publicPlaylistLabel', 'Công khai cho mọi người xem') : t('library.privatePlaylistLabel', 'Chỉ mình bạn truy cập (Riêng tư)')}
               </Typography>
             }
           />
@@ -2268,7 +2305,7 @@ function ClientLibrary() {
             disabled={playlistSaving}
             sx={{ borderRadius: '12px', fontWeight: 800, color: 'text.secondary' }}
           >
-            Hủy
+            {t('library.cancelBtn', 'Hủy')}
           </Button>
           <Button
             onClick={handleSavePlaylist}
@@ -2288,7 +2325,7 @@ function ClientLibrary() {
               },
             }}
           >
-            {playlistSaving ? 'Đang lưu...' : 'Lưu lại'}
+            {playlistSaving ? t('library.savingBtn', 'Đang lưu...') : t('library.saveBtn', 'Lưu lại')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -2301,18 +2338,21 @@ function ClientLibrary() {
           sx: { borderRadius: '20px', p: 1 }
         }}
       >
-        <DialogTitle sx={{ fontWeight: 900 }}>Xóa danh sách phát</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 900 }}>{t('library.deletePlaylistDialogTitle', 'Xóa danh sách phát')}</DialogTitle>
         <DialogContent>
           <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 500 }}>
-            Bạn có chắc muốn xóa playlist <strong>"{playlistToDelete?.name}"</strong> không? Bài hát trong playlist sẽ không bị xóa và hành động này không thể hoàn tác.
+            {t('library.deletePlaylistConfirmMsg', {
+              name: playlistToDelete?.name || '',
+              defaultValue: `Bạn có chắc muốn xóa playlist "${playlistToDelete?.name}" không? Bài hát trong playlist sẽ không bị xóa và hành động này không thể hoàn tác.`,
+            })}
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setDeleteConfirmOpen(false)} sx={{ borderRadius: '10px', color: 'text.secondary', fontWeight: 700 }}>
-            Hủy
+            {t('library.cancelBtn', 'Hủy')}
           </Button>
           <Button onClick={handleConfirmDeletePlaylist} color="error" variant="contained" sx={{ borderRadius: '10px', px: 2.5, fontWeight: 700 }}>
-            Đồng ý xóa
+            {t('library.confirmDeleteBtn', 'Đồng ý xóa')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -2330,20 +2370,20 @@ function ClientLibrary() {
         }}
       >
         <DialogTitle sx={{ fontWeight: 900 }}>
-          {songDeleteType === 'favorite' && 'Bỏ yêu thích bài hát'}
-          {songDeleteType === 'upload' && 'Xóa bài hát đã tải lên'}
-          {songDeleteType === 'download' && 'Xóa lịch sử tải xuống'}
+          {songDeleteType === 'favorite' && t('library.unfavoriteDialogTitle', 'Bỏ yêu thích bài hát')}
+          {songDeleteType === 'upload' && t('library.deleteUploadDialogTitle', 'Xóa bài hát đã tải lên')}
+          {songDeleteType === 'download' && t('library.deleteDownloadDialogTitle', 'Xóa lịch sử tải xuống')}
         </DialogTitle>
         <DialogContent>
           <Typography variant="body1" sx={{ color: 'text.secondary', fontWeight: 500 }}>
             {songDeleteType === 'favorite' && (
-              <>Bạn có chắc muốn bỏ yêu thích bài hát <strong>"{songToDelete?.title}"</strong> không?</>
+              t('library.unfavoriteConfirmMsg', { title: songToDelete?.title || '', defaultValue: `Bạn có chắc muốn bỏ yêu thích bài hát "${songToDelete?.title}" không?` })
             )}
             {songDeleteType === 'upload' && (
-              <>Bạn có chắc muốn xóa bài hát <strong>"{songToDelete?.title}"</strong> khỏi danh sách tải lên không? Thao tác này sẽ xóa tệp vĩnh viễn trên máy chủ Cloudinary và giải phóng dung lượng bộ nhớ của bạn.</>
+              t('library.deleteUploadConfirmMsg', { title: songToDelete?.title || '', defaultValue: `Bạn có chắc muốn xóa bài hát "${songToDelete?.title}" khỏi danh sách tải lên không? Thao tác này sẽ xóa tệp vĩnh viễn trên máy chủ Cloudinary và giải phóng dung lượng bộ nhớ của bạn.` })
             )}
             {songDeleteType === 'download' && (
-              <>Bạn có chắc muốn xóa bài hát <strong>"{songToDelete?.title}"</strong> khỏi lịch sử tải xuống không? Tệp đã lưu ngoại tuyến của bạn sẽ không bị ảnh hưởng.</>
+              t('library.deleteDownloadConfirmMsg', { title: songToDelete?.title || '', defaultValue: `Bạn có chắc muốn xóa bài hát "${songToDelete?.title}" khỏi lịch sử tải xuống không? Tệp đã lưu ngoại tuyến của bạn sẽ không bị ảnh hưởng.` })
             )}
           </Typography>
         </DialogContent>
@@ -2356,10 +2396,10 @@ function ClientLibrary() {
             }} 
             sx={{ borderRadius: '10px', color: 'text.secondary', fontWeight: 700 }}
           >
-            Hủy
+            {t('library.cancelBtn', 'Hủy')}
           </Button>
           <Button onClick={handleConfirmDeleteSong} color="error" variant="contained" sx={{ borderRadius: '10px', px: 2.5, fontWeight: 700 }}>
-            Đồng ý xóa
+            {t('library.confirmDeleteBtn', 'Đồng ý xóa')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -2377,7 +2417,7 @@ function ClientLibrary() {
         PaperProps={{ sx: { borderRadius: '14px' } }}
       >
         <DialogTitle sx={{ fontWeight: 900, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          {editingUploadSong ? 'Chỉnh sửa bài hát' : 'Tải lên bài hát mới'}
+          {editingUploadSong ? t('library.editSongDialogTitle', 'Chỉnh sửa bài hát') : t('library.uploadNewSongDialogTitle', 'Tải lên bài hát mới')}
           <IconButton
             size="small"
             onClick={() => {
@@ -2392,14 +2432,14 @@ function ClientLibrary() {
         <DialogContent>
           <Stack spacing={2.5} sx={{ mt: 1 }}>
             <TextField
-              label="Tên bài hát (tùy chọn)"
+              label={t('library.songTitleOptionalLabel', 'Tên bài hát (tùy chọn)')}
               value={uploadTitle}
               onChange={(event) => setUploadTitle(event.target.value)}
               fullWidth
               InputProps={{ sx: { borderRadius: '14px' } }}
             />
             <TextField
-              label="Lời bài hát (tùy chọn)"
+              label={t('library.lyricsOptionalLabel', 'Lời bài hát (tùy chọn)')}
               value={uploadLyrics}
               onChange={(event) => setUploadLyrics(event.target.value)}
               multiline
@@ -2410,22 +2450,22 @@ function ClientLibrary() {
 
             <Box>
               <Typography variant="caption" fontWeight={800} sx={{ color: 'text.secondary', display: 'block', mb: 1 }}>
-                File âm thanh bài hát {editingUploadSong ? '(tùy chọn)' : '*'}
+                {t('library.audioFileLabel', 'File âm thanh bài hát')} {editingUploadSong ? t('library.optionalSuffix', '(tùy chọn)') : '*'}
               </Typography>
               <FileUploader
                 file={uploadAudioFile}
                 onFileSelect={(file) => setUploadAudioFile(file)}
                 onFileRemove={() => setUploadAudioFile(null)}
                 accept="audio/*"
-                title={editingUploadSong ? 'Kéo thả file nhạc mới hoặc' : 'Kéo thả file bài hát hoặc'}
-                browseText="chọn file nhạc"
-                subtitle="MP3, WAV, FLAC, M4A · Tối đa 50 MB"
+                title={editingUploadSong ? t('library.dropNewAudioTitle', 'Kéo thả file nhạc mới hoặc') : t('library.dropAudioTitle', 'Kéo thả file bài hát hoặc')}
+                browseText={t('library.browseAudioText', 'chọn file nhạc')}
+                subtitle={t('library.audioFormatsSubtitle', 'MP3, WAV, FLAC, M4A · Tối đa 50 MB')}
               />
             </Box>
 
             <Box>
               <Typography variant="caption" fontWeight={800} sx={{ color: 'text.secondary', display: 'block', mb: 1 }}>
-                Hình ảnh bìa bài hát (tùy chọn)
+                {t('library.coverImageOptionalLabel', 'Hình ảnh bìa bài hát (tùy chọn)')}
               </Typography>
               <Grid container spacing={2} alignItems="center">
                 <Grid size={{ xs: (uploadImageFile || uploadImageUrl || editingUploadSong?.imageUrl) ? 8 : 12 }}>
@@ -2434,9 +2474,9 @@ function ClientLibrary() {
                     onFileSelect={(file) => setUploadImageFile(file)}
                     onFileRemove={() => setUploadImageFile(null)}
                     accept="image/*"
-                    title="Kéo thả ảnh bìa hoặc"
-                    browseText="chọn ảnh bìa"
-                    subtitle="PNG, JPG, WEBP · Tối đa 10 MB"
+                    title={t('library.dropCoverTitle', 'Kéo thả ảnh bìa hoặc')}
+                    browseText={t('library.browseCoverText', 'chọn ảnh bìa')}
+                    subtitle={t('library.coverFormatsSubtitle', 'PNG, JPG, WEBP · Tối đa 10 MB')}
                     compact
                   />
                 </Grid>
@@ -2475,7 +2515,7 @@ function ClientLibrary() {
               <TextField
                 fullWidth
                 size="small"
-                label="Hoặc dán link ảnh bìa trực tuyến (Image URL)"
+                label={t('library.directImageUrlLabel', 'Hoặc dán link ảnh bìa trực tuyến (Image URL)')}
                 placeholder="https://example.com/cover.jpg"
                 value={uploadImageUrl}
                 onChange={(e) => setUploadImageUrl(e.target.value)}
@@ -2483,7 +2523,7 @@ function ClientLibrary() {
                   sx: { borderRadius: '14px' },
                 }}
                 sx={{ mt: 1.5 }}
-                helperText="Dán link ảnh trực tiếp nếu bạn không muốn chọn file từ máy."
+                helperText={t('library.directImageUrlHelper', 'Dán link ảnh trực tiếp nếu bạn không muốn chọn file từ máy.')}
               />
             </Box>
           </Stack>
@@ -2497,12 +2537,12 @@ function ClientLibrary() {
             }}
             sx={{ borderRadius: '12px', color: 'text.secondary', fontWeight: 800 }}
           >
-            Hủy
+            {t('library.cancelBtn', 'Hủy')}
           </Button>
           <Button onClick={handleUploadSubmit} disabled={uploading} variant="contained" sx={{ borderRadius: '12px', px: 3.5, fontWeight: 800 }}>
             {uploading
-              ? (editingUploadSong ? 'Đang cập nhật...' : 'Đang tải lên...')
-              : (editingUploadSong ? 'Cập nhật' : 'Tải lên ngay')}
+              ? (editingUploadSong ? t('library.updatingBtn', 'Đang cập nhật...') : t('library.uploadingBtn', 'Đang tải lên...'))
+              : (editingUploadSong ? t('library.updateBtn', 'Cập nhật') : t('library.uploadNowBtn', 'Tải lên ngay'))}
           </Button>
         </DialogActions>
       </Dialog>
@@ -2527,7 +2567,7 @@ function ClientLibrary() {
           <Stack direction="row" spacing={1} alignItems="center">
             <SparklesIcon sx={{ color: '#a855f7', fontSize: 20 }} />
             <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.05rem', color: '#fff' }}>
-              Ảnh bìa Playlist 
+              {t('library.playlistCoverPreviewTitle', 'Ảnh bìa Playlist')}
             </Typography>
           </Stack>
           <IconButton onClick={() => setImagePreviewDialogOpen(false)} sx={{ color: 'rgba(255,255,255,0.7)', '&:hover': { color: '#fff' } }}>
@@ -2560,14 +2600,14 @@ function ClientLibrary() {
             onClick={() => window.open(previewImageUrl, '_blank')}
             sx={{ borderRadius: '12px', borderColor: 'rgba(255,255,255,0.2)', color: '#fff', textTransform: 'none', fontWeight: 600, '&:hover': { borderColor: '#8b5cf6' } }}
           >
-            Mở trong tab mới
+            {t('library.openInNewTabBtn', 'Mở trong tab mới')}
           </Button>
           <Button
             variant="contained"
             onClick={() => setImagePreviewDialogOpen(false)}
             sx={{ borderRadius: '12px', bgcolor: '#7c3aed', color: '#fff', textTransform: 'none', fontWeight: 700, px: 3, '&:hover': { bgcolor: '#6d28d9' } }}
           >
-            Đóng
+            {t('library.closeBtn', 'Đóng')}
           </Button>
         </DialogActions>
       </Dialog>

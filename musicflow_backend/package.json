@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test src/services/externalMusicSearch.test-runner.js src/controllers/assistantApi.integration.test.js src/controllers/admin-premium-grant-regression.js src/services/aiQuotaArtistRegression.js src/controllers/mv-play-regression.js src/services/discovery-fallback-regression.js",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "migrate:song-source:dry": "node src/scripts/fix-song-source-by-role.js --env=dev",

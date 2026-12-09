@@ -4,6 +4,7 @@ import { createContext, useContext, useState, useEffect, useCallback, useMemo, u
 import { useLocation, useNavigate } from 'react-router-dom';
 import { clientAssistantApi } from '../../services/api';
 import useAppToast from '../../components/common/js/useAppToast';
+import useClientSession from '../../hooks/useClientSession';
 
 const AssistantContext = createContext(null);
 
@@ -27,6 +28,13 @@ export const AssistantProvider = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useAppToast();
+  const { userId } = useClientSession();
+  const actorRole = localStorage.getItem('role') || '';
+  const actorId = userId || localStorage.getItem('artistId') || '';
+  const actorSessionKey = actorRole && actorId ? `${actorRole}:${actorId}` : actorRole || 'guest';
+  const actorSessionKeyRef = useRef(actorSessionKey);
+  const previousActorSessionKeyRef = useRef(actorSessionKey);
+  actorSessionKeyRef.current = actorSessionKey;
   
   // Dynamic capabilities registry
   const capabilitiesRef = useRef({});
@@ -60,11 +68,26 @@ export const AssistantProvider = ({ children }) => {
     currentSong: currentSongRef.current,
   }), [location.pathname]);
 
+  // The provider stays mounted across logout/login, so discard private chat state
+  // whenever the authenticated actor changes.
+  useEffect(() => {
+    if (previousActorSessionKeyRef.current === actorSessionKey) return;
+    previousActorSessionKeyRef.current = actorSessionKey;
+    setConversations([]);
+    setActiveConversationId(null);
+    setMessages([]);
+    setPlaylists([]);
+    setIsLoading(false);
+    setUpgradeDialogOpen(false);
+  }, [actorSessionKey]);
+
   // Check current user quota and reset modal state if quota restored
   const checkUserQuota = useCallback(async () => {
+    const requestSessionKey = actorSessionKeyRef.current;
     try {
       const res = await clientAssistantApi.getQuota();
       if (res.data?.success) {
+        if (actorSessionKeyRef.current !== requestSessionKey) return null;
         const data = res.data.data;
         if (data?.unlimited) {
           setUpgradeDialogOpen(false);
@@ -77,6 +100,7 @@ export const AssistantProvider = ({ children }) => {
         return data;
       }
     } catch (err) {
+      if (actorSessionKeyRef.current !== requestSessionKey) return null;
       console.warn('Failed to check user quota:', err);
     }
     return null;
@@ -84,15 +108,18 @@ export const AssistantProvider = ({ children }) => {
 
   // Load list of conversations for current role
   const loadConversations = useCallback(async (filterScope = 'all') => {
+    const requestSessionKey = actorSessionKeyRef.current;
     try {
       checkUserQuota();
       const res = await clientAssistantApi.getConversations({ scope: filterScope });
       if (res.data?.success) {
         const convList = res.data.data || [];
+        if (actorSessionKeyRef.current !== requestSessionKey) return [];
         setConversations(convList);
         return convList;
       }
     } catch (err) {
+      if (actorSessionKeyRef.current !== requestSessionKey) return [];
       console.warn('Failed to load assistant conversations:', err);
     }
     return [];
@@ -103,10 +130,12 @@ export const AssistantProvider = ({ children }) => {
   // Load details and message history of a conversation
   const loadConversationDetail = useCallback(async (convId) => {
     if (!convId) return;
+    const requestSessionKey = actorSessionKeyRef.current;
     setIsLoading(true);
     try {
       const res = await clientAssistantApi.getConversation(convId);
       if (res.data?.success) {
+        if (actorSessionKeyRef.current !== requestSessionKey) return;
         const { conversation, messages: chatMsgs, playlists: chatPlaylists } = res.data.data;
         setActiveConversationId(conversation._id);
         setScope(conversation.scope || 'global');
@@ -121,10 +150,13 @@ export const AssistantProvider = ({ children }) => {
         setMessages(mapped);
       }
     } catch (err) {
+      if (actorSessionKeyRef.current !== requestSessionKey) return;
       console.warn('Failed to load conversation detail:', err);
       showToast({ message: 'Không thể tải lịch sử cuộc trò chuyện.', severity: 'error' });
     } finally {
-      setIsLoading(false);
+      if (actorSessionKeyRef.current === requestSessionKey) {
+        setIsLoading(false);
+      }
     }
   }, [showToast]);
 
@@ -159,6 +191,7 @@ export const AssistantProvider = ({ children }) => {
   // Send a message
   const sendMessage = useCallback(async (text, preferredModel) => {
     if (!text || !text.trim()) return;
+    const requestSessionKey = actorSessionKeyRef.current;
     
     // Check if user is logged in
     const userRole = localStorage.getItem('role');
@@ -190,6 +223,7 @@ export const AssistantProvider = ({ children }) => {
 
       const res = await clientAssistantApi.sendMessage(payload);
       if (res.data?.success) {
+        if (actorSessionKeyRef.current !== requestSessionKey) return;
         const { conversation, message, messages: resMessages, assistantMessage: aiText, clientActions: actions, playlist } = res.data.data;
         
         setActiveConversationId(conversation._id);
@@ -239,6 +273,7 @@ export const AssistantProvider = ({ children }) => {
         return res.data.data;
       }
     } catch (err) {
+      if (actorSessionKeyRef.current !== requestSessionKey) return;
       console.error('Failed to send message to assistant:', err);
       const errMessage = err.response?.data?.message || '';
       const isQuotaError = err.response?.status === 403 && 
@@ -256,14 +291,18 @@ export const AssistantProvider = ({ children }) => {
       // Rollback temporary user message on failure
       setMessages((prev) => prev.filter((m) => !m._id.startsWith('temp-user-')));
     } finally {
-      setIsLoading(false);
+      if (actorSessionKeyRef.current === requestSessionKey) {
+        setIsLoading(false);
+      }
     }
   }, [activeConversationId, scope, currentContext, executeClientActions, loadConversations, showToast]);
 
   const deleteConversation = useCallback(async (convId) => {
+    const requestSessionKey = actorSessionKeyRef.current;
     try {
       const res = await clientAssistantApi.deleteConversation(convId);
       if (res.data?.success) {
+        if (actorSessionKeyRef.current !== requestSessionKey) return;
         showToast({ message: 'Đã xóa cuộc hội thoại.', severity: 'success' });
         
         setConversations((prev) => prev.filter((c) => String(c._id) !== String(convId)));
@@ -274,6 +313,7 @@ export const AssistantProvider = ({ children }) => {
         }
       }
     } catch (err) {
+      if (actorSessionKeyRef.current !== requestSessionKey) return;
       console.warn('Failed to delete conversation:', err);
       showToast({ message: 'Không thể xóa cuộc trò chuyện.', severity: 'error' });
     }
@@ -284,7 +324,7 @@ export const AssistantProvider = ({ children }) => {
     if (isOpen) {
       loadConversations(scope);
     }
-  }, [isOpen, scope, loadConversations]);
+  }, [isOpen, scope, loadConversations, actorSessionKey]);
 
   // Sync current playing song ref and state
   const [currentSong, setCurrentSongState] = useState(null);

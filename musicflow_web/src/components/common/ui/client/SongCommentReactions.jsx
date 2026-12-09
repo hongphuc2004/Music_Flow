@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { useLanguage } from '../../../../context/LanguageContext';
 import '../../css/SongCommentReactions.css';
 
 const MUSICFLOW_REACTION_EMOJIS = [
@@ -41,6 +42,7 @@ export default function SongCommentReactions({
   onReply,
   timeAgo,
 }) {
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [popStyle, setPopStyle] = useState({});
   const [poppingKey, setPoppingKey] = useState(null);
@@ -181,7 +183,7 @@ export default function SongCommentReactions({
             aria-pressed={isPressed}
             data-e={item.emoji}
             onClick={() => handleChipClick(key)}
-            title={`${item.label} (${count})`}
+            title={`${t(`comments.reaction_${key}`, item.label)} (${count})`}
           >
             <span aria-hidden="true">{item.emoji}</span>
             <b>{count}</b>
@@ -196,9 +198,9 @@ export default function SongCommentReactions({
         className="mf-reaction-add-btn"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-label="Thêm cảm xúc"
+        aria-label={t('comments.addReaction', 'Thêm cảm xúc')}
         onClick={() => (isOpen ? closePopup() : openPopup())}
-        title="Thêm cảm xúc"
+        title={t('comments.addReaction', 'Thêm cảm xúc')}
       >
         <svg viewBox="0 0 18 18">
           <circle cx="9" cy="9" r="6.5" />
@@ -224,7 +226,7 @@ export default function SongCommentReactions({
           onMouseEnter={(e) => (e.currentTarget.style.color = '#B7A4FF')}
           onMouseLeave={(e) => (e.currentTarget.style.color = 'rgba(255, 255, 255, 0.45)')}
         >
-          Trả lời
+          {t('comments.reply', 'Trả lời')}
         </button>
       )}
 
@@ -252,16 +254,16 @@ export default function SongCommentReactions({
           '--ox': popStyle['--ox'] || '30px',
         }}
         role="dialog"
-        aria-label="Chọn cảm xúc"
+        aria-label={t('comments.selectReaction', 'Chọn cảm xúc')}
       >
-        <small>Thường dùng</small>
+        <small>{t('comments.frequentlyUsed', 'Thường dùng')}</small>
         <div className="mf-reaction-grid">
           {MUSICFLOW_REACTION_EMOJIS.map((item) => (
             <button
               key={item.key}
               type="button"
               className="mf-reaction-emoji-btn"
-              title={item.label}
+              title={t(`comments.reaction_${item.key}`, item.label)}
               onClick={() => handleSelectEmoji(item.key)}
             >
               {item.emoji}

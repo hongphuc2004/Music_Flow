@@ -45,6 +45,7 @@ import {
 import { artistApi } from '../../services/artist.service';
 import { parseLyrics, findActiveLyricIndex, findActiveWordIndex } from '../../utils/lyrics';
 import useAppToast from '../../components/common/js/useAppToast';
+import { useLanguage } from '../../context/LanguageContext';
 
 function formatTime(seconds) {
   const total = Math.max(0, Number(seconds) || 0);
@@ -54,7 +55,7 @@ function formatTime(seconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${frac}`;
 }
 
-function formatAiQualityGuidance(qualityNotes) {
+function formatAiQualityGuidance(qualityNotes, t) {
   if (!Array.isArray(qualityNotes) || qualityNotes.length === 0) return null;
 
   const longWords = [];
@@ -80,7 +81,7 @@ function formatAiQualityGuidance(qualityNotes) {
       if (match && match[1]) {
         if (!longWords.includes(match[1])) longWords.push(match[1]);
       } else {
-        longWords.push('một số từ');
+        longWords.push(t('artistPortal.lyricsDialog.someWords', 'một số từ'));
       }
       return;
     }
@@ -116,24 +117,32 @@ function formatAiQualityGuidance(qualityNotes) {
 
   if (longWords.length > 0) {
     issues.push(
-      `Phát hiện từ bị ngân dài bất thường (thường do ca sĩ luyến láy ngân giọng hoặc khoảng dạo nhạc dài giữa 2 câu): ${longWords.map((w) => `"${w}"`).join(', ')}.`
+      t('artistPortal.lyricsDialog.issueLongWords', {
+        defaultValue: 'Phát hiện từ bị ngân dài bất thường (thường do ca sĩ luyến láy ngân giọng hoặc khoảng dạo nhạc dài giữa 2 câu): {{words}}.',
+        words: longWords.map((w) => `"${w}"`).join(', '),
+      })
     );
   }
 
   if (hasNonMonotonic) {
-    issues.push('Một số câu hoặc từ có mốc thời gian bị đảo lộn (nhảy nhịp ngược về trước).');
+    issues.push(t('artistPortal.lyricsDialog.issueNonMonotonic', 'Một số câu hoặc từ có mốc thời gian bị đảo lộn (nhảy nhịp ngược về trước).'));
   }
 
   if (shortWords.length > 0) {
-    issues.push(`Một số từ lướt qua quá nhanh: ${shortWords.map((w) => `"${w}"`).join(', ')}.`);
+    issues.push(
+      t('artistPortal.lyricsDialog.issueShortWords', {
+        defaultValue: 'Một số từ lướt qua quá nhanh: {{words}}.',
+        words: shortWords.map((w) => `"${w}"`).join(', '),
+      })
+    );
   }
 
   if (hasLowConfidence) {
-    issues.push('Độ rõ âm học ở một vài đoạn chưa cao (do nhạc nền lấn tiếng hát hoặc ca sĩ hát nhanh).');
+    issues.push(t('artistPortal.lyricsDialog.issueLowConfidence', 'Độ rõ âm học ở một vài đoạn chưa cao (do nhạc nền lấn tiếng hát hoặc ca sĩ hát nhanh).'));
   }
 
   if (hasLowCoverage) {
-    issues.push('AI chưa nhận diện trọn vẹn toàn bộ lời bài hát.');
+    issues.push(t('artistPortal.lyricsDialog.issueLowCoverage', 'AI chưa nhận diện trọn vẹn toàn bộ lời bài hát.'));
   }
 
   if (issues.length === 0 && otherNotes.length > 0) {
@@ -144,12 +153,13 @@ function formatAiQualityGuidance(qualityNotes) {
 
   return {
     issues,
-    advice: 'Bạn vui lòng nhấn nút Play ở khung "Studio Audio Sync Previewer" bên phải để nghe kiểm tra lại các đoạn trên và chỉnh lại số giây [mm:ss.xx] ở khung bên trái nếu cần trước khi xuất bản.',
+    advice: t('artistPortal.lyricsDialog.qualityAdvice', 'Bạn vui lòng nhấn nút Play ở khung "Studio Audio Sync Previewer" bên phải để nghe kiểm tra lại các đoạn trên và chỉnh lại số giây [mm:ss.xx] ở khung bên trái nếu cần trước khi xuất bản.'),
   };
 }
 
 export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
   const { showToast } = useAppToast();
+  const { t } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null);
@@ -216,8 +226,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
           setAlignmentState('FAILED');
           showToast({
             severity: 'error',
-            title: 'Hết thời gian chờ AI',
-            message: 'Tác vụ AI căn nhịp mất nhiều thời gian hơn dự kiến hoặc Worker AI chưa sẵn sàng. Vui lòng thử lại sau.',
+            title: t('artistPortal.lyricsDialog.aiTimeoutTitle', 'Hết thời gian chờ AI'),
+            message: t('artistPortal.lyricsDialog.aiTimeoutMessage', 'Tác vụ AI căn nhịp mất nhiều thời gian hơn dự kiến hoặc Worker AI chưa sẵn sàng. Vui lòng thử lại sau.'),
           });
           return;
         }
@@ -240,7 +250,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
             );
 
             if (isOccConflict) {
-              setDraftConflictNote('Bản nháp của bạn đã được chỉnh sửa gần đây. Kết quả AI được lưu an toàn và chưa ghi đè.');
+              setDraftConflictNote(t('artistPortal.lyricsDialog.occConflictRecent', 'Bản nháp của bạn đã được chỉnh sửa gần đây. Kết quả AI được lưu an toàn và chưa ghi đè.'));
               if (job.result) {
                 setAiResultAvailable(job.result);
               }
@@ -252,8 +262,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
               setTabIndex(1);
               showToast({
                 severity: 'success',
-                title: 'AI căn nhịp thành công',
-                message: 'Đã hoàn tất tạo nhịp tự động cho từng dòng và từng từ!',
+                title: t('artistPortal.lyricsDialog.aiAlignSuccessTitle', 'AI căn nhịp thành công'),
+                message: t('artistPortal.lyricsDialog.aiAlignSuccessMessage', 'Đã hoàn tất tạo nhịp tự động cho từng dòng và từng từ!'),
               });
             }
 
@@ -268,8 +278,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
             setAlignmentState('FAILED');
             showToast({
               severity: 'error',
-              title: 'AI căn nhịp thất bại',
-              message: job.errorMessage || 'Không thể căn nhịp bài hát tự động.',
+              title: t('artistPortal.lyricsDialog.aiAlignFailedTitle', 'AI căn nhịp thất bại'),
+              message: job.errorMessage || t('artistPortal.lyricsDialog.aiAlignFailedMessage', 'Không thể căn nhịp bài hát tự động.'),
             });
           }
         } catch {
@@ -281,7 +291,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       setTimeout(poll, 2000);
       pollingRef.current = setInterval(poll, 4000);
     },
-    [stopPolling, showToast, onUpdated]
+    [stopPolling, showToast, onUpdated, t]
   );
 
   // Fetch lyrics & alignment status when dialog opens
@@ -323,7 +333,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
               n.includes('DRAFT_MODIFIED_DURING_ALIGNMENT')
             );
             if (isOccConflict) {
-              setDraftConflictNote('Bản nháp đã được chỉnh sửa trong lúc AI xử lý. Kết quả AI được lưu an toàn.');
+              setDraftConflictNote(t('artistPortal.lyricsDialog.occConflictDuring', 'Bản nháp đã được chỉnh sửa trong lúc AI xử lý. Kết quả AI được lưu an toàn.'));
               if (jobData.result) {
                 setAiResultAvailable(jobData.result);
               }
@@ -340,13 +350,13 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lỗi tải lời bài hát',
-        message: err.response?.data?.message || 'Không thể tải thông tin lời bài hát',
+        title: t('artistPortal.lyricsDialog.loadErrorTitle', 'Lỗi tải lời bài hát'),
+        message: err.response?.data?.message || t('artistPortal.lyricsDialog.loadErrorMessage', 'Không thể tải thông tin lời bài hát'),
       });
     } finally {
       if (!isSilent) setLoading(false);
     }
-  }, [song?._id, showToast, startPolling]);
+  }, [song?._id, showToast, startPolling, t]);
 
   // Trigger AI Alignment
   const handleTriggerAiAlignment = async (options = {}) => {
@@ -354,8 +364,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
     if (!plainText || plainText.trim().length < 10) {
       showToast({
         severity: 'warning',
-        title: 'Lời bài hát chưa đủ',
-        message: 'Vui lòng nhập ít nhất 10 ký tự lời bài hát thường (Plain Lyrics) trước khi tạo nhịp AI.',
+        title: t('artistPortal.lyricsDialog.lyricsTooShortTitle', 'Lời bài hát chưa đủ'),
+        message: t('artistPortal.lyricsDialog.lyricsTooShortMessage', 'Vui lòng nhập ít nhất 10 ký tự lời bài hát thường (Plain Lyrics) trước khi tạo nhịp AI.'),
       });
       return;
     }
@@ -388,8 +398,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
         setAlignmentState('SUCCEEDED');
         showToast({
           severity: 'info',
-          title: 'Kết quả từ bộ nhớ đệm',
-          message: 'Đã nạp nhanh kết quả AI căn nhịp trước đó với cùng nội dung.',
+          title: t('artistPortal.lyricsDialog.cachedResultTitle', 'Kết quả từ bộ nhớ đệm'),
+          message: t('artistPortal.lyricsDialog.cachedResultMessage', 'Đã nạp nhanh kết quả AI căn nhịp trước đó với cùng nội dung.'),
         });
         await fetchLyrics();
         setTabIndex(1);
@@ -398,17 +408,17 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
         setAlignmentState('PROCESSING');
         showToast({
           severity: 'info',
-          title: 'Đang tạo nhịp AI',
-          message: 'Hệ thống đang tiến hành bóc tách giọng hát và căn nhịp bằng Neural CTC...',
+          title: t('artistPortal.lyricsDialog.aiAlignStartingTitle', 'Đang tạo nhịp AI'),
+          message: t('artistPortal.lyricsDialog.aiAlignStartingMessage', 'Hệ thống đang tiến hành bóc tách giọng hát và căn nhịp bằng Neural CTC...'),
         });
         startPolling(song._id);
       }
     } catch (err) {
       setAlignmentState('FAILED');
-      const msg = err.response?.data?.message || 'Không thể bắt đầu tác vụ AI căn nhịp.';
+      const msg = err.response?.data?.message || t('artistPortal.lyricsDialog.aiAlignStartFailedMessage', 'Không thể bắt đầu tác vụ AI căn nhịp.');
       showToast({
         severity: 'error',
-        title: 'Lỗi kích hoạt AI',
+        title: t('artistPortal.lyricsDialog.aiAlignStartFailedTitle', 'Lỗi kích hoạt AI'),
         message: msg,
       });
     } finally {
@@ -427,16 +437,16 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       setAlignmentJob(null);
       showToast({
         severity: 'info',
-        title: 'Đã dừng tác vụ',
-        message: 'Đã dừng tiến trình AI căn nhịp theo yêu cầu của bạn.',
+        title: t('artistPortal.lyricsDialog.cancelSuccessTitle', 'Đã dừng tác vụ'),
+        message: t('artistPortal.lyricsDialog.cancelSuccessMessage', 'Đã dừng tiến trình AI căn nhịp theo yêu cầu của bạn.'),
       });
       await fetchLyrics(true);
       if (onUpdated) onUpdated();
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lỗi',
-        message: err.response?.data?.message || 'Không thể dừng tác vụ AI.',
+        title: t('artistPortal.lyricsDialog.errorTitle', 'Lỗi'),
+        message: err.response?.data?.message || t('artistPortal.lyricsDialog.cancelFailedMessage', 'Không thể dừng tác vụ AI.'),
       });
     } finally {
       setActionLoading(null);
@@ -462,18 +472,18 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
 
       showToast({
         severity: 'info',
-        title: 'Đang nhận diện lời bài hát',
-        message: 'Hệ thống đang lắng nghe, bóc tách toàn bộ ca từ và tự động tạo mốc thời gian...',
+        title: t('artistPortal.lyricsDialog.transcribeStartingTitle', 'Đang nhận diện lời bài hát'),
+        message: t('artistPortal.lyricsDialog.transcribeStartingMessage', 'Hệ thống đang lắng nghe, bóc tách toàn bộ ca từ và tự động tạo mốc thời gian...'),
       });
       startTranscribePolling(song._id);
     } catch (err) {
       console.error('[LyricsTranscription] Error starting transcription:', err);
       setTranscriptionState('FAILED');
       setActionLoading(null);
-      const msg = err.response?.data?.message || err.message || 'Không thể khởi tạo tác vụ nhận diện lời từ audio.';
+      const msg = err.response?.data?.message || err.message || t('artistPortal.lyricsDialog.transcribeStartFailedMessage', 'Không thể khởi tạo tác vụ nhận diện lời từ audio.');
       showToast({
         severity: 'error',
-        title: 'Lỗi nhận diện lời',
+        title: t('artistPortal.lyricsDialog.transcribeErrorTitle', 'Lỗi nhận diện lời'),
         message: msg,
       });
     }
@@ -496,8 +506,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
           setActionLoading(null);
           showToast({
             severity: 'error',
-            title: 'Hết thời gian chờ',
-            message: 'Tác vụ nhận diện lời mất nhiều thời gian hơn dự kiến. Vui lòng thử lại sau.',
+            title: t('artistPortal.lyricsDialog.timeoutTitle', 'Hết thời gian chờ'),
+            message: t('artistPortal.lyricsDialog.transcribeTimeoutMessage', 'Tác vụ nhận diện lời mất nhiều thời gian hơn dự kiến. Vui lòng thử lại sau.'),
           });
           return;
         }
@@ -510,7 +520,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
           if (job.progressMessage || job.progressPercent) {
             setTranscriptionProgress({
               percent: job.progressPercent || 0,
-              message: 'AI đang xử lý...',
+              message: t('artistPortal.lyricsDialog.aiProcessingShort', 'AI đang xử lý...'),
             });
           }
 
@@ -528,8 +538,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
             }
             showToast({
               severity: 'success',
-              title: 'Nhận diện & Căn nhịp thành công!',
-              message: 'Đã nhận diện lời và tự động căn mốc thời gian hoàn tất!',
+              title: t('artistPortal.lyricsDialog.transcribeSuccessTitle', 'Nhận diện & Căn nhịp thành công!'),
+              message: t('artistPortal.lyricsDialog.transcribeSuccessMessage', 'Đã nhận diện lời và tự động căn mốc thời gian hoàn tất!'),
             });
           } else if (job.status === 'failed') {
             stopTranscribePolling();
@@ -537,8 +547,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
             setActionLoading(null);
             showToast({
               severity: 'error',
-              title: 'Nhận diện thất bại',
-              message: job.errorMessage || 'Không thể nhận diện lời bài hát từ tệp âm thanh này.',
+              title: t('artistPortal.lyricsDialog.transcribeFailedTitle', 'Nhận diện thất bại'),
+              message: job.errorMessage || t('artistPortal.lyricsDialog.transcribeFailedMessage', 'Không thể nhận diện lời bài hát từ tệp âm thanh này.'),
             });
           }
         } catch {
@@ -549,7 +559,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       transcribePollingRef.current = setInterval(poll, 2500);
       poll();
     },
-    [stopTranscribePolling, showToast]
+    [stopTranscribePolling, showToast, t]
   );
 
   // Clear synced LRC lyrics while preserving plain text lyrics
@@ -583,15 +593,15 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
 
       showToast({
         severity: 'info',
-        title: 'Đã xóa lời đồng bộ (LRC)',
-        message: 'Đã xóa mốc thời gian căn nhịp. Lời thường của bạn vẫn được giữ nguyên an toàn.',
+        title: t('artistPortal.lyricsDialog.clearLrcSuccessTitle', 'Đã xóa lời đồng bộ (LRC)'),
+        message: t('artistPortal.lyricsDialog.clearLrcSuccessMessage', 'Đã xóa mốc thời gian căn nhịp. Lời thường của bạn vẫn được giữ nguyên an toàn.'),
       });
       if (onUpdated) onUpdated();
     } catch {
       showToast({
         severity: 'error',
-        title: 'Lỗi',
-        message: 'Không thể xóa lời đồng bộ.',
+        title: t('artistPortal.lyricsDialog.errorTitle', 'Lỗi'),
+        message: t('artistPortal.lyricsDialog.clearLrcFailedMessage', 'Không thể xóa lời đồng bộ.'),
       });
     } finally {
       setActionLoading(null);
@@ -606,8 +616,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       setDraftConflictNote(null);
       showToast({
         severity: 'success',
-        title: 'Đã nạp kết quả AI',
-        message: 'Đã đưa các mốc thời gian AI vào khung chỉnh sửa Synced LRC.',
+        title: t('artistPortal.lyricsDialog.applyAiSuccessTitle', 'Đã nạp kết quả AI'),
+        message: t('artistPortal.lyricsDialog.applyAiSuccessMessage', 'Đã đưa các mốc thời gian AI vào khung chỉnh sửa Synced LRC.'),
       });
     }
   };
@@ -681,8 +691,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
 
   // Parse & format AI quality notes into artist-friendly guidance
   const qualityGuidance = useMemo(() => {
-    return formatAiQualityGuidance(alignmentJob?.qualityNotes);
-  }, [alignmentJob?.qualityNotes]);
+    return formatAiQualityGuidance(alignmentJob?.qualityNotes, t);
+  }, [alignmentJob?.qualityNotes, t]);
 
   // Auto-scroll active lyric line into view
   useEffect(() => {
@@ -702,8 +712,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
     if (!file.name.endsWith('.lrc') && !file.name.endsWith('.txt')) {
       showToast({
         severity: 'warning',
-        title: 'Định dạng file',
-        message: 'Vui lòng chọn file có định dạng .lrc hoặc .txt',
+        title: t('artistPortal.lyricsDialog.invalidFileTitle', 'Định dạng file'),
+        message: t('artistPortal.lyricsDialog.invalidFileMessage', 'Vui lòng chọn file có định dạng .lrc hoặc .txt'),
       });
       return;
     }
@@ -715,8 +725,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       setTabIndex(1);
       showToast({
         severity: 'success',
-        title: 'Đã tải file LRC',
-        message: `Đã đọc thành công nội dung file "${file.name}"`,
+        title: t('artistPortal.lyricsDialog.fileLoadedTitle', 'Đã tải file LRC'),
+        message: t('artistPortal.lyricsDialog.fileLoadedMessage', { defaultValue: 'Đã đọc thành công nội dung file "{{name}}"', name: file.name }),
       });
     };
     reader.readAsText(file, 'UTF-8');
@@ -740,14 +750,14 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
 
       showToast({
         severity: 'success',
-        title: 'Đã lưu bản nháp',
-        message: res.data?.message || 'Bản nháp lời bài hát đã được lưu an toàn.',
+        title: t('artistPortal.lyricsDialog.draftSavedTitle', 'Đã lưu bản nháp'),
+        message: res.data?.message || t('artistPortal.lyricsDialog.draftSavedMessage', 'Bản nháp lời bài hát đã được lưu an toàn.'),
       });
 
       if (res.data?.data?.warnings?.length > 0) {
         showToast({
           severity: 'warning',
-          title: 'Cảnh báo đồng bộ',
+          title: t('artistPortal.lyricsDialog.syncWarningTitle', 'Cảnh báo đồng bộ'),
           message: res.data.data.warnings[0],
         });
       }
@@ -757,8 +767,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lưu thất bại',
-        message: err.response?.data?.message || 'Không thể lưu bản nháp',
+        title: t('artistPortal.lyricsDialog.saveFailedTitle', 'Lưu thất bại'),
+        message: err.response?.data?.message || t('artistPortal.lyricsDialog.saveDraftFailedMessage', 'Không thể lưu bản nháp'),
       });
     } finally {
       setActionLoading(null);
@@ -790,14 +800,14 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
 
       showToast({
         severity: 'success',
-        title: 'Xuất bản thành công',
-        message: res.data?.message || 'Lời bài hát đã được xuất bản tới người nghe!',
+        title: t('artistPortal.lyricsDialog.publishSuccessTitle', 'Xuất bản thành công'),
+        message: res.data?.message || t('artistPortal.lyricsDialog.publishSuccessMessage', 'Lời bài hát đã được xuất bản tới người nghe!'),
       });
 
       if (res.data?.data?.warnings?.length > 0) {
         showToast({
           severity: 'warning',
-          title: 'Lưu ý đồng bộ',
+          title: t('artistPortal.lyricsDialog.syncNoteTitle', 'Lưu ý đồng bộ'),
           message: res.data.data.warnings[0],
         });
       }
@@ -807,8 +817,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Xuất bản thất bại',
-        message: err.response?.data?.message || 'Lỗi xuất bản lời bài hát',
+        title: t('artistPortal.lyricsDialog.publishFailedTitle', 'Xuất bản thất bại'),
+        message: err.response?.data?.message || t('artistPortal.lyricsDialog.publishFailedMessage', 'Lỗi xuất bản lời bài hát'),
       });
     } finally {
       setActionLoading(null);
@@ -827,16 +837,16 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       }
       showToast({
         severity: 'info',
-        title: 'Đã hủy xuất bản',
-        message: res.data?.message || 'Đã ẩn lời bài hát khỏi người nghe. Bản nháp của bạn vẫn được giữ nguyên.',
+        title: t('artistPortal.lyricsDialog.unpublishSuccessTitle', 'Đã hủy xuất bản'),
+        message: res.data?.message || t('artistPortal.lyricsDialog.unpublishSuccessMessage', 'Đã ẩn lời bài hát khỏi người nghe. Bản nháp của bạn vẫn được giữ nguyên.'),
       });
       await fetchLyrics(true);
       if (onUpdated) onUpdated();
     } catch (err) {
       showToast({
         severity: 'error',
-        title: 'Lỗi hủy xuất bản',
-        message: err.response?.data?.message || 'Không thể hủy xuất bản',
+        title: t('artistPortal.lyricsDialog.unpublishFailedTitle', 'Lỗi hủy xuất bản'),
+        message: err.response?.data?.message || t('artistPortal.lyricsDialog.unpublishFailedMessage', 'Không thể hủy xuất bản'),
       });
     } finally {
       setActionLoading(null);
@@ -845,13 +855,13 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
 
   const statusLabel = useMemo(() => {
     if (!lyricsData || lyricsData.status === 'not_added') {
-      return { label: 'Chưa có lời', color: 'default', icon: <MusicNoteIcon sx={{ fontSize: 16 }} /> };
+      return { label: t('artistPortal.lyricsDialog.statusNotAdded', 'Chưa có lời'), color: 'default', icon: <MusicNoteIcon sx={{ fontSize: 16 }} /> };
     }
     if (lyricsData.status === 'draft') {
-      return { label: 'Bản nháp (Draft)', color: 'warning', icon: <DraftIcon sx={{ fontSize: 16 }} /> };
+      return { label: t('artistPortal.lyricsDialog.statusDraft', 'Bản nháp (Draft)'), color: 'warning', icon: <DraftIcon sx={{ fontSize: 16 }} /> };
     }
-    return { label: 'Đã xuất bản (Published)', color: 'success', icon: <PublicIcon sx={{ fontSize: 16 }} /> };
-  }, [lyricsData]);
+    return { label: t('artistPortal.lyricsDialog.statusPublished', 'Đã xuất bản (Published)'), color: 'success', icon: <PublicIcon sx={{ fontSize: 16 }} /> };
+  }, [lyricsData, t]);
 
   // AI Alignment Button UI rendering
   const renderAiAlignmentButton = () => {
@@ -879,9 +889,9 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
               border: '1px solid rgba(0, 229, 255, 0.3)',
             }}
           >
-            ⚡ Đang xử lý AI ({pVal}%)
+            {t('artistPortal.lyricsDialog.aiProcessingPercent', { defaultValue: '⚡ Đang xử lý AI ({{percent}}%)', percent: pVal })}
           </Button>
-          <Tooltip title="Dừng và hủy tiến trình AI căn nhịp">
+          <Tooltip title={t('artistPortal.lyricsDialog.tooltipCancelAi', 'Dừng và hủy tiến trình AI căn nhịp')}>
             <Button
               size="small"
               variant="outlined"
@@ -902,7 +912,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                 },
               }}
             >
-              {isCancelling ? 'Đang dừng...' : 'Dừng lại'}
+              {isCancelling ? t('artistPortal.lyricsDialog.cancelling', 'Đang dừng...') : t('artistPortal.lyricsDialog.stopBtn', 'Dừng lại')}
             </Button>
           </Tooltip>
         </Stack>
@@ -914,12 +924,12 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
         <Stack direction="row" spacing={1} alignItems="center">
           <Chip
             icon={isWarning ? <WarningIcon sx={{ fontSize: 16 }} /> : <CheckCircleIcon sx={{ fontSize: 16 }} />}
-            label={isWarning ? 'AI đã căn nhịp (Có lưu ý)' : '✓ AI đã căn nhịp'}
+            label={isWarning ? t('artistPortal.lyricsDialog.chipAiWarning', 'AI đã căn nhịp (Có lưu ý)') : t('artistPortal.lyricsDialog.chipAiSuccess', '✓ AI đã căn nhịp')}
             color={isWarning ? 'warning' : 'success'}
             size="small"
             sx={{ fontWeight: 800, fontSize: 11.5 }}
           />
-          <Tooltip title="Yêu cầu AI phân tích âm học & căn nhịp lại toàn bộ từ đầu (Bỏ qua cache)">
+          <Tooltip title={t('artistPortal.lyricsDialog.tooltipRealign', 'Yêu cầu AI phân tích âm học & căn nhịp lại toàn bộ từ đầu (Bỏ qua cache)')}>
             <Button
               size="small"
               variant="outlined"
@@ -939,11 +949,11 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                 },
               }}
             >
-              Căn nhịp lại
+              {t('artistPortal.lyricsDialog.realignBtn', 'Căn nhịp lại')}
             </Button>
           </Tooltip>
           {plainText && (
-            <Tooltip title="Xóa mốc thời gian căn nhịp (Giữ nguyên lời thường)">
+            <Tooltip title={t('artistPortal.lyricsDialog.tooltipClearLrc', 'Xóa mốc thời gian căn nhịp (Giữ nguyên lời thường)')}>
               <IconButton
                 size="small"
                 onClick={handleClearAllLyrics}
@@ -964,8 +974,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
         <Tooltip
           title={
             !plainText || plainText.trim().length < 10
-              ? 'Vui lòng nhập lời bài hát (tối thiểu 10 ký tự) để AI tiến hành tạo nhịp karaoke'
-              : 'Tách vocal & tự động tạo mốc thời gian karaoke chính xác cho từng từ'
+              ? t('artistPortal.lyricsDialog.tooltipNeedLyrics', 'Vui lòng nhập lời bài hát (tối thiểu 10 ký tự) để AI tiến hành tạo nhịp karaoke')
+              : t('artistPortal.lyricsDialog.tooltipStartAiAlign', 'Tách vocal & tự động tạo mốc thời gian karaoke chính xác cho từng từ')
           }
         >
           <span>
@@ -992,13 +1002,13 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                 },
               }}
             >
-              ✨ Tự động tạo nhịp bằng AI
+              {t('artistPortal.lyricsDialog.startAiAlignBtn', '✨ Tự động tạo nhịp bằng AI')}
             </Button>
           </span>
         </Tooltip>
 
         {plainText && (
-          <Tooltip title="Xóa mốc thời gian căn nhịp (Giữ nguyên lời thường)">
+          <Tooltip title={t('artistPortal.lyricsDialog.tooltipClearLrc', 'Xóa mốc thời gian căn nhịp (Giữ nguyên lời thường)')}>
             <IconButton
               size="small"
               onClick={handleClearAllLyrics}
@@ -1044,7 +1054,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
         <Box>
           <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 0.5 }}>
             <Typography variant="h5" fontWeight={900}>
-              Quản Lý Lời Bài Hát (Lyrics & LRC)
+              {t('artistPortal.lyricsDialog.dialogTitle', 'Quản Lý Lời Bài Hát (Lyrics & LRC)')}
             </Typography>
             <Chip
               icon={statusLabel.icon}
@@ -1069,7 +1079,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
             )}
           </Stack>
           <Typography variant="body2" color="text.secondary" fontWeight={600}>
-            {song?.title} • Thời lượng: {formatTime(song?.duration || duration)}
+            {song?.title} • {t('artistPortal.lyricsDialog.durationLabel', 'Thời lượng:')} {formatTime(song?.duration || duration)}
           </Typography>
         </Box>
         <IconButton onClick={onClose} sx={{ color: 'text.secondary' }}>
@@ -1087,7 +1097,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
             action={
               aiResultAvailable ? (
                 <Button color="inherit" size="small" variant="outlined" onClick={handleApplyAiResult}>
-                  Áp Dụng Kết Quả AI
+                  {t('artistPortal.lyricsDialog.applyAiBtn', 'Áp Dụng Kết Quả AI')}
                 </Button>
               ) : null
             }
@@ -1112,7 +1122,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
             }}
           >
             <AlertTitle sx={{ fontWeight: 800, fontSize: 13.5, mb: 0.5, color: '#ffb74d' }}>
-              Lưu ý kiểm tra nhịp từ AI (Đề xuất kiểm tra trước khi xuất bản)
+              {t('artistPortal.lyricsDialog.qualityWarningTitle', 'Lưu ý kiểm tra nhịp từ AI (Đề xuất kiểm tra trước khi xuất bản)')}
             </AlertTitle>
             <Box component="ul" sx={{ m: 0, pl: 2.5, mb: 1, fontSize: 13, lineHeight: 1.6 }}>
               {qualityGuidance.issues.map((issue, idx) => (
@@ -1164,8 +1174,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                       },
                     }}
                   >
-                    <Tab icon={<PlainTextIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Lời Thường (Plain)" />
-                    <Tab icon={<SyncedIcon sx={{ fontSize: 18 }} />} iconPosition="start" label="Lời Đồng Bộ (LRC Synced)" />
+                    <Tab icon={<PlainTextIcon sx={{ fontSize: 18 }} />} iconPosition="start" label={t('artistPortal.lyricsDialog.tabPlain', 'Lời Thường (Plain)')} />
+                    <Tab icon={<SyncedIcon sx={{ fontSize: 18 }} />} iconPosition="start" label={t('artistPortal.lyricsDialog.tabSynced', 'Lời Đồng Bộ (LRC Synced)')} />
                   </Tabs>
 
                   <Stack direction="row" spacing={1} alignItems="center">
@@ -1198,8 +1208,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                         }}
                       >
                         {actionLoading === 'transcribe'
-                          ? (transcriptionProgress.percent > 0 ? `AI đang xử lý (${transcriptionProgress.percent}%)...` : 'AI đang xử lý...')
-                          : '✨ Nhận diện lời từ audio'}
+                          ? (transcriptionProgress.percent > 0 ? t('artistPortal.lyricsDialog.transcribingPercent', { defaultValue: 'AI đang xử lý ({{percent}}%)...', percent: transcriptionProgress.percent }) : t('artistPortal.lyricsDialog.aiProcessingShort', 'AI đang xử lý...'))
+                          : t('artistPortal.lyricsDialog.transcribeBtn', '✨ Nhận diện lời từ audio')}
                       </Button>
                     )}
 
@@ -1237,7 +1247,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                       multiline
                       minRows={14}
                       maxRows={18}
-                      placeholder="Nhập lời bài hát dạng văn bản thường tại đây...&#10;&#10;Em ngày em đánh rơi nụ cười vào anh&#10;Có nghe mùa thu tắt nắng ở trên bàn tay&#10;Em mang cả mùa xuân trong mắt&#10;Và cả mùa đông đọng lại trên mi..."
+                      placeholder={t('artistPortal.lyricsDialog.plainPlaceholder', 'Nhập lời bài hát dạng văn bản thường tại đây...\n\nEm ngày em đánh rơi nụ cười vào anh\nCó nghe mùa thu tắt nắng ở trên bàn tay\nEm mang cả mùa xuân trong mắt\nVà cả mùa đông đọng lại trên mi...')}
                       value={plainText}
                       onChange={(e) => {
                         setPlainText(e.target.value);
@@ -1257,10 +1267,10 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                     />
                     <Stack direction="row" justifyContent="space-between" sx={{ mt: 1 }}>
                       <Typography variant="caption" color="text.secondary">
-                        💡 Mẹo: Nhập đầy đủ lời thường rồi bấm <strong>"✨ Tự động tạo nhịp bằng AI"</strong> để tự động căn từng câu và từng từ!
+                        {t('artistPortal.lyricsDialog.plainTip', '💡 Mẹo: Nhập đầy đủ lời thường rồi bấm "✨ Tự động tạo nhịp bằng AI" để tự động căn từng câu và từng từ!')}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                        {plainText.length} ký tự
+                        {t('artistPortal.lyricsDialog.charCount', { defaultValue: '{{count}} ký tự', count: plainText.length })}
                       </Typography>
                     </Stack>
                   </Box>
@@ -1274,7 +1284,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                       multiline
                       minRows={14}
                       maxRows={18}
-                      placeholder="[00:12.50] Dòng lời đầu tiên bắt đầu&#10;[00:16.80] Dòng lời tiếp theo theo giai điệu&#10;[00:22.00] Điệp khúc vang lên..."
+                      placeholder={t('artistPortal.lyricsDialog.lrcPlaceholder', '[00:12.50] Dòng lời đầu tiên bắt đầu\n[00:16.80] Dòng lời tiếp theo theo giai điệu\n[00:22.00] Điệp khúc vang lên...')}
                       value={lrcText}
                       onChange={(e) => setLrcText(e.target.value)}
                       sx={{
@@ -1293,11 +1303,11 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                         fontWeight={700}
                       >
                         {parsedLrc.isSynced
-                          ? `✓ Đã nhận diện ${parsedLrc.lines.length} câu hát đồng bộ`
-                          : '⚠️ Chưa tìm thấy timestamp [mm:ss.xx]'}
+                          ? t('artistPortal.lyricsDialog.syncedLinesCount', { defaultValue: '✓ Đã nhận diện {{count}} câu hát đồng bộ', count: parsedLrc.lines.length })
+                          : t('artistPortal.lyricsDialog.noTimestampWarning', '⚠️ Chưa tìm thấy timestamp [mm:ss.xx]')}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                        {lrcText.length} ký tự
+                        {t('artistPortal.lyricsDialog.charCount', { defaultValue: '{{count}} ký tự', count: lrcText.length })}
                       </Typography>
                     </Stack>
                   </Box>
@@ -1341,7 +1351,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                           color: previewLyricsMode === 'line' ? '#fff' : 'rgba(255,255,255,0.7)',
                         }}
                       >
-                        🎵 Từng câu
+                        {t('artistPortal.lyricsDialog.modeLine', '🎵 Từng câu')}
                       </Button>
                       <Button
                         size="small"
@@ -1358,7 +1368,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                           color: previewLyricsMode === 'karaoke' ? '#000' : 'rgba(255,255,255,0.7)',
                         }}
                       >
-                        🎙️ Hát Karaoke
+                        {t('artistPortal.lyricsDialog.modeKaraoke', '🎙️ Hát Karaoke')}
                       </Button>
                     </Stack>
                   )}
@@ -1413,7 +1423,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                   color="text.secondary"
                   sx={{ mb: 1, textTransform: 'uppercase' }}
                 >
-                  {tabIndex === 1 ? 'Bản xem trước sau khi xử lý:' : 'Bản xem trước văn bản:'}
+                  {tabIndex === 1 ? t('artistPortal.lyricsDialog.previewSyncedLabel', 'Bản xem trước sau khi xử lý:') : t('artistPortal.lyricsDialog.previewPlainLabel', 'Bản xem trước văn bản:')}
                 </Typography>
 
                 <Box
@@ -1471,24 +1481,24 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
 
                       {/* Status Message */}
                       <Typography variant="subtitle2" fontWeight={900} sx={{ color: '#fff', mb: 0.5 }}>
-                        {alignmentJob?.progressMessage || 'Đang xử lý bắt nhịp lời bài hát...'}
+                        {alignmentJob?.progressMessage || t('artistPortal.lyricsDialog.processingAlignDefault', 'Đang xử lý bắt nhịp lời bài hát...')}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" fontWeight={650} sx={{ mb: 2 }}>
-                        Trạng thái:{' '}
+                        {t('artistPortal.lyricsDialog.statusPrefix', 'Trạng thái:')}{' '}
                         <span style={{ color: '#00e5ff', fontWeight: 800 }}>
                           {
                             {
-                              STARTING: 'Chuẩn bị phòng thu',
-                              DOWNLOADING: 'Nạp âm thanh',
-                              PREPROCESSING: 'Xử lý âm thanh',
-                              SEPARATING: 'Lọc giọng hát',
-                              TRANSCRIBING: 'Nhận diện giọng hát',
-                              NORMALIZING: 'Khớp câu chữ',
-                              ALIGNING: 'Bắt nhịp từng câu',
-                              POSTPROCESSING: 'Tinh chỉnh mốc nhịp',
-                              COMPLETED: 'Hoàn tất',
-                              FAILED: 'Cần thử lại',
-                            }[alignmentJob?.stage] || alignmentJob?.stage || 'Đang xử lý'
+                              STARTING: t('artistPortal.lyricsDialog.stageStarting', 'Chuẩn bị phòng thu'),
+                              DOWNLOADING: t('artistPortal.lyricsDialog.stageDownloading', 'Nạp âm thanh'),
+                              PREPROCESSING: t('artistPortal.lyricsDialog.stagePreprocessing', 'Xử lý âm thanh'),
+                              SEPARATING: t('artistPortal.lyricsDialog.stageSeparating', 'Lọc giọng hát'),
+                              TRANSCRIBING: t('artistPortal.lyricsDialog.stageTranscribing', 'Nhận diện giọng hát'),
+                              NORMALIZING: t('artistPortal.lyricsDialog.stageNormalizing', 'Khớp câu chữ'),
+                              ALIGNING: t('artistPortal.lyricsDialog.stageAligning', 'Bắt nhịp từng câu'),
+                              POSTPROCESSING: t('artistPortal.lyricsDialog.stagePostprocessing', 'Tinh chỉnh mốc nhịp'),
+                              COMPLETED: t('artistPortal.lyricsDialog.stageCompleted', 'Hoàn tất'),
+                              FAILED: t('artistPortal.lyricsDialog.stageFailed', 'Cần thử lại'),
+                            }[alignmentJob?.stage] || alignmentJob?.stage || t('artistPortal.lyricsDialog.stageProcessing', 'Đang xử lý')
                           }
                         </span>
                       </Typography>
@@ -1496,11 +1506,11 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                       {/* 5 Pipeline Step Badges */}
                       <Stack direction="row" spacing={0.8} sx={{ width: '100%', maxWidth: 390, mb: 2 }}>
                         {[
-                          { label: '1. Nạp nhạc', minP: 25 },
-                          { label: '2. Lắng nghe', minP: 50 },
-                          { label: '3. Khớp câu', minP: 70 },
-                          { label: '4. Bắt nhịp', minP: 85 },
-                          { label: '5. Hoàn tất', minP: 100 },
+                          { label: t('artistPortal.lyricsDialog.step1', '1. Nạp nhạc'), minP: 25 },
+                          { label: t('artistPortal.lyricsDialog.step2', '2. Lắng nghe'), minP: 50 },
+                          { label: t('artistPortal.lyricsDialog.step3', '3. Khớp câu'), minP: 70 },
+                          { label: t('artistPortal.lyricsDialog.step4', '4. Bắt nhịp'), minP: 85 },
+                          { label: t('artistPortal.lyricsDialog.step5', '5. Hoàn tất'), minP: 100 },
                         ].map((st, idx) => {
                           const isDone = (alignmentJob?.progressPercent || 0) >= st.minP;
                           return (
@@ -1578,14 +1588,14 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                           },
                         }}
                       >
-                        {actionLoading === 'cancel_alignment' ? 'Đang dừng...' : 'Dừng tạo nhịp AI'}
+                        {actionLoading === 'cancel_alignment' ? t('artistPortal.lyricsDialog.cancelling', 'Đang dừng...') : t('artistPortal.lyricsDialog.stopAiAlignBtn', 'Dừng tạo nhịp AI')}
                       </Button>
                     </Box>
                   ) : tabIndex === 1 ? (
                     parsedLrc.lines.length === 0 ? (
                       <Box sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}>
                         <Typography variant="body2" fontWeight={600}>
-                          Chưa có câu hát đồng bộ nào để xem trước. Hãy nhập lời và bấm "Tự động tạo nhịp bằng AI" hoặc dán nội dung LRC ở bên trái!
+                          {t('artistPortal.lyricsDialog.emptySyncedPreview', 'Chưa có câu hát đồng bộ nào để xem trước. Hãy nhập lời và bấm "Tự động tạo nhịp bằng AI" hoặc dán nội dung LRC ở bên trái!')}
                         </Typography>
                       </Box>
                     ) : (
@@ -1697,7 +1707,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                         fontSize: 13.5,
                       }}
                     >
-                      {plainText || 'Chưa có nội dung lời bài hát...'}
+                      {plainText || t('artistPortal.lyricsDialog.emptyPlainPreview', 'Chưa có nội dung lời bài hát...')}
                     </Typography>
                   )}
                 </Box>
@@ -1721,7 +1731,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
               disabled={Boolean(actionLoading) || alignmentState === 'PROCESSING'}
               sx={{ borderRadius: 2.5, textTransform: 'none', fontWeight: 750 }}
             >
-              {actionLoading === 'unpublish' ? 'Đang hủy...' : 'Hủy Xuất Bản'}
+              {actionLoading === 'unpublish' ? t('artistPortal.lyricsDialog.unpublishing', 'Đang hủy...') : t('artistPortal.lyricsDialog.unpublishBtn', 'Hủy Xuất Bản')}
             </Button>
           )}
         </Box>
@@ -1732,7 +1742,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
             disabled={Boolean(actionLoading)}
             sx={{ borderRadius: 2.5, textTransform: 'none', fontWeight: 750 }}
           >
-            Đóng
+            {t('artistPortal.lyricsDialog.closeBtn', 'Đóng')}
           </Button>
 
           <Button
@@ -1742,7 +1752,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
             disabled={Boolean(actionLoading) || alignmentState === 'PROCESSING'}
             sx={{ borderRadius: 2.5, textTransform: 'none', fontWeight: 750 }}
           >
-            {actionLoading === 'draft' ? 'Đang lưu...' : 'Lưu Bản Nháp'}
+            {actionLoading === 'draft' ? t('artistPortal.lyricsDialog.saving', 'Đang lưu...') : t('artistPortal.lyricsDialog.saveDraftBtn', 'Lưu Bản Nháp')}
           </Button>
 
           <Button
@@ -1758,7 +1768,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
               '&:hover': { bgcolor: '#534bae' },
             }}
           >
-            {actionLoading === 'publish' ? 'Đang xuất bản...' : 'Xuất Bản'}
+            {actionLoading === 'publish' ? t('artistPortal.lyricsDialog.publishing', 'Đang xuất bản...') : t('artistPortal.lyricsDialog.publishBtn', 'Xuất Bản')}
           </Button>
         </Stack>
       </DialogActions>
@@ -1777,11 +1787,11 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
         }}
       >
         <DialogTitle sx={{ fontWeight: 800, fontSize: 16 }}>
-          Xác nhận nhận diện lời từ audio
+          {t('artistPortal.lyricsDialog.confirmOverwriteTitle', 'Xác nhận nhận diện lời từ audio')}
         </DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-            Nội dung lời bài hát hiện tại trong ô nhập liệu sẽ được thay thế bằng kết quả AI nhận diện từ tệp âm thanh gốc. Bạn có chắc chắn muốn tiếp tục?
+            {t('artistPortal.lyricsDialog.confirmOverwriteBody', 'Nội dung lời bài hát hiện tại trong ô nhập liệu sẽ được thay thế bằng kết quả AI nhận diện từ tệp âm thanh gốc. Bạn có chắc chắn muốn tiếp tục?')}
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -1790,7 +1800,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
             sx={{ textTransform: 'none', fontWeight: 700 }}
             color="inherit"
           >
-            Hủy bỏ
+            {t('artistPortal.lyricsDialog.cancel', 'Hủy bỏ')}
           </Button>
           <Button
             variant="contained"
@@ -1802,7 +1812,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
               '&:hover': { bgcolor: '#534bae' },
             }}
           >
-            Tiếp tục nhận diện
+            {t('artistPortal.lyricsDialog.confirmOverwriteBtn', 'Tiếp tục nhận diện')}
           </Button>
         </DialogActions>
       </Dialog>

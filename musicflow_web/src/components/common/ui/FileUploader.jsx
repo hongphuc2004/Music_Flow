@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import '../css/FileUploader.css';
 
 const EXTENSION_COLORS = {
@@ -26,9 +27,9 @@ export default function FileUploader({
   onFileSelect,
   onFileRemove,
   accept,
-  title = 'Kéo thả file vào đây hoặc',
-  browseText = 'chọn file',
-  subtitle = 'MP3, WAV, FLAC · tối đa 50 MB',
+  title: titleProp,
+  browseText: browseTextProp,
+  subtitle: subtitleProp,
   uploading = false,
   uploadProgress = 100,
   isError = false,
@@ -36,6 +37,10 @@ export default function FileUploader({
   onRetry,
   compact = false,
 }) {
+  const { t } = useLanguage();
+  const title = titleProp ?? t('fileUploader.dropTitle', 'Kéo thả file vào đây hoặc');
+  const browseText = browseTextProp ?? t('fileUploader.browseText', 'chọn file');
+  const subtitle = subtitleProp ?? t('fileUploader.subtitle', 'MP3, WAV, FLAC · tối đa 50 MB');
   const [isDragOver, setIsDragOver] = useState(false);
   const dragDepthRef = useRef(0);
   const fileInputRef = useRef(null);
@@ -151,10 +156,10 @@ export default function FileUploader({
               <b title={fileName}>{fileName}</b>
               <small>
                 {isError
-                  ? (errorMessage || 'Lỗi tải lên · Vui lòng thử lại')
+                  ? (errorMessage || t('fileUploader.uploadError', 'Lỗi tải lên · Vui lòng thử lại'))
                   : uploading
                   ? `${formatFileSize(file.size * (uploadProgress / 100))} / ${formatFileSize(file.size)} · ${Math.round(uploadProgress)}%`
-                  : `${formatFileSize(file.size)} · Sẵn sàng`}
+                  : `${formatFileSize(file.size)} · ${t('fileUploader.ready', 'Sẵn sàng')}`}
               </small>
             </span>
 
@@ -168,7 +173,7 @@ export default function FileUploader({
                   onRetry?.();
                 }}
               >
-                Thử lại
+                {t('fileUploader.retry', 'Thử lại')}
               </button>
             ) : uploading ? (
               <span className="mf-upload-spin" aria-hidden="true" />
@@ -185,7 +190,7 @@ export default function FileUploader({
               <button
                 type="button"
                 className="mf-upload-remove-btn"
-                title="Xóa file"
+                title={t('fileUploader.removeFile', 'Xóa file')}
                 onClick={(e) => {
                   e.stopPropagation();
                   onFileRemove();

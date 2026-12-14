@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/presentation/screens/artist/artist_screen.dart';
 import 'package:musicflow_app/presentation/screens/home/home_artist_section.dart';
 import 'package:musicflow_app/presentation/screens/home/home_shared.dart';
@@ -43,7 +44,7 @@ class _HomeAllArtistsScreenState extends State<HomeAllArtistsScreen> {
         foregroundColor: HomePalette.textPrimary(context),
         elevation: 0,
         title: Text(
-          'Tất cả nghệ sĩ',
+          LanguageService().text('Tất cả nghệ sĩ', 'All Artists'),
           style: TextStyle(
             color: HomePalette.textPrimary(context),
             fontWeight: FontWeight.w900,
@@ -69,7 +70,7 @@ class _HomeAllArtistsScreenState extends State<HomeAllArtistsScreen> {
                     onChanged: _filterArtists,
                     style: TextStyle(color: HomePalette.textPrimary(context)),
                     decoration: InputDecoration(
-                      hintText: 'Tìm kiếm nghệ sĩ...',
+                      hintText: LanguageService().text('Tìm kiếm nghệ sĩ...', 'Search artists...'),
                       hintStyle: TextStyle(
                         color: HomePalette.textSecondary(context).withValues(alpha: 0.7),
                       ),
@@ -88,7 +89,7 @@ class _HomeAllArtistsScreenState extends State<HomeAllArtistsScreen> {
                 child: _filteredArtists.isEmpty
                     ? Center(
                         child: Text(
-                          'Không tìm thấy nghệ sĩ nào',
+                          LanguageService().text('Không tìm thấy nghệ sĩ nào', 'No artists found'),
                           style: TextStyle(
                             color: HomePalette.textSecondary(context),
                             fontSize: 14,
@@ -238,8 +239,8 @@ class _AllArtistGridCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               artist.followersCount > 0
-                  ? '${_formatCompactNumber(artist.followersCount)} người theo dõi'
-                  : 'Nghệ sĩ',
+                  ? '${_formatCompactNumber(artist.followersCount)} ${LanguageService().text('người theo dõi', 'followers')}'
+                  : LanguageService().text('Nghệ sĩ', 'Artist'),
               style: TextStyle(
                 color: HomePalette.textSecondary(context),
                 fontSize: 10,

@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:musicflow_app/core/audio/ad_manager.dart';
 import 'package:musicflow_app/core/audio/ad_playback_state.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/presentation/screens/premium/premium_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -52,18 +53,18 @@ class AdInterruptionOverlay extends StatelessWidget {
                                 width: 1,
                               ),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.campaign_rounded,
                                   color: Color(0xFFFFB300),
                                   size: 16,
                                 ),
-                                SizedBox(width: 6),
+                                const SizedBox(width: 6),
                                 Text(
-                                  'QUẢNG CÁO',
-                                  style: TextStyle(
+                                  LanguageService().text('QUẢNG CÁO', 'AD'),
+                                  style: const TextStyle(
                                     color: Color(0xFFFFB300),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
@@ -125,7 +126,7 @@ class AdInterruptionOverlay extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
-                                        'Tắt',
+                                        LanguageService().text('Tắt', 'Close'),
                                         style: TextStyle(
                                           color: (canSkip || remaining <= 0)
                                               ? Colors.black
@@ -223,8 +224,14 @@ class AdInterruptionOverlay extends StatelessWidget {
                                 ),
                                 label: Text(
                                   remaining <= 0
-                                      ? 'Đóng quảng cáo & Tiếp tục nghe nhạc'
-                                      : 'Bỏ qua quảng cáo',
+                                      ? LanguageService().text(
+                                          'Đóng quảng cáo & Tiếp tục nghe nhạc',
+                                          'Close ad & Resume music',
+                                        )
+                                      : LanguageService().text(
+                                          'Bỏ qua quảng cáo',
+                                          'Skip ad',
+                                        ),
                                   style: const TextStyle(
                                     color: Colors.black,
                                     fontWeight: FontWeight.w800,
@@ -267,7 +274,10 @@ class AdInterruptionOverlay extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 10),
                                   Text(
-                                    'Quảng cáo kết thúc sau 0:${remaining.toString().padLeft(2, '0')}',
+                                    LanguageService().text(
+                                      'Quảng cáo kết thúc sau 0:${remaining.toString().padLeft(2, '0')}',
+                                      'Ad ends in 0:${remaining.toString().padLeft(2, '0')}',
+                                    ),
                                     style: TextStyle(
                                       color: Colors.white.withOpacity(0.85),
                                       fontSize: 13,
@@ -296,7 +306,10 @@ class AdInterruptionOverlay extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  'Nâng cấp Gói PLUS (20.000đ/tháng)',
+                                  LanguageService().text(
+                                    'Nâng cấp Gói PLUS (20.000đ/tháng)',
+                                    'Upgrade to PLUS (20,000đ/month)',
+                                  ),
                                   style: TextStyle(
                                     color: AppColors.secondary,
                                     fontWeight: FontWeight.w700,

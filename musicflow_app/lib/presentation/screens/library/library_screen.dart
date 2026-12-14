@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/services/language_service.dart';
 import '../../../data/models/song_model.dart';
 import '../../../data/models/playlist_model.dart';
 import '../../../data/services/playlist_api_service.dart';
@@ -281,7 +282,7 @@ class LibraryScreenState extends State<LibraryScreen> {
               elevation: 0,
               floating: true,
               title: Text(
-                'Thư viện',
+                LanguageService().text('Thư viện', 'Library'),
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontSize: 24,
                   fontWeight: FontWeight.w900,
@@ -294,7 +295,7 @@ class LibraryScreenState extends State<LibraryScreen> {
                     color: isDark ? Colors.white : AppColors.lightTextPrimary,
                   ),
                   onPressed: _openSettings,
-                  tooltip: 'Cài đặt',
+                  tooltip: LanguageService().text('Cài đặt', 'Settings'),
                 ),
               ],
             ),
@@ -320,40 +321,41 @@ class LibraryScreenState extends State<LibraryScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    final l = LanguageService();
     final items = [
       _MenuData(
         icon: Icons.favorite_rounded,
         color: AppColors.accentPink,
-        title: 'Bài hát yêu thích',
-        subtitle: _favoriteSongs.isNotEmpty ? '${_favoriteSongs.length} bài hát' : '0 bài hát',
+        title: l.text('Bài hát yêu thích', 'Favorite Songs'),
+        subtitle: l.text('${_favoriteSongs.length} bài hát', '${_favoriteSongs.length} songs'),
         onTap: _openFavorites,
       ),
       _MenuData(
         icon: Icons.playlist_play_rounded,
         color: AppColors.secondary,
-        title: 'Danh sách phát',
-        subtitle: _playlists.isNotEmpty ? '${_playlists.length} danh sách' : '0 danh sách',
+        title: l.text('Danh sách phát', 'Playlists'),
+        subtitle: l.text('${_playlists.length} danh sách', '${_playlists.length} playlists'),
         onTap: _openPlaylists,
       ),
       _MenuData(
         icon: Icons.how_to_reg_rounded,
         color: const Color(0xFF10B981),
-        title: 'Đang theo dõi',
-        subtitle: _followingCount > 0 ? '$_followingCount nghệ sĩ' : '0 nghệ sĩ',
+        title: l.text('Đang theo dõi', 'Following'),
+        subtitle: l.text('$_followingCount nghệ sĩ', '$_followingCount artists'),
         onTap: _openFollowing,
       ),
       _MenuData(
         icon: Icons.cloud_upload_rounded,
         color: AppColors.primary,
-        title: 'Bài hát của bạn',
-        subtitle: _uploadedSongsCount > 0 ? '$_uploadedSongsCount bài hát' : '0 bài hát',
+        title: l.text('Bài hát của bạn', 'Your Uploads'),
+        subtitle: l.text('$_uploadedSongsCount bài hát', '$_uploadedSongsCount songs'),
         onTap: _openYourUploads,
       ),
       _MenuData(
         icon: Icons.download_done_rounded,
         color: AppColors.secondary,
-        title: 'Bài hát đã tải',
-        subtitle: _downloadedSongsCount > 0 ? '$_downloadedSongsCount bài hát' : '0 bài hát',
+        title: l.text('Bài hát đã tải', 'Downloaded Songs'),
+        subtitle: l.text('$_downloadedSongsCount bài hát', '$_downloadedSongsCount songs'),
         onTap: _openDownloadedSongs,
       ),
     ];
@@ -456,7 +458,7 @@ class LibraryScreenState extends State<LibraryScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Nghe gần đây',
+                    LanguageService().text('Nghe gần đây', 'Recently Played'),
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ],
@@ -464,7 +466,7 @@ class LibraryScreenState extends State<LibraryScreen> {
               TextButton(
                 onPressed: _openFullHistory,
                 child: Text(
-                  'Xem tất cả',
+                  LanguageService().text('Xem tất cả', 'See all'),
                   style: TextStyle(color: isDark ? AppColors.secondary : AppColors.primary),
                 ),
               ),
@@ -494,7 +496,10 @@ class LibraryScreenState extends State<LibraryScreen> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
-                      'Chưa có lịch sử phát nhạc.\nHãy phát một bài hát!',
+                      LanguageService().text(
+                        'Chưa có lịch sử phát nhạc.\nHãy phát một bài hát!',
+                        'No listening history yet.\nPlay a song!',
+                      ),
                       style: TextStyle(
                         color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                         fontSize: 13,

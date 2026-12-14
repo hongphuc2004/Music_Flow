@@ -26,6 +26,7 @@ export const artistApi = {
   saveDraftLyrics: (songId, payload) => api.put(`/artist/songs/${songId}/lyrics/draft`, payload),
   publishLyrics: (songId, payload) => api.post(`/artist/songs/${songId}/lyrics/publish`, payload),
   unpublishLyrics: (songId) => api.post(`/artist/songs/${songId}/lyrics/unpublish`),
+  autoFetchLyrics: (songId) => api.post(`/artist/songs/${songId}/lyrics/auto-fetch`),
   triggerLyricsAlignment: (songId, payload) => api.post(`/artist/songs/${songId}/lyrics/alignment`, payload),
   cancelLyricsAlignment: (songId) => api.post(`/artist/songs/${songId}/lyrics/alignment/cancel`),
   getLyricsAlignmentStatus: (songId) => api.get(`/artist/songs/${songId}/lyrics/alignment/status`),

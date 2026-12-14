@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/services/language_service.dart';
 import '../../../data/services/notification_api_service.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../widgets/notifications_sheet.dart';
@@ -28,12 +29,13 @@ class _HomeTopBarState extends State<HomeTopBar> {
 
   @override
   Widget build(BuildContext context) {
+    final l = LanguageService();
     final now = TimeOfDay.now();
     final greeting = now.hour < 12
-        ? 'Chào buổi sáng'
+        ? l.text('Chào buổi sáng', 'Good morning')
         : now.hour < 18
-            ? 'Chào buổi chiều'
-            : 'Chào buổi tối';
+            ? l.text('Chào buổi chiều', 'Good afternoon')
+            : l.text('Chào buổi tối', 'Good evening');
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -143,6 +145,26 @@ class HomeMoodFilter extends StatelessWidget {
     required this.onMoodChanged,
   });
 
+  String _moodLabel(String mood) {
+    final l = LanguageService();
+    switch (mood) {
+      case '🎯 Tất cả':
+        return l.text('🎯 Tất cả', '🎯 All');
+      case '🌿 Thư giãn':
+        return l.text('🌿 Thư giãn', '🌿 Chill');
+      case '🔥 Sôi động':
+        return l.text('🔥 Sôi động', '🔥 Hype');
+      case '⚡ Tập trung':
+        return l.text('⚡ Tập trung', '⚡ Focus');
+      case '🎸 Mộc mạc':
+        return l.text('🎸 Mộc mạc', '🎸 Acoustic');
+      case '💤 Ngủ ngon':
+        return l.text('💤 Ngủ ngon', '💤 Sleep');
+      default:
+        return mood;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final moods = ['🎯 Tất cả', '🌿 Thư giãn', '🔥 Sôi động', '⚡ Tập trung', '🎸 Mộc mạc', '💤 Ngủ ngon'];
@@ -199,7 +221,7 @@ class HomeMoodFilter extends StatelessWidget {
                 ),
                 child: Center(
                   child: Text(
-                    mood,
+                    _moodLabel(mood),
                     style: TextStyle(
                       color: isSelected
                           ? Colors.white
@@ -369,7 +391,12 @@ class _HeroCard extends StatelessWidget {
           // Blurred background image
           Positioned.fill(
             child: song.imageUrl.isNotEmpty
-                ? Image.network(song.imageUrl, fit: BoxFit.cover)
+                ? Image.network(
+                    song.imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        Container(color: HomePalette.primary),
+                  )
                 : Container(color: HomePalette.primary),
           ),
           Positioned.fill(
@@ -410,7 +437,7 @@ class _HeroCard extends StatelessWidget {
                     children: [
                       HomeTag(
                         icon: Icons.auto_awesome,
-                        label: 'GỢI Ý TOP 1',
+                        label: LanguageService().text('GỢI Ý TOP 1', 'TOP 1 PICK'),
                         background: HomePalette.primary.withValues(alpha: 0.15),
                         foreground: HomePalette.primary,
                       ),
@@ -461,14 +488,14 @@ class _HeroCard extends StatelessWidget {
                                       ),
                                     ],
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
-                                      SizedBox(width: 4),
+                                      const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
+                                      const SizedBox(width: 4),
                                       Text(
-                                        'Phát',
-                                        style: TextStyle(
+                                        LanguageService().text('Phát', 'Play'),
+                                        style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 13,
                                           fontWeight: FontWeight.w800,
@@ -490,7 +517,7 @@ class _HeroCard extends StatelessWidget {
                                 color: HomePalette.textPrimary(context).withValues(alpha: 0.8),
                               ),
                               label: Text(
-                                'Trộn bài gợi ý',
+                                LanguageService().text('Trộn bài gợi ý', 'Shuffle picks'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: HomePalette.textPrimary(context),
@@ -554,8 +581,8 @@ class HomeQuickActions extends StatelessWidget {
         Expanded(
           child: _QuickActionCard(
             icon: Icons.play_circle_fill_rounded,
-            title: 'Phát nhanh',
-            subtitle: 'AI chọn lọc',
+            title: LanguageService().text('Phát nhanh', 'Quick Play'),
+            subtitle: LanguageService().text('AI chọn lọc', 'AI curated'),
             color: HomePalette.primary,
             onTap: featuredSong == null ? null : onPlayFeatured,
           ),
@@ -564,8 +591,8 @@ class HomeQuickActions extends StatelessWidget {
         Expanded(
           child: _QuickActionCard(
             icon: Icons.library_music_rounded,
-            title: 'Danh sách phát',
-            subtitle: '$playlistCount tuyển tập',
+            title: LanguageService().text('Danh sách phát', 'Playlists'),
+            subtitle: LanguageService().text('$playlistCount tuyển tập', '$playlistCount collections'),
             color: HomePalette.secondary,
             onTap: playlistCount == 0 ? null : onOpenPlaylists,
           ),
@@ -574,8 +601,8 @@ class HomeQuickActions extends StatelessWidget {
         Expanded(
           child: _QuickActionCard(
             icon: Icons.auto_awesome_motion_rounded,
-            title: 'Gợi ý chọn lọc',
-            subtitle: '$recommendedCount bài',
+            title: LanguageService().text('Gợi ý chọn lọc', 'Curated Picks'),
+            subtitle: LanguageService().text('$recommendedCount bài', '$recommendedCount songs'),
             color: const Color(0xFFFF8A5B),
             onTap: recommendedCount == 0 ? null : onPlayRecommended,
           ),
@@ -741,7 +768,7 @@ class HomeAiDjBanner extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                'TRỢ LÝ AI DJ',
+                                LanguageService().text('TRỢ LÝ AI DJ', 'AI DJ ASSISTANT'),
                                 style: TextStyle(
                                   color: isDark ? Colors.white : const Color(0xFF6C63FF),
                                   fontSize: 9,
@@ -756,7 +783,7 @@ class HomeAiDjBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Tạo danh sách phát theo cảm xúc cùng Gemini AI',
+                      LanguageService().text('Tạo danh sách phát theo cảm xúc cùng Gemini AI', 'Create mood-based playlists with Gemini AI'),
                       style: TextStyle(
                         color: isDark ? Colors.white : const Color(0xFF1A202C),
                         fontSize: 16,
@@ -766,7 +793,7 @@ class HomeAiDjBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Nói chuyện hoặc dùng giọng nói để nhận danh sách nhạc ngay!',
+                      LanguageService().text('Nói chuyện hoặc dùng giọng nói để nhận danh sách nhạc ngay!', 'Chat or use voice to get an instant playlist!'),
                       style: TextStyle(
                         color: isDark ? Colors.white.withValues(alpha: 0.8) : const Color(0xFF4A5568),
                         fontSize: 12,

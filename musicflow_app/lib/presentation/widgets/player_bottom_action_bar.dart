@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'rive/rive_heart_button.dart';
 
 class PlayerBottomActionBar extends StatelessWidget {
@@ -66,7 +67,7 @@ class PlayerBottomActionBar extends StatelessWidget {
               children: [
                 _ActionItemWrapper(
                   onTap: onLikePressed,
-                  tooltip: 'Yêu thích',
+                  tooltip: LanguageService().text('Yêu thích', 'Favorite'),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -99,7 +100,7 @@ class PlayerBottomActionBar extends StatelessWidget {
                 ),
                 _ActionItemWrapper(
                   onTap: onCommentPressed,
-                  tooltip: 'Bình luận',
+                  tooltip: LanguageService().text('Bình luận', 'Comments'),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -127,7 +128,7 @@ class PlayerBottomActionBar extends StatelessWidget {
                 ),
                 _ActionItemWrapper(
                   onTap: onDownloadPressed,
-                  tooltip: 'Tải bài hát',
+                  tooltip: LanguageService().text('Tải bài hát', 'Download song'),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -142,7 +143,7 @@ class PlayerBottomActionBar extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Tải',
+                        LanguageService().text('Tải', 'Save'),
                         style: TextStyle(
                           color: Colors.white.withOpacity(0.75),
                           fontSize: 11,
@@ -155,7 +156,7 @@ class PlayerBottomActionBar extends StatelessWidget {
                 ),
                 _ActionItemWrapper(
                   onTap: onSharePressed,
-                  tooltip: 'Chia sẻ',
+                  tooltip: LanguageService().text('Chia sẻ', 'Share'),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -170,7 +171,7 @@ class PlayerBottomActionBar extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Chia sẻ',
+                        LanguageService().text('Chia sẻ', 'Share'),
                         style: TextStyle(
                           color: Colors.white.withOpacity(0.75),
                           fontSize: 11,
@@ -183,7 +184,7 @@ class PlayerBottomActionBar extends StatelessWidget {
                 ),
                 _ActionItemWrapper(
                   onTap: onMorePressed,
-                  tooltip: 'Thêm tùy chọn',
+                  tooltip: LanguageService().text('Thêm tùy chọn', 'More options'),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -198,7 +199,7 @@ class PlayerBottomActionBar extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Thêm',
+                        LanguageService().text('Thêm', 'More'),
                         style: TextStyle(
                           color: Colors.white.withOpacity(0.75),
                           fontSize: 11,

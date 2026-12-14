@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/core/audio/audio_player_service.dart';
 import 'package:musicflow_app/core/audio/global_audio_state.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/core/utils/lrc_parser.dart';
 import 'package:musicflow_app/data/models/lrc_line_model.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
@@ -198,7 +199,11 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (!result.success) {
       setState(() {
         _isLyricsLoading = false;
-        _lyricsError = result.message ?? 'Không thể tải lyrics';
+        _lyricsError = result.message ??
+            LanguageService().text(
+              'Không thể tải lyrics',
+              'Could not load lyrics',
+            );
       });
       return;
     }
@@ -245,7 +250,12 @@ class _PlayerScreenState extends State<PlayerScreen>
         _isLyricsSynced = false;
         _isEstimatedLyrics = false;
         _lyricsLines = plainLines;
-        _lyricsError = plainLines.isEmpty ? 'Bài này chưa có lời bài hát.' : null;
+        _lyricsError = plainLines.isEmpty
+            ? LanguageService().text(
+                'Bài này chưa có lời bài hát.',
+                'No lyrics available for this song.',
+              )
+            : null;
       });
       return;
     }
@@ -255,7 +265,10 @@ class _PlayerScreenState extends State<PlayerScreen>
       _isLyricsSynced = false;
       _isEstimatedLyrics = false;
       _lyricsLines = const [];
-      _lyricsError = 'Bài này chưa có lời bài hát.';
+      _lyricsError = LanguageService().text(
+        'Bài này chưa có lời bài hát.',
+        'No lyrics available for this song.',
+      );
     });
   }
 
@@ -385,7 +398,9 @@ class _PlayerScreenState extends State<PlayerScreen>
         _likeCount = result.likeCount ?? _likeCount;
       });
       _showActionMessage(
-        nextFavorite ? 'Đã like bài hát' : 'Đã bỏ like bài hát',
+        nextFavorite
+            ? LanguageService().text('Đã like bài hát', 'Liked song')
+            : LanguageService().text('Đã bỏ like bài hát', 'Unliked song'),
       );
     } else {
       setState(() {
@@ -395,7 +410,11 @@ class _PlayerScreenState extends State<PlayerScreen>
             : _likeCount + 1;
       });
       _showActionMessage(
-        result.message ?? 'Không thể cập nhật like lúc này',
+        result.message ??
+            LanguageService().text(
+              'Không thể cập nhật like lúc này',
+              'Could not update like right now',
+            ),
         isError: true,
       );
     }
@@ -437,7 +456,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (_isDownloading) return;
 
     setState(() => _isDownloading = true);
-    _showActionMessage('Bắt đầu tải bài hát xuống thiết bị...');
+    _showActionMessage(
+      LanguageService().text(
+        'Bắt đầu tải bài hát xuống thiết bị...',
+        'Downloading song to device...',
+      ),
+    );
 
     try {
       final result = await OfflineSongService().downloadSong(_currentSong);
@@ -445,17 +469,32 @@ class _PlayerScreenState extends State<PlayerScreen>
       if (!mounted) return;
 
       if (success) {
-        _showActionMessage('Đã lưu bài hát offline thành công!');
+        _showActionMessage(
+          LanguageService().text(
+            'Đã lưu bài hát offline thành công!',
+            'Song saved for offline listening!',
+          ),
+        );
       } else {
         final msg = result.message;
         if (msg.contains('dung lượng') || msg.contains('hết') || msg.contains('gói') || msg.contains('403')) {
           _showDownloadQuotaModal(
             customMessage: msg.isNotEmpty
                 ? msg
-                : 'Bạn đã sử dụng hết dung lượng tải nhạc offline. Nâng cấp gói để có thêm dung lượng.',
+                : LanguageService().text(
+                    'Bạn đã sử dụng hết dung lượng tải nhạc offline. Nâng cấp gói để có thêm dung lượng.',
+                    'You have used all your offline download storage. Upgrade your plan for more space.',
+                  ),
           );
         } else {
-          _showActionMessage(msg.isNotEmpty ? msg : 'Tải nhạc thất bại. Vui lòng thử lại sau.');
+          _showActionMessage(
+            msg.isNotEmpty
+                ? msg
+                : LanguageService().text(
+                    'Tải nhạc thất bại. Vui lòng thử lại sau.',
+                    'Download failed. Please try again later.',
+                  ),
+          );
         }
       }
     } catch (e) {
@@ -463,10 +502,18 @@ class _PlayerScreenState extends State<PlayerScreen>
         final errStr = e.toString();
         if (errStr.contains('dung lượng') || errStr.contains('hết') || errStr.contains('gói')) {
           _showDownloadQuotaModal(
-            customMessage: 'Bạn đã sử dụng hết dung lượng tải nhạc offline. Nâng cấp gói để có thêm dung lượng.',
+            customMessage: LanguageService().text(
+              'Bạn đã sử dụng hết dung lượng tải nhạc offline. Nâng cấp gói để có thêm dung lượng.',
+              'You have used all your offline download storage. Upgrade your plan for more space.',
+            ),
           );
         } else {
-          _showActionMessage('Lỗi tải xuống: $e');
+          _showActionMessage(
+            LanguageService().text(
+              'Lỗi tải xuống: $e',
+              'Download error: $e',
+            ),
+          );
         }
       }
     } finally {
@@ -588,6 +635,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                     child: Image.network(
                       _currentSong.imageUrl,
                       fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) =>
+                          Container(color: AppColors.darkBackground),
                     ),
                   )
                 : Container(color: AppColors.darkBackground),
@@ -656,10 +705,11 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   Widget _buildPageIndicator() {
+    final queueLabel = LanguageService().text('Danh sách chờ', 'Queue');
     final labels = <String>[
-      'Đang phát',
-      'Lời bài hát',
-      if (_activePlaylist.isNotEmpty) 'Danh sách chờ',
+      LanguageService().text('Đang phát', 'Now Playing'),
+      LanguageService().text('Lời bài hát', 'Lyrics'),
+      if (_activePlaylist.isNotEmpty) queueLabel,
     ];
 
     return ClipRRect(
@@ -684,7 +734,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                     duration: AppDurations.cardSlide,
                     curve: Curves.easeInOut,
                   );
-                  if (labels[index] == 'Danh sách chờ') {
+                  if (labels[index] == queueLabel) {
                     _scrollToCurrentSongInQueue();
                   }
                 },
@@ -744,7 +794,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   Widget _buildLyricsSongHeader() {
     final artist = _currentSong.artists.isNotEmpty
         ? _currentSong.artists.join(', ')
-        : 'Nghệ sĩ';
+        : LanguageService().text('Nghệ sĩ', 'Artist');
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
@@ -830,9 +880,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                   color: AppColors.secondary,
                 ),
                 const SizedBox(width: 4),
-                const Text(
-                  'LỜI NHẠC',
-                  style: TextStyle(
+                Text(
+                  LanguageService().text('LỜI NHẠC', 'LYRICS'),
+                  style: const TextStyle(
                     color: AppColors.secondary,
                     fontSize: 9.5,
                     fontWeight: FontWeight.bold,
@@ -901,7 +951,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Danh sách phát (${_activePlaylist.length} bài)',
+                    LanguageService().text(
+                      'Danh sách phát (${_activePlaylist.length} bài)',
+                      'Queue (${_activePlaylist.length} songs)',
+                    ),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 15,
@@ -946,8 +999,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                         const SizedBox(width: 4),
                         Text(
                           _globalAudioState.isAutoplayEnabled
-                              ? 'Tự phát: Bật'
-                              : 'Tự phát: Tắt',
+                              ? LanguageService().text('Tự phát: Bật', 'Autoplay: On')
+                              : LanguageService().text('Tự phát: Tắt', 'Autoplay: Off'),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -1102,14 +1155,14 @@ class _PlayerScreenState extends State<PlayerScreen>
             icon: Icons.keyboard_arrow_down_rounded,
             iconSize: 28,
             onPressed: () => Navigator.pop(context),
-            tooltip: 'Thu nhỏ',
+            tooltip: LanguageService().text('Thu nhỏ', 'Minimize'),
           ),
           _buildPageIndicator(),
           _buildAppbarIconButton(
             icon: Icons.more_horiz_rounded,
             iconSize: 22,
             onPressed: _showMoreOptions,
-            tooltip: 'Tùy chọn',
+            tooltip: LanguageService().text('Tùy chọn', 'Options'),
           ),
         ],
       ),
@@ -1301,18 +1354,21 @@ class _PlayerScreenState extends State<PlayerScreen>
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: const [
+                  children: [
                     Text(
-                      'Nâng cấp tài khoản Premium để nghe trọn bài hát. ',
-                      style: TextStyle(
+                      LanguageService().text(
+                        'Nâng cấp tài khoản Premium để nghe trọn bài hát. ',
+                        'Upgrade to Premium to listen to the full song. ',
+                      ),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
-                      'Tìm hiểu ngay',
-                      style: TextStyle(
+                      LanguageService().text('Tìm hiểu ngay', 'Learn more'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w900,
@@ -1375,7 +1431,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                   Text(
                     isHQUnlocked
                         ? 'HI-RES LOSSLESS • 320 KBPS'
-                        : '128 KBPS • CHẠM ĐỂ BẬT HI-RES 320K',
+                        : LanguageService().text(
+                            '128 KBPS • CHẠM ĐỂ BẬT HI-RES 320K',
+                            '128 KBPS • TAP FOR HI-RES 320K',
+                          ),
                     style: TextStyle(
                       color: isHQUnlocked
                           ? const Color(0xFFE0F7FA)
@@ -1434,8 +1493,14 @@ class _PlayerScreenState extends State<PlayerScreen>
             const SizedBox(height: 16),
             Text(
               isHQUnlocked
-                  ? 'Âm thanh Studio HQ 320kbps'
-                  : 'Mở khóa âm thanh Studio HQ 320kbps',
+                  ? LanguageService().text(
+                      'Âm thanh Studio HQ 320kbps',
+                      'Studio HQ 320kbps Audio',
+                    )
+                  : LanguageService().text(
+                      'Mở khóa âm thanh Studio HQ 320kbps',
+                      'Unlock Studio HQ 320kbps Audio',
+                    ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? Colors.white : AppColors.lightTextPrimary,
@@ -1446,8 +1511,14 @@ class _PlayerScreenState extends State<PlayerScreen>
             const SizedBox(height: 10),
             Text(
               isHQUnlocked
-                  ? 'Tài khoản của bạn đã được kích hoạt chất lượng Lossless 320kbps cao nhất với dải bass sâu và vocal chân thực.'
-                  : 'Chất lượng 320kbps sắc nét gấp 3 lần chuẩn thông thường, giữ trọn vẹn chi tiết âm thanh phòng thu. Quyền lợi độc quyền của Gói PLUS & PREMIUM.',
+                  ? LanguageService().text(
+                      'Tài khoản của bạn đã được kích hoạt chất lượng Lossless 320kbps cao nhất với dải bass sâu và vocal chân thực.',
+                      'Your account is enabled with the highest 320kbps Lossless quality with deep bass and crisp vocals.',
+                    )
+                  : LanguageService().text(
+                      'Chất lượng 320kbps sắc nét gấp 3 lần chuẩn thông thường, giữ trọn vẹn chi tiết âm thanh phòng thu. Quyền lợi độc quyền của Gói PLUS & PREMIUM.',
+                      '320kbps quality is 3x sharper than standard, preserving studio-grade audio detail. Exclusive benefit for PLUS & PREMIUM plans.',
+                    ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? Colors.white.withValues(alpha: 0.72) : AppColors.lightTextSecondary,
@@ -1473,9 +1544,12 @@ class _PlayerScreenState extends State<PlayerScreen>
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: const Text(
-                    'Nâng cấp Gói PLUS (20.000đ/tháng)',
-                    style: TextStyle(
+                  child: Text(
+                    LanguageService().text(
+                      'Nâng cấp Gói PLUS (20.000đ/tháng)',
+                      'Upgrade to PLUS (20,000đ/month)',
+                    ),
+                    style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,
                       fontSize: 15,
@@ -1496,7 +1570,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                     ),
                   ),
                   child: Text(
-                    'Đã kích hoạt',
+                    LanguageService().text('Đã kích hoạt', 'Activated'),
                     style: TextStyle(
                       color: isDark ? Colors.white : AppColors.lightTextPrimary,
                       fontWeight: FontWeight.w700,
@@ -1509,7 +1583,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             TextButton(
               onPressed: () => Navigator.pop(modalContext),
               child: Text(
-                'Đóng',
+                LanguageService().text('Đóng', 'Close'),
                 style: TextStyle(
                   color: isDark ? Colors.white.withValues(alpha: 0.6) : AppColors.lightTextSecondary,
                   fontWeight: FontWeight.w600,
@@ -1562,7 +1636,10 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
             const SizedBox(height: 16),
             Text(
-              'Hết dung lượng tải nhạc offline',
+              LanguageService().text(
+                'Hết dung lượng tải nhạc offline',
+                'Offline download storage full',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? Colors.white : AppColors.lightTextPrimary,
@@ -1573,7 +1650,10 @@ class _PlayerScreenState extends State<PlayerScreen>
             const SizedBox(height: 10),
             Text(
               customMessage ??
-                  'Bạn đã sử dụng hết dung lượng tải nhạc offline. Nâng cấp gói để có thêm dung lượng.',
+                  LanguageService().text(
+                    'Bạn đã sử dụng hết dung lượng tải nhạc offline. Nâng cấp gói để có thêm dung lượng.',
+                    'You have used all your offline download storage. Upgrade your plan for more space.',
+                  ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? Colors.white.withValues(alpha: 0.72) : AppColors.lightTextSecondary,
@@ -1598,9 +1678,12 @@ class _PlayerScreenState extends State<PlayerScreen>
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                child: const Text(
-                  'Nâng cấp gói ngay',
-                  style: TextStyle(
+                child: Text(
+                  LanguageService().text(
+                    'Nâng cấp gói ngay',
+                    'Upgrade plan now',
+                  ),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
@@ -1612,7 +1695,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             TextButton(
               onPressed: () => Navigator.pop(modalContext),
               child: Text(
-                'Để sau',
+                LanguageService().text('Để sau', 'Later'),
                 style: TextStyle(
                   color: isDark ? Colors.white.withValues(alpha: 0.6) : AppColors.lightTextSecondary,
                   fontWeight: FontWeight.w600,

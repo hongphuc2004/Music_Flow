@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/core/utils/app_toast.dart';
 import 'package:musicflow_app/data/models/comment_model.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
@@ -107,7 +108,10 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
         _isLoading = false;
         _isLoadingMore = false;
       });
-      _setStatus(result.message ?? 'Không tải được bình luận', isError: true);
+      _setStatus(
+        result.message ?? LanguageService().text('Không tải được bình luận', 'Failed to load comments'),
+        isError: true,
+      );
       return;
     }
 
@@ -162,7 +166,10 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
   Future<void> _submitComment() async {
     final isLoggedIn = await AuthService.isLoggedIn();
     if (!isLoggedIn) {
-      _setStatus('Vui lòng đăng nhập để bình luận', isError: true);
+      _setStatus(
+        LanguageService().text('Vui lòng đăng nhập để bình luận', 'Please sign in to comment'),
+        isError: true,
+      );
       return;
     }
 
@@ -182,7 +189,10 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
     setState(() => _isSending = false);
 
     if (!result.success) {
-      _setStatus(result.message ?? 'Gửi bình luận thất bại', isError: true);
+      _setStatus(
+        result.message ?? LanguageService().text('Gửi bình luận thất bại', 'Failed to post comment'),
+        isError: true,
+      );
       return;
     }
 
@@ -192,7 +202,7 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
     }
     _inputController.clear();
     setState(() => _replyingTo = null);
-    _setStatus('Đã gửi bình luận', isError: false);
+    _setStatus(LanguageService().text('Đã gửi bình luận', 'Comment posted'), isError: false);
     await _loadComments(reset: true);
   }
 
@@ -208,7 +218,10 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
   Future<void> _sendReaction(SongComment comment, String type) async {
     final isLoggedIn = await AuthService.isLoggedIn();
     if (!isLoggedIn) {
-      _setStatus('Vui lòng đăng nhập để tương tác cảm xúc', isError: true);
+      _setStatus(
+        LanguageService().text('Vui lòng đăng nhập để tương tác cảm xúc', 'Please sign in to react'),
+        isError: true,
+      );
       return;
     }
 
@@ -219,7 +232,10 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
 
     if (!mounted) return;
     if (!result.success) {
-      _setStatus(result.message ?? 'Không thể cập nhật cảm xúc', isError: true);
+      _setStatus(
+        result.message ?? LanguageService().text('Không thể cập nhật cảm xúc', 'Failed to update reaction'),
+        isError: true,
+      );
       return;
     }
 
@@ -227,34 +243,46 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
       (c) => c.key == type,
       orElse: () => kCommentReactions[0],
     );
-    _setStatus('Đã thả cảm xúc ${config.emoji} ${config.label}', isError: false);
+    _setStatus(
+      LanguageService().text(
+        'Đã thả cảm xúc ${config.emoji} ${config.label}',
+        'Reacted with ${config.emoji} ${config.label}',
+      ),
+      isError: false,
+    );
     await _loadComments(reset: true);
   }
 
   Future<void> _removeReaction(SongComment comment) async {
     final isLoggedIn = await AuthService.isLoggedIn();
     if (!isLoggedIn) {
-      _setStatus('Vui lòng đăng nhập để tương tác cảm xúc', isError: true);
+      _setStatus(
+        LanguageService().text('Vui lòng đăng nhập để tương tác cảm xúc', 'Please sign in to react'),
+        isError: true,
+      );
       return;
     }
 
     final result = await CommentService.removeReaction(comment.id);
     if (!mounted) return;
     if (!result.success) {
-      _setStatus(result.message ?? 'Không thể gỡ cảm xúc', isError: true);
+      _setStatus(
+        result.message ?? LanguageService().text('Không thể gỡ cảm xúc', 'Failed to remove reaction'),
+        isError: true,
+      );
       return;
     }
-    _setStatus('Đã gỡ cảm xúc', isError: false);
+    _setStatus(LanguageService().text('Đã gỡ cảm xúc', 'Reaction removed'), isError: false);
     await _loadComments(reset: true);
   }
 
   String _formatTimeAgo(DateTime? time) {
     if (time == null) return '';
     final diff = DateTime.now().difference(time);
-    if (diff.inSeconds < 60) return 'Vừa xong';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}p trước';
-    if (diff.inHours < 24) return '${diff.inHours}h trước';
-    if (diff.inDays < 7) return '${diff.inDays} ngày trước';
+    if (diff.inSeconds < 60) return LanguageService().text('Vừa xong', 'Just now');
+    if (diff.inMinutes < 60) return LanguageService().text('${diff.inMinutes}p trước', '${diff.inMinutes}m ago');
+    if (diff.inHours < 24) return LanguageService().text('${diff.inHours}h trước', '${diff.inHours}h ago');
+    if (diff.inDays < 7) return LanguageService().text('${diff.inDays} ngày trước', '${diff.inDays}d ago');
     return '${time.day}/${time.month}/${time.year}';
   }
 
@@ -262,11 +290,17 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
     final isLoggedIn = await AuthService.isLoggedIn();
     if (!mounted) return;
     if (!isLoggedIn) {
-      _setStatus('Vui lòng đăng nhập để sửa bình luận', isError: true);
+      _setStatus(
+        LanguageService().text('Vui lòng đăng nhập để sửa bình luận', 'Please sign in to edit comment'),
+        isError: true,
+      );
       return;
     }
     if (_currentUserId.isEmpty || comment.user.id != _currentUserId) {
-      _setStatus('Bạn không có quyền sửa bình luận này', isError: true);
+      _setStatus(
+        LanguageService().text('Bạn không có quyền sửa bình luận này', 'You cannot edit this comment'),
+        isError: true,
+      );
       return;
     }
     String draftContent = comment.content;
@@ -277,9 +311,9 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
         return AlertDialog(
           backgroundColor: const Color(0xFF1E1E2C),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text(
-            'Sửa bình luận',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17),
+          title: Text(
+            LanguageService().text('Sửa bình luận', 'Edit Comment'),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17),
           ),
           content: TextFormField(
             initialValue: draftContent,
@@ -287,7 +321,7 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
             maxLines: 4,
             onChanged: (value) => draftContent = value,
             decoration: InputDecoration(
-              hintText: 'Nhập nội dung mới...',
+              hintText: LanguageService().text('Nhập nội dung mới...', 'Enter new content...'),
               hintStyle: const TextStyle(color: Colors.white38),
               filled: true,
               fillColor: Colors.white.withOpacity(0.06),
@@ -304,7 +338,10 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
+              child: Text(
+                LanguageService().text('Hủy', 'Cancel'),
+                style: const TextStyle(color: Colors.white54),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -313,7 +350,10 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () => Navigator.pop(context, draftContent.trim()),
-              child: const Text('Lưu thay đổi', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: Text(
+                LanguageService().text('Lưu thay đổi', 'Save'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         );
@@ -329,7 +369,7 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
     if (!mounted) return;
 
     _setStatus(
-      result.message ?? 'Cập nhật bình luận',
+      result.message ?? LanguageService().text('Cập nhật bình luận', 'Update comment'),
       isError: !result.success,
     );
     if (result.success) {
@@ -341,11 +381,17 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
     final isLoggedIn = await AuthService.isLoggedIn();
     if (!mounted) return;
     if (!isLoggedIn) {
-      _setStatus('Vui lòng đăng nhập để xóa bình luận', isError: true);
+      _setStatus(
+        LanguageService().text('Vui lòng đăng nhập để xóa bình luận', 'Please sign in to delete comment'),
+        isError: true,
+      );
       return;
     }
     if (_currentUserId.isEmpty || comment.user.id != _currentUserId) {
-      _setStatus('Bạn không có quyền xóa bình luận này', isError: true);
+      _setStatus(
+        LanguageService().text('Bạn không có quyền xóa bình luận này', 'You cannot delete this comment'),
+        isError: true,
+      );
       return;
     }
 
@@ -354,18 +400,24 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1E1E2C),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Xóa bình luận?',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17),
+        title: Text(
+          LanguageService().text('Xóa bình luận?', 'Delete comment?'),
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 17),
         ),
-        content: const Text(
-          'Bình luận và toàn bộ phản hồi liên quan sẽ bị xóa vĩnh viễn.',
-          style: TextStyle(color: Colors.white70, fontSize: 13.5),
+        content: Text(
+          LanguageService().text(
+            'Bình luận và toàn bộ phản hồi liên quan sẽ bị xóa vĩnh viễn.',
+            'This comment and all its replies will be permanently deleted.',
+          ),
+          style: const TextStyle(color: Colors.white70, fontSize: 13.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
+            child: Text(
+              LanguageService().text('Hủy', 'Cancel'),
+              style: const TextStyle(color: Colors.white54),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -374,7 +426,10 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Xóa', style: TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(
+              LanguageService().text('Xóa', 'Delete'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -385,7 +440,10 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
     final result = await CommentService.deleteComment(comment.id);
     if (!mounted) return;
 
-    _setStatus(result.message ?? 'Xóa bình luận', isError: !result.success);
+    _setStatus(
+      result.message ?? LanguageService().text('Xóa bình luận', 'Delete comment'),
+      isError: !result.success,
+    );
     if (result.success) {
       await _loadComments(reset: true);
     }
@@ -481,9 +539,9 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Text(
-                      'Bình luận',
-                      style: TextStyle(
+                    Text(
+                      LanguageService().text('Bình luận', 'Comments'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -604,9 +662,9 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                   padding: const EdgeInsets.only(top: 10, bottom: 8),
                   child: Row(
                     children: [
-                      const Text(
-                        'Sắp xếp',
-                        style: TextStyle(
+                      Text(
+                        LanguageService().text('Sắp xếp', 'Sort by'),
+                        style: const TextStyle(
                           color: Colors.white54,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -614,13 +672,13 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                       ),
                       const Spacer(),
                       _buildSortPill(
-                        label: 'Hàng đầu',
+                        label: LanguageService().text('Hàng đầu', 'Top'),
                         icon: Icons.local_fire_department_rounded,
                         value: 'top',
                       ),
                       const SizedBox(width: 6),
                       _buildSortPill(
-                        label: 'Mới nhất',
+                        label: LanguageService().text('Mới nhất', 'Newest'),
                         icon: Icons.bolt_rounded,
                         value: 'new',
                       ),
@@ -633,18 +691,18 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                 // Main Comments List Area
                 Expanded(
                   child: _isLoading
-                      ? const Center(
+                      ? Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              CircularProgressIndicator(
+                              const CircularProgressIndicator(
                                 color: Color(0xFF14B8A6),
                                 strokeWidth: 2.5,
                               ),
-                              SizedBox(height: 14),
+                              const SizedBox(height: 14),
                               Text(
-                                'Đang tải bình luận...',
-                                style: TextStyle(color: Colors.white54, fontSize: 13),
+                                LanguageService().text('Đang tải bình luận...', 'Loading comments...'),
+                                style: const TextStyle(color: Colors.white54, fontSize: 13),
                               ),
                             ],
                           ),
@@ -693,9 +751,12 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                                               ),
                                             )
                                           : const Icon(Icons.arrow_downward_rounded, size: 15),
-                                      label: const Text(
-                                        'Xem thêm bình luận cũ hơn',
-                                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                                      label: Text(
+                                        LanguageService().text(
+                                          'Xem thêm bình luận cũ hơn',
+                                          'Load older comments',
+                                        ),
+                                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                                       ),
                                     ),
                                   ),
@@ -731,7 +792,9 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                             text: TextSpan(
                               style: const TextStyle(fontSize: 12, color: Colors.white70),
                               children: [
-                                const TextSpan(text: 'Đang trả lời '),
+                                TextSpan(
+                                  text: LanguageService().text('Đang trả lời ', 'Replying to '),
+                                ),
                                 TextSpan(
                                   text: '@${_replyingTo!.user.name}',
                                   style: const TextStyle(
@@ -767,9 +830,9 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                   padding: const EdgeInsets.only(bottom: 8, top: 4),
                   child: Row(
                     children: [
-                      const Text(
-                        'Nhanh:',
-                        style: TextStyle(
+                      Text(
+                        LanguageService().text('Nhanh:', 'Quick:'),
+                        style: const TextStyle(
                           color: Colors.white38,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -824,10 +887,13 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                       children: [
                         const Icon(Icons.lock_outline_rounded, color: Colors.white54, size: 18),
                         const SizedBox(width: 10),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Đăng nhập để tham gia bình luận',
-                            style: TextStyle(color: Colors.white70, fontSize: 13),
+                            LanguageService().text(
+                              'Đăng nhập để tham gia bình luận',
+                              'Sign in to join the conversation',
+                            ),
+                            style: const TextStyle(color: Colors.white70, fontSize: 13),
                           ),
                         ),
                         ElevatedButton(
@@ -843,7 +909,10 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                             Navigator.pop(context);
                             Navigator.pushNamed(context, '/login');
                           },
-                          child: const Text('Đăng nhập', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                          child: Text(
+                            LanguageService().text('Đăng nhập', 'Sign in'),
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                          ),
                         ),
                       ],
                     ),
@@ -924,8 +993,14 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                             maxLines: 3,
                             decoration: InputDecoration(
                               hintText: _replyingTo != null
-                                  ? 'Trả lời @${_replyingTo!.user.name}...'
-                                  : 'Chia sẻ cảm nghĩ về giai điệu này...',
+                                  ? LanguageService().text(
+                                      'Trả lời @${_replyingTo!.user.name}...',
+                                      'Reply to @${_replyingTo!.user.name}...',
+                                    )
+                                  : LanguageService().text(
+                                      'Chia sẻ cảm nghĩ về giai điệu này...',
+                                      'Share your thoughts on this track...',
+                                    ),
                               hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
                               border: InputBorder.none,
                               isDense: true,
@@ -1083,9 +1158,9 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
               ),
             ),
             const SizedBox(height: 18),
-            const Text(
-              'Chưa có bình luận nào',
-              style: TextStyle(
+            Text(
+              LanguageService().text('Chưa có bình luận nào', 'No comments yet'),
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -1093,12 +1168,15 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
               ),
             ),
             const SizedBox(height: 6),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Text(
-                'Hãy là người đầu tiên chia sẻ cảm xúc và giai điệu yêu thích với cộng đồng!',
+                LanguageService().text(
+                  'Hãy là người đầu tiên chia sẻ cảm xúc và giai điệu yêu thích với cộng đồng!',
+                  'Be the first to share your thoughts and favorite melodies with the community!',
+                ),
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: Colors.white54,
                   fontSize: 12.5,
                   height: 1.45,
@@ -1274,14 +1352,14 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                                     ),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(Icons.verified_rounded, size: 10, color: Colors.white),
-                                      SizedBox(width: 2),
+                                      const Icon(Icons.verified_rounded, size: 10, color: Colors.white),
+                                      const SizedBox(width: 2),
                                       Text(
-                                        'Tác giả',
-                                        style: TextStyle(
+                                        LanguageService().text('Tác giả', 'Artist'),
+                                        style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 9.5,
                                           fontWeight: FontWeight.w800,
@@ -1299,9 +1377,9 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                                     color: Colors.white.withOpacity(0.08),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: const Text(
-                                    'Bạn',
-                                    style: TextStyle(
+                                  child: Text(
+                                    LanguageService().text('Bạn', 'You'),
+                                    style: const TextStyle(
                                       color: Colors.white70,
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.w700,
@@ -1323,14 +1401,17 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   onSelected: (value) => _handleOwnCommentAction(value, comment),
-                                  itemBuilder: (context) => const [
+                                  itemBuilder: (context) => [
                                     PopupMenuItem<String>(
                                       value: 'edit',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.edit_rounded, size: 16, color: Colors.white70),
-                                          SizedBox(width: 8),
-                                          Text('Sửa', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                          const Icon(Icons.edit_rounded, size: 16, color: Colors.white70),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            LanguageService().text('Sửa', 'Edit'),
+                                            style: const TextStyle(color: Colors.white, fontSize: 13),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -1338,9 +1419,12 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                                       value: 'delete',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFFB7185)),
-                                          SizedBox(width: 8),
-                                          Text('Xóa', style: TextStyle(color: Color(0xFFFB7185), fontSize: 13)),
+                                          const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFFB7185)),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            LanguageService().text('Xóa', 'Delete'),
+                                            style: const TextStyle(color: Color(0xFFFB7185), fontSize: 13),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -1422,11 +1506,11 @@ class _SongCommentsSheetState extends State<SongCommentsSheet> {
                             Text(
                               _expandedReplyIds.contains(comment.id)
                                   ? (comment.replies.length == 1
-                                      ? 'Ẩn câu trả lời'
-                                      : 'Ẩn ${comment.replies.length} câu trả lời')
+                                      ? LanguageService().text('Ẩn câu trả lời', 'Hide reply')
+                                      : LanguageService().text('Ẩn ${comment.replies.length} câu trả lời', 'Hide ${comment.replies.length} replies'))
                                   : (comment.replies.length == 1
-                                      ? 'Xem 1 câu trả lời'
-                                      : 'Xem ${comment.replies.length} câu trả lời'),
+                                      ? LanguageService().text('Xem 1 câu trả lời', 'View 1 reply')
+                                      : LanguageService().text('Xem ${comment.replies.length} câu trả lời', 'View ${comment.replies.length} replies')),
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,

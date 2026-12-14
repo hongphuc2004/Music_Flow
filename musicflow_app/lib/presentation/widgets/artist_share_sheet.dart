@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:musicflow_app/core/config/api_config.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/core/utils/app_toast.dart';
 import 'package:musicflow_app/data/models/artist_profile_model.dart';
 
@@ -29,8 +30,10 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
   late TabController _tabController;
   bool _copied = false;
 
-  String get _shareText =>
-      '✨ Khám phá trang cá nhân của nghệ sĩ "${widget.artist.name}" trên MusicFlow ngay!';
+  String get _shareText => LanguageService().text(
+        '✨ Khám phá trang cá nhân của nghệ sĩ "${widget.artist.name}" trên MusicFlow ngay!',
+        '✨ Discover artist "${widget.artist.name}" on MusicFlow now!',
+      );
 
   String _getShareUrl(String platform, {String source = 'social'}) {
     return ApiConfig.artistShareUrl(
@@ -67,7 +70,10 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
 
     AppToast.showSuccess(
       context,
-      'Đã sao chép liên kết nghệ sĩ vào bộ nhớ tạm!',
+      LanguageService().text(
+        'Đã sao chép liên kết nghệ sĩ vào bộ nhớ tạm!',
+        'Artist link copied to clipboard!',
+      ),
     );
 
     Future.delayed(const Duration(seconds: 2), () {
@@ -175,9 +181,9 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
                 ),
               ),
               const SizedBox(width: 10),
-              const Text(
-                'Chia sẻ nghệ sĩ',
-                style: TextStyle(
+              Text(
+                LanguageService().text('Chia sẻ nghệ sĩ', 'Share Artist'),
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
@@ -219,15 +225,15 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
                 fontWeight: FontWeight.w800,
                 fontSize: 12.5,
               ),
-              tabs: const [
+              tabs: [
                 Tab(
                   iconMargin: EdgeInsets.zero,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.share_outlined, size: 15),
-                      SizedBox(width: 6),
-                      Text('Mạng xã hội & Link'),
+                      const Icon(Icons.share_outlined, size: 15),
+                      const SizedBox(width: 6),
+                      Text(LanguageService().text('Mạng xã hội & Link', 'Social & Link')),
                     ],
                   ),
                 ),
@@ -236,9 +242,9 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.qr_code_rounded, size: 15),
-                      SizedBox(width: 6),
-                      Text('Mã QR Code'),
+                      const Icon(Icons.qr_code_rounded, size: 15),
+                      const SizedBox(width: 6),
+                      Text(LanguageService().text('Mã QR Code', 'QR Code')),
                     ],
                   ),
                 ),
@@ -335,7 +341,10 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${artist.followers} người theo dõi · ${artist.totalSongs} bài hát',
+                  LanguageService().text(
+                    '${artist.followers} người theo dõi · ${artist.totalSongs} bài hát',
+                    '${artist.followers} followers · ${artist.totalSongs} songs',
+                  ),
                   style: const TextStyle(color: Colors.white60, fontSize: 12),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -353,9 +362,9 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
               border:
                   Border.all(color: const Color(0xFF6C63FF).withOpacity(0.35)),
             ),
-            child: const Text(
-              'Nghệ sĩ',
-              style: TextStyle(
+            child: Text(
+              LanguageService().text('Nghệ sĩ', 'Artist'),
+              style: const TextStyle(
                 color: Color(0xFFB3AAFF),
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -411,7 +420,7 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
       },
       {
         'id': 'more',
-        'name': 'Khác',
+        'name': LanguageService().text('Khác', 'More'),
         'icon': Icons.share_rounded,
         'color': const Color(0xFF8B5CF6),
       },
@@ -421,9 +430,9 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'CHIA SẺ LÊN MẠNG XÃ HỘI',
-            style: TextStyle(
+          Text(
+            LanguageService().text('CHIA SẺ LÊN MẠNG XÃ HỘI', 'SHARE TO SOCIAL MEDIA'),
+            style: const TextStyle(
               color: Colors.white54,
               fontSize: 11,
               fontWeight: FontWeight.w800,
@@ -482,9 +491,9 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
           const SizedBox(height: 16),
 
           // Copy Link section
-          const Text(
-            'SAO CHÉP LIÊN KẾT',
-            style: TextStyle(
+          Text(
+            LanguageService().text('SAO CHÉP LIÊN KẾT', 'COPY LINK'),
+            style: const TextStyle(
               color: Colors.white54,
               fontSize: 11,
               fontWeight: FontWeight.w800,
@@ -525,7 +534,9 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
                     color: Colors.white,
                   ),
                   label: Text(
-                    _copied ? 'Đã chép' : 'Sao chép',
+                    _copied
+                        ? LanguageService().text('Đã chép', 'Copied')
+                        : LanguageService().text('Sao chép', 'Copy'),
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -608,7 +619,7 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Quét mã QR nghệ sĩ',
+                        LanguageService().text('Quét mã QR nghệ sĩ', 'Scan Artist QR Code'),
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
@@ -617,7 +628,10 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Mở camera điện thoại quét để truy cập ngay trang của ${widget.artist.name}',
+                        LanguageService().text(
+                          'Mở camera điện thoại quét để truy cập ngay trang của ${widget.artist.name}',
+                          'Open your phone camera to scan and visit ${widget.artist.name}\'s page',
+                        ),
                         style: const TextStyle(
                           color: Colors.white60,
                           fontSize: 11.5,
@@ -628,9 +642,9 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
                       OutlinedButton.icon(
                         onPressed: _copyToClipboard,
                         icon: const Icon(Icons.copy_rounded, size: 13),
-                        label: const Text(
-                          'Sao chép link',
-                          style: TextStyle(fontSize: 11),
+                        label: Text(
+                          LanguageService().text('Sao chép link', 'Copy link'),
+                          style: const TextStyle(fontSize: 11),
                         ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFF00E5FF),
@@ -658,7 +672,12 @@ class _ArtistShareSheetState extends State<ArtistShareSheet>
             child: ElevatedButton.icon(
               onPressed: () => _shareToSocial('native'),
               icon: const Icon(Icons.share_rounded, size: 16),
-              label: const Text('Chia sẻ liên kết qua ứng dụng khác'),
+              label: Text(
+                LanguageService().text(
+                  'Chia sẻ liên kết qua ứng dụng khác',
+                  'Share link via another app',
+                ),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF6C63FF),
                 foregroundColor: Colors.white,

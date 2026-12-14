@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' hide Factory;
 import 'package:flutter/material.dart';
 import 'package:rive/rive.dart' hide Animation, PaintingStyle;
+import 'package:musicflow_app/core/services/language_service.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// Interactive AI DJ Companion Mascot widget powered by Rive.
@@ -218,9 +219,9 @@ class _RiveAiDjMascotState extends State<RiveAiDjMascot>
           const SizedBox(height: 2),
           Text(
             widget.isThinking
-                ? 'ĐANG NGHĨ...'
+                ? LanguageService().text('ĐANG NGHĨ...', 'THINKING...')
                 : widget.isListening
-                    ? 'ĐANG NGHE...'
+                    ? LanguageService().text('ĐANG NGHE...', 'LISTENING...')
                     : 'AI DJ',
             style: TextStyle(
               color: Colors.white70,

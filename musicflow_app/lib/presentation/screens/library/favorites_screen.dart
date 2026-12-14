@@ -10,6 +10,7 @@ import '../../widgets/rive/rive_heart_button.dart';
 import '../../widgets/mini_player_wrapper.dart';
 import '../login/login_screen.dart';
 import '../../../core/audio/global_audio_state.dart';
+import '../../../core/services/language_service.dart';
 
 class FavoritesScreen extends StatefulWidget {
   final Function(Song)? onSongTap;
@@ -98,9 +99,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     if (minutes >= 60) {
       final hours = minutes ~/ 60;
       final remMinutes = minutes % 60;
-      return '$hours giờ $remMinutes phút';
+      return LanguageService().text('$hours giờ $remMinutes phút', '${hours}h ${remMinutes}m');
     }
-    return '$minutes phút';
+    return LanguageService().text('$minutes phút', '$minutes min');
   }
 
   String _formatDuration(double? seconds) {
@@ -139,7 +140,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Đã gỡ "${song.title}" khỏi danh sách yêu thích'),
+            content: Text(
+              LanguageService().text(
+                'Đã gỡ "${song.title}" khỏi danh sách yêu thích',
+                'Removed "${song.title}" from favorites',
+              ),
+            ),
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 2),
           ),
@@ -168,7 +174,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            'Bài hát yêu thích',
+            LanguageService().text('Bài hát yêu thích', 'Favorite Songs'),
             style: theme.textTheme.titleLarge?.copyWith(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -182,7 +188,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   _isSearchVisible ? Icons.search_off_rounded : Icons.search_rounded,
                   color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
                 ),
-                tooltip: 'Tìm bài hát',
+                tooltip: LanguageService().text('Tìm bài hát', 'Search songs'),
                 onPressed: () {
                   setState(() {
                     _isSearchVisible = !_isSearchVisible;
@@ -198,7 +204,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 Icons.refresh_rounded,
                 color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
               ),
-              tooltip: 'Làm mới',
+              tooltip: LanguageService().text('Làm mới', 'Refresh'),
               onPressed: _loadFavorites,
             ),
           ],
@@ -257,7 +263,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Text(
-                    'Không tìm thấy bài hát phù hợp với "$_searchQuery"',
+                    LanguageService().text(
+                      'Không tìm thấy bài hát phù hợp với "$_searchQuery"',
+                      'No songs found matching "$_searchQuery"',
+                    ),
                     style: const TextStyle(color: Colors.white54, fontSize: 14),
                     textAlign: TextAlign.center,
                   ),
@@ -361,14 +370,14 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       color: AppColors.accentPink.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.auto_awesome, color: AppColors.accentPink, size: 12),
-                        SizedBox(width: 4),
+                        const Icon(Icons.auto_awesome, color: AppColors.accentPink, size: 12),
+                        const SizedBox(width: 4),
                         Text(
-                          'BỘ SƯU TẬP CỦA BẠN',
-                          style: TextStyle(
+                          LanguageService().text('BỘ SƯU TẬP CỦA BẠN', 'YOUR COLLECTION'),
+                          style: const TextStyle(
                             color: AppColors.accentPink,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
@@ -380,7 +389,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Bài hát yêu thích',
+                    LanguageService().text('Bài hát yêu thích', 'Favorite Songs'),
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
@@ -397,7 +406,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        '${_favoriteSongs.length} bài hát',
+                        LanguageService().text('${_favoriteSongs.length} bài hát', '${_favoriteSongs.length} songs'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -448,7 +457,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           autofocus: true,
           style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary, fontSize: 14),
           decoration: InputDecoration(
-            hintText: 'Tìm bài hát hoặc nghệ sĩ yêu thích...',
+            hintText: LanguageService().text('Tìm bài hát hoặc nghệ sĩ yêu thích...', 'Search favorite songs or artists...'),
             hintStyle: TextStyle(
               color: isDark ? AppColors.darkTextSecondary.withValues(alpha: 0.6) : AppColors.lightTextSecondary.withValues(alpha: 0.6),
               fontSize: 13,
@@ -516,7 +525,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 size: 20,
               ),
               label: Text(
-                isPlayingFav ? 'Tạm dừng' : 'Phát tất cả',
+                isPlayingFav
+                    ? LanguageService().text('Tạm dừng', 'Pause')
+                    : LanguageService().text('Phát tất cả', 'Play all'),
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
               ),
               style: ElevatedButton.styleFrom(
@@ -542,7 +553,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               onPressed: () => _playAll(shuffle: true),
               icon: const Icon(Icons.shuffle_rounded, size: 18, color: AppColors.secondary),
               label: Text(
-                'Trộn bài',
+                LanguageService().text('Trộn bài', 'Shuffle'),
                 style: TextStyle(
                   color: isDark ? Colors.white : AppColors.lightTextPrimary,
                   fontSize: 13,
@@ -560,7 +571,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
           // Badge count
           Text(
-            '${songs.length} bài',
+            LanguageService().text('${songs.length} bài', '${songs.length} songs'),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -714,7 +725,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Yêu cầu đăng nhập',
+              LanguageService().text('Yêu cầu đăng nhập', 'Login Required'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
@@ -723,7 +734,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Đăng nhập để xem và đồng bộ danh sách bài hát yêu thích của bạn trên mọi thiết bị',
+              LanguageService().text(
+                'Đăng nhập để xem và đồng bộ danh sách bài hát yêu thích của bạn trên mọi thiết bị',
+                'Sign in to view and sync your favorite songs across all devices',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -746,7 +760,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.sm),
                 elevation: 4,
               ),
-              child: const Text('Đăng nhập ngay', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: Text(
+                LanguageService().text('Đăng nhập ngay', 'Sign in now'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -785,7 +802,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              'Chưa có bài hát yêu thích',
+              LanguageService().text('Chưa có bài hát yêu thích', 'No favorite songs yet'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
@@ -794,7 +811,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Hãy nhấn vào biểu tượng trái tim ❤️ khi đang nghe nhạc để lưu bài hát yêu thích vào đây',
+              LanguageService().text(
+                'Hãy nhấn vào biểu tượng trái tim ❤️ khi đang nghe nhạc để lưu bài hát yêu thích vào đây',
+                'Tap the heart icon ❤️ while listening to save your favorite songs here',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -806,7 +826,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             ElevatedButton.icon(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.explore_rounded, size: 18),
-              label: const Text('Khám phá bài hát ngay'),
+              label: Text(LanguageService().text('Khám phá bài hát ngay', 'Explore songs now')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,

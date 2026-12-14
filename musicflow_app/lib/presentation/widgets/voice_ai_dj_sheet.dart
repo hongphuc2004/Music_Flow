@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../core/config/api_config.dart';
+import '../../core/services/language_service.dart';
 import '../../core/services/tts_service.dart';
 import '../../core/services/voice_assistant_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/song_model.dart';
 import '../../data/services/auth_service.dart';
-import 'rive/rive_ai_dj_mascot.dart';
 import 'rive/rive_audio_visualizer.dart';
 import '../screens/premium/premium_screen.dart';
 
@@ -142,7 +142,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
     if (!success && mounted && _state != VoiceState.error) {
       setState(() {
         _state = VoiceState.error;
-        _errorMessage = 'Không thể bật Micro. Bạn vui lòng kiểm tra quyền ứng dụng.';
+        _errorMessage = LanguageService().text(
+          'Không thể bật Micro. Bạn vui lòng kiểm tra quyền ứng dụng.',
+          'Could not enable Microphone. Please check app permissions.',
+        );
       });
     }
   }
@@ -155,7 +158,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
     } else if (mounted) {
       setState(() {
         _state = VoiceState.error;
-        _errorMessage = 'Chưa nghe rõ câu nói. Bạn hãy bấm Micro thử lại nhé!';
+        _errorMessage = LanguageService().text(
+          'Chưa nghe rõ câu nói. Bạn hãy bấm Micro thử lại nhé!',
+          'Could not hear clearly. Please tap the Mic to try again!',
+        );
       });
     }
   }
@@ -181,7 +187,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
       if (!mounted) return;
       setState(() {
         _state = VoiceState.error;
-        _errorMessage = 'Vui lòng đăng nhập để dùng trợ lý giọng nói AI.';
+        _errorMessage = LanguageService().text(
+          'Vui lòng đăng nhập để dùng trợ lý giọng nói AI.',
+          'Please sign in to use the AI voice assistant.',
+        );
         _isSubmitting = false;
       });
       return;
@@ -222,7 +231,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
 
         final cleanReply = assistantText.isNotEmpty
             ? assistantText
-            : 'Đã nhận lệnh thành công!';
+            : LanguageService().text(
+                'Đã nhận lệnh thành công!',
+                'Command received!',
+              );
 
         debugPrint('[VoiceAiDjSheet] Received AI Response text: "$cleanReply"');
 
@@ -239,14 +251,21 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
         if (!mounted) return;
         setState(() {
           _state = VoiceState.error;
-          _errorMessage = data['message'] ?? 'Rất tiếc, AI chưa thể xử lý yêu cầu lúc này.';
+          _errorMessage = data['message'] ??
+              LanguageService().text(
+                'Rất tiếc, AI chưa thể xử lý yêu cầu lúc này.',
+                'Sorry, AI could not process your request right now.',
+              );
         });
       }
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _state = VoiceState.error;
-        _errorMessage = 'Lỗi kết nối mạng. Vui lòng thử lại sau.';
+        _errorMessage = LanguageService().text(
+          'Lỗi kết nối mạng. Vui lòng thử lại sau.',
+          'Network connection error. Please try again later.',
+        );
       });
     } finally {
       if (mounted) {
@@ -315,12 +334,21 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.96)
+        : AppColors.lightSurface;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.1)
+        : AppColors.lightBorder;
+    final textPrimary = isDark ? Colors.white : AppColors.lightTextPrimary;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       decoration: BoxDecoration(
-        color: AppColors.darkSurface.withValues(alpha: 0.95),
+        color: sheetBg,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+        border: Border.all(color: borderColor),
       ),
       child: SafeArea(
         child: SingleChildScrollView(
@@ -333,7 +361,7 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white30,
+                  color: isDark ? Colors.white30 : Colors.black12,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -353,10 +381,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                       color: AppColors.secondary,
                     ),
                     const SizedBox(width: 8),
-                    const Text(
+                    Text(
                       'MusicFlow Voice AI DJ',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -364,7 +392,7 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                   ],
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white70),
+                  icon: Icon(Icons.close, color: isDark ? Colors.white70 : AppColors.lightTextSecondary),
                   onPressed: () {
                     _ttsService.stop();
                     _voiceService.cancelListening();
@@ -390,6 +418,15 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
 }
 
   Widget _buildStateContent() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary = isDark ? Colors.white : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? Colors.white70 : AppColors.lightTextSecondary;
+    final cardBg = isDark
+        ? Colors.white.withValues(alpha: 0.05)
+        : AppColors.lightBackground;
+    final cardBorder = isDark ? Colors.white10 : AppColors.lightBorder;
+    final accentCyan = isDark ? AppColors.secondary : const Color(0xFF0891B2);
+
     switch (_state) {
       case VoiceState.listening:
         return Column(
@@ -419,24 +456,32 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
-              'Đang lắng nghe giọng nói của bạn...',
-              style: TextStyle(color: Colors.white70, fontSize: 14),
+            Text(
+              LanguageService().text(
+                'Đang lắng nghe giọng nói của bạn...',
+                'Listening to your voice...',
+              ),
+              style: TextStyle(color: textSecondary, fontSize: 14),
             ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.05),
+                color: cardBg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white10),
+                border: Border.all(color: cardBorder),
               ),
               child: Text(
                 _liveTranscript.isNotEmpty
                     ? '"$_liveTranscript"'
-                    : 'Hãy nói: "Bật nhạc chill", "Phát bài Sơn Tùng"...',
+                    : LanguageService().text(
+                        'Hãy nói: "Bật nhạc chill", "Phát bài Sơn Tùng"...',
+                        'Try saying: "Play chill music", "Play a pop song"...',
+                      ),
                 style: TextStyle(
-                  color: _liveTranscript.isNotEmpty ? Colors.white : Colors.white38,
+                  color: _liveTranscript.isNotEmpty
+                      ? textPrimary
+                      : (isDark ? Colors.white38 : AppColors.lightTextSecondary),
                   fontSize: 15,
                   fontStyle: FontStyle.italic,
                 ),
@@ -449,19 +494,89 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
       case VoiceState.processing:
         return Column(
           children: [
-            const SizedBox(
-              width: 88,
-              height: 88,
-              child: RiveAiDjMascot(
-                isThinking: true,
-                size: 88,
+            ScaleTransition(
+              scale: _pulseAnimation,
+              child: SizedBox(
+                width: 88,
+                height: 88,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 78,
+                      height: 78,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          colors: [AppColors.primary, AppColors.secondary],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primary.withValues(alpha: 0.45),
+                            blurRadius: 22,
+                            spreadRadius: 4,
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.auto_awesome_rounded,
+                        color: Colors.white,
+                        size: 36,
+                      ),
+                    ),
+                    const SizedBox(
+                      width: 88,
+                      height: 88,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors.secondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             Text(
-              'AI đang xử lý yêu cầu: "${_liveTranscript.trim()}"',
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-              textAlign: TextAlign.center,
+              LanguageService().text(
+                'AI DJ đang xử lý yêu cầu...',
+                'AI DJ is processing your request...',
+              ),
+              style: TextStyle(
+                color: accentCyan,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: cardBorder),
+              ),
+              child: Text(
+                '"${_liveTranscript.trim()}"',
+                style: TextStyle(
+                  color: textSecondary,
+                  fontSize: 14,
+                  fontStyle: FontStyle.italic,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                minHeight: 3,
+                backgroundColor: isDark ? Colors.white12 : AppColors.lightBorder,
+                valueColor: AlwaysStoppedAnimation<Color>(accentCyan),
+              ),
             ),
           ],
         );
@@ -491,20 +606,23 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
               ),
             ),
             const SizedBox(height: 16),
-            const Row(
+            Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                RiveAudioVisualizer(
+                const RiveAudioVisualizer(
                   isPlaying: true,
                   barCount: 4,
-                  width: 20,
+                  width: 24,
                   height: 16,
                   color: AppColors.secondary,
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: 8),
                 Text(
-                  'AI DJ đang nói...',
-                  style: TextStyle(
+                  LanguageService().text(
+                    'AI DJ đang nói...',
+                    'AI DJ is speaking...',
+                  ),
+                  style: const TextStyle(
                     color: AppColors.secondary,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -516,7 +634,7 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.15),
+                color: AppColors.primary.withValues(alpha: isDark ? 0.15 : 0.08),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppColors.secondary.withValues(alpha: 0.4)),
               ),
@@ -526,7 +644,7 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                   physics: const BouncingScrollPhysics(),
                   child: Text(
                     _assistantReply,
-                    style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.4),
+                    style: TextStyle(color: textPrimary, fontSize: 15, height: 1.4),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -539,22 +657,32 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                 children: [
                   const Icon(Icons.music_note, color: Colors.greenAccent, size: 18),
                   const SizedBox(width: 6),
-                  Text(
-                    'Sẽ phát ${_actionSongs.length} bài hát sau khi nói xong',
-                    style: const TextStyle(color: Colors.greenAccent, fontSize: 13),
+                  Flexible(
+                    child: Text(
+                      LanguageService().text(
+                        'Sẽ phát ${_actionSongs.length} bài hát sau khi nói xong',
+                        'Will play ${_actionSongs.length} songs after speaking',
+                      ),
+                      style: const TextStyle(color: Colors.greenAccent, fontSize: 13),
+                    ),
                   ),
                 ],
               ),
             ] else if (!_hasPlayAction && _assistantReply.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Row(
+              Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.mic, color: AppColors.secondary, size: 18),
-                  SizedBox(width: 6),
-                  Text(
-                    'Sẽ tự động lắng nghe câu trả lời của bạn',
-                    style: TextStyle(color: AppColors.secondary, fontSize: 13),
+                  const Icon(Icons.mic, color: AppColors.secondary, size: 18),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      LanguageService().text(
+                        'Sẽ tự động lắng nghe câu trả lời của bạn',
+                        'Will automatically listen for your reply',
+                      ),
+                      style: const TextStyle(color: AppColors.secondary, fontSize: 13),
+                    ),
                   ),
                 ],
               ),
@@ -568,20 +696,23 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.15),
+                color: AppColors.primary.withValues(alpha: isDark ? 0.15 : 0.08),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
               ),
               child: Column(
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.auto_awesome, color: AppColors.secondary, size: 20),
-                      SizedBox(width: 8),
+                      Icon(Icons.auto_awesome, color: accentCyan, size: 20),
+                      const SizedBox(width: 8),
                       Text(
-                        'Phản hồi từ AI DJ:',
+                        LanguageService().text(
+                          'Phản hồi từ AI DJ:',
+                          'Response from AI DJ:',
+                        ),
                         style: TextStyle(
-                          color: AppColors.secondary,
+                          color: accentCyan,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -594,7 +725,7 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                       physics: const BouncingScrollPhysics(),
                       child: Text(
                         _assistantReply,
-                        style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.4),
+                        style: TextStyle(color: textPrimary, fontSize: 15, height: 1.4),
                         textAlign: TextAlign.left,
                       ),
                     ),
@@ -610,7 +741,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                   const Icon(Icons.music_note, color: Colors.greenAccent, size: 18),
                   const SizedBox(width: 6),
                   Text(
-                    'Đang phát ${_actionSongs.length} bài hát được gợi ý',
+                    LanguageService().text(
+                      'Đang phát ${_actionSongs.length} bài hát được gợi ý',
+                      'Playing ${_actionSongs.length} recommended songs',
+                    ),
                     style: const TextStyle(color: Colors.greenAccent, fontSize: 13),
                   ),
                 ],
@@ -624,8 +758,14 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                   const SizedBox(width: 6),
                   Text(
                     _state == VoiceState.listening
-                        ? 'Đang lắng nghe câu trả lời của bạn...'
-                        : 'Sẵn sàng nghe câu trả lời của bạn',
+                        ? LanguageService().text(
+                            'Đang lắng nghe câu trả lời của bạn...',
+                            'Listening for your reply...',
+                          )
+                        : LanguageService().text(
+                            'Sẵn sàng nghe câu trả lời của bạn',
+                            'Ready to hear your reply',
+                          ),
                     style: const TextStyle(color: AppColors.secondary, fontSize: 13),
                   ),
                 ],
@@ -647,8 +787,11 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
             Text(
               _errorMessage.isNotEmpty
                   ? _errorMessage
-                  : 'Đã xảy ra lỗi không xác định.',
-              style: const TextStyle(color: Colors.white, fontSize: 14),
+                  : LanguageService().text(
+                      'Đã xảy ra lỗi không xác định.',
+                      'An unknown error occurred.',
+                    ),
+              style: TextStyle(color: textPrimary, fontSize: 14),
               textAlign: TextAlign.center,
             ),
             if (isQuotaError) ...[
@@ -665,9 +808,12 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                child: const Text(
-                  'Nâng cấp Gói PLUS ngay',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                child: Text(
+                  LanguageService().text(
+                    'Nâng cấp Gói PLUS ngay',
+                    'Upgrade to PLUS now',
+                  ),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -680,6 +826,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
   }
 
   Widget _buildActionControls() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cancelTextColor = isDark ? Colors.white70 : AppColors.lightTextSecondary;
+    final cancelBorderColor = isDark ? Colors.white24 : AppColors.lightBorder;
+
     if (_state == VoiceState.listening) {
       return Row(
         children: [
@@ -689,10 +839,13 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                 _voiceService.cancelListening();
                 Navigator.pop(context);
               },
-              icon: const Icon(Icons.close, color: Colors.white70),
-              label: const Text('Hủy', style: TextStyle(color: Colors.white70)),
+              icon: Icon(Icons.close, color: cancelTextColor),
+              label: Text(
+            LanguageService().text('Hủy', 'Cancel'),
+            style: TextStyle(color: cancelTextColor),
+          ),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Colors.white24),
+                side: BorderSide(color: cancelBorderColor),
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
@@ -702,7 +855,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
             child: ElevatedButton.icon(
               onPressed: _stopAndSubmit,
               icon: const Icon(Icons.send, color: Colors.white),
-              label: const Text('Gửi', style: TextStyle(color: Colors.white)),
+              label: Text(
+                LanguageService().text('Gửi', 'Send'),
+                style: const TextStyle(color: Colors.white),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
@@ -723,7 +879,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                 _startVoiceSession();
               },
               icon: const Icon(Icons.mic, color: AppColors.secondary),
-              label: const Text('Nói câu khác', style: TextStyle(color: AppColors.secondary)),
+              label: Text(
+                LanguageService().text('Nói câu khác', 'Speak again'),
+                style: const TextStyle(color: AppColors.secondary),
+              ),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: AppColors.secondary),
                 padding: const EdgeInsets.symmetric(vertical: 14),
@@ -735,7 +894,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
             child: ElevatedButton.icon(
               onPressed: _skipVoiceAndPlay,
               icon: const Icon(Icons.fast_forward_rounded, color: Colors.white),
-              label: const Text('Nghe nhạc ngay', style: TextStyle(color: Colors.white)),
+              label: Text(
+                LanguageService().text('Nghe nhạc ngay', 'Play now'),
+                style: const TextStyle(color: Colors.white),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
@@ -746,13 +908,38 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
       );
     }
 
+    if (_state == VoiceState.processing) {
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () {
+            _voiceService.cancelListening();
+            _ttsService.stop();
+            Navigator.pop(context);
+          },
+          icon: Icon(Icons.close, color: cancelTextColor),
+          label: Text(
+            LanguageService().text('Hủy', 'Cancel'),
+            style: TextStyle(color: cancelTextColor),
+          ),
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(color: cancelBorderColor),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+        ),
+      );
+    }
+
     if (_state == VoiceState.error) {
       return SizedBox(
         width: double.infinity,
         child: ElevatedButton.icon(
           onPressed: _startVoiceSession,
           icon: const Icon(Icons.refresh, color: Colors.white),
-          label: const Text('Thử nói lại', style: TextStyle(color: Colors.white)),
+          label: Text(
+            LanguageService().text('Thử nói lại', 'Try again'),
+            style: const TextStyle(color: Colors.white),
+          ),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -768,7 +955,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
             child: OutlinedButton.icon(
               onPressed: _startVoiceSession,
               icon: const Icon(Icons.mic, color: AppColors.secondary),
-              label: const Text('Nói tiếp', style: TextStyle(color: AppColors.secondary)),
+              label: Text(
+                LanguageService().text('Nói tiếp', 'Continue'),
+                style: const TextStyle(color: AppColors.secondary),
+              ),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: AppColors.secondary),
                 padding: const EdgeInsets.symmetric(vertical: 14),
@@ -783,7 +973,10 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                 backgroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              child: const Text('Đóng', style: TextStyle(color: Colors.white)),
+              child: Text(
+                LanguageService().text('Đóng', 'Close'),
+                style: const TextStyle(color: Colors.white),
+              ),
             ),
           ),
         ],

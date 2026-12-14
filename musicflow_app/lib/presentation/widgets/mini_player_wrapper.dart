@@ -3,6 +3,7 @@ import 'package:musicflow_app/core/audio/ad_manager.dart';
 import 'package:musicflow_app/core/audio/ad_playback_state.dart';
 import 'package:musicflow_app/core/audio/global_audio_state.dart';
 import 'package:musicflow_app/core/services/app_tab_service.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/presentation/screens/premium/premium_screen.dart';
 import 'package:musicflow_app/presentation/widgets/ad_interruption_overlay.dart';
 import 'package:musicflow_app/presentation/widgets/mini_player.dart';
@@ -220,7 +221,10 @@ class _MiniPlayerWrapperState extends State<MiniPlayerWrapper> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Quảng cáo • Còn 0:${adState.remainingSeconds.toString().padLeft(2, '0')}s',
+                    LanguageService().text(
+                      'Quảng cáo • Còn 0:${adState.remainingSeconds.toString().padLeft(2, '0')}s',
+                      'Ad • 0:${adState.remainingSeconds.toString().padLeft(2, '0')}s left',
+                    ),
                     style: const TextStyle(
                       color: Color(0xFFFFB300),
                       fontSize: 11,
@@ -234,9 +238,9 @@ class _MiniPlayerWrapperState extends State<MiniPlayerWrapper> {
               TextButton.icon(
                 onPressed: () => AdManager.instance.skipAd(),
                 icon: const Icon(Icons.skip_next_rounded, size: 18, color: Colors.white),
-                label: const Text(
-                  'Bỏ qua',
-                  style: TextStyle(
+                label: Text(
+                  LanguageService().text('Bỏ qua', 'Skip'),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
@@ -257,7 +261,7 @@ class _MiniPlayerWrapperState extends State<MiniPlayerWrapper> {
                     MaterialPageRoute(builder: (_) => const PremiumScreen()),
                   );
                 },
-                tooltip: 'Nâng cấp tắt quảng cáo',
+                tooltip: LanguageService().text('Nâng cấp tắt quảng cáo', 'Upgrade to remove ads'),
                 icon: const Icon(
                   Icons.workspace_premium_rounded,
                   color: Color(0xFFFFB300),

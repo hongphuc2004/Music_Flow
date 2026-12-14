@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:musicflow_app/main.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/core/utils/app_toast.dart';
 import 'package:musicflow_app/data/services/auth_service.dart';
@@ -100,7 +101,10 @@ class _LoginScreenState extends State<LoginScreen>
     final password = _passwordController.text;
 
     if (email.isEmpty || password.isEmpty) {
-      AppToast.showError(context, 'Vui lòng nhập đầy đủ thông tin');
+      AppToast.showError(
+        context,
+        LanguageService().text('Vui lòng nhập đầy đủ thông tin', 'Please fill in all fields'),
+      );
       return;
     }
 
@@ -109,15 +113,24 @@ class _LoginScreenState extends State<LoginScreen>
       final confirmPassword = _confirmPasswordController.text;
 
       if (name.isEmpty) {
-        AppToast.showError(context, 'Vui lòng nhập họ và tên');
+        AppToast.showError(
+          context,
+          LanguageService().text('Vui lòng nhập họ và tên', 'Please enter your full name'),
+        );
         return;
       }
       if (password.length < 6) {
-        AppToast.showError(context, 'Mật khẩu phải có ít nhất 6 ký tự');
+        AppToast.showError(
+          context,
+          LanguageService().text('Mật khẩu phải có ít nhất 6 ký tự', 'Password must be at least 6 characters'),
+        );
         return;
       }
       if (password != confirmPassword) {
-        AppToast.showError(context, 'Mật khẩu xác nhận không khớp');
+        AppToast.showError(
+          context,
+          LanguageService().text('Mật khẩu xác nhận không khớp', 'Passwords do not match'),
+        );
         return;
       }
 
@@ -132,11 +145,17 @@ class _LoginScreenState extends State<LoginScreen>
 
       if (result.success) {
         setState(() => _isSuccess = true);
-        AppToast.showSuccess(context, 'Đăng ký tài khoản thành công!');
+        AppToast.showSuccess(
+          context,
+          LanguageService().text('Đăng ký tài khoản thành công!', 'Account registered successfully!'),
+        );
         await Future.delayed(const Duration(milliseconds: 600));
         _navigateToHome();
       } else {
-        AppToast.showError(context, result.message ?? 'Đăng ký thất bại');
+        AppToast.showError(
+          context,
+          result.message ?? LanguageService().text('Đăng ký thất bại', 'Registration failed'),
+        );
       }
     } else {
       setState(() => _isLoading = true);
@@ -149,11 +168,17 @@ class _LoginScreenState extends State<LoginScreen>
 
       if (result.success) {
         setState(() => _isSuccess = true);
-        AppToast.showSuccess(context, 'Chào mừng bạn quay trở lại!');
+        AppToast.showSuccess(
+          context,
+          LanguageService().text('Chào mừng bạn quay trở lại!', 'Welcome back!'),
+        );
         await Future.delayed(const Duration(milliseconds: 600));
         _navigateToHome();
       } else {
-        AppToast.showError(context, result.message ?? 'Đăng nhập thất bại');
+        AppToast.showError(
+          context,
+          result.message ?? LanguageService().text('Đăng nhập thất bại', 'Login failed'),
+        );
       }
     }
   }
@@ -168,11 +193,17 @@ class _LoginScreenState extends State<LoginScreen>
 
     if (result.success) {
       setState(() => _isSuccess = true);
-      AppToast.showSuccess(context, 'Đăng nhập Google thành công!');
+      AppToast.showSuccess(
+        context,
+        LanguageService().text('Đăng nhập Google thành công!', 'Google sign-in successful!'),
+      );
       await Future.delayed(const Duration(milliseconds: 600));
       _navigateToHome();
     } else {
-      AppToast.showError(context, result.message ?? 'Đăng nhập Google thất bại');
+      AppToast.showError(
+        context,
+        result.message ?? LanguageService().text('Đăng nhập Google thất bại', 'Google sign-in failed'),
+      );
     }
   }
 
@@ -199,17 +230,20 @@ class _LoginScreenState extends State<LoginScreen>
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF161822),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Quên mật khẩu?',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          LanguageService().text('Quên mật khẩu?', 'Forgot Password?'),
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Nhập email của bạn để nhận liên kết khôi phục mật khẩu:',
-              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+            Text(
+              LanguageService().text(
+                'Nhập email của bạn để nhận liên kết khôi phục mật khẩu:',
+                'Enter your email to receive a password reset link:',
+              ),
+              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -234,22 +268,32 @@ class _LoginScreenState extends State<LoginScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy', style: TextStyle(color: Color(0xFF94A3B8))),
+            child: Text(
+              LanguageService().text('Hủy', 'Cancel'),
+              style: const TextStyle(color: Color(0xFF94A3B8)),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
               AppToast.showSuccess(
-                  context, 'Đã gửi hướng dẫn khôi phục qua email!');
+                context,
+                LanguageService().text(
+                  'Đã gửi hướng dẫn khôi phục qua email!',
+                  'Password reset instructions sent via email!',
+                ),
+              );
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF2563EB),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
             ),
-            child: const Text('Gửi',
-                style: TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(
+              LanguageService().text('Gửi', 'Send'),
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),

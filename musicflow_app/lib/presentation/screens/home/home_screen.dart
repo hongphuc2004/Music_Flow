@@ -19,6 +19,7 @@ import 'package:musicflow_app/presentation/screens/home/home_song_list_section.d
 import 'package:musicflow_app/presentation/screens/home/home_top_section.dart';
 import 'package:musicflow_app/presentation/screens/home/home_topic_section.dart';
 import 'package:musicflow_app/presentation/screens/home/home_new_releases_section.dart';
+import 'package:musicflow_app/presentation/screens/home/home_new_song_releases_section.dart';
 import 'package:musicflow_app/presentation/widgets/ad_banner_widget.dart';
 import 'package:musicflow_app/presentation/widgets/voice_ai_dj_sheet.dart';
 import 'package:musicflow_app/presentation/screens/ai_dj/ai_dj_screen.dart';
@@ -143,17 +144,27 @@ class _HomeScreenState extends State<HomeScreen> {
       final systemPlaylistResult = results[2] as PlaylistResult;
       if (!systemPlaylistResult.success) {
         throw Exception(
-          systemPlaylistResult.message ?? 'Không thể tải playlist hệ thống',
+          systemPlaylistResult.message ??
+              LanguageService().text('Không thể tải playlist hệ thống', 'Could not load system playlists'),
         );
       }
+
+      final rawAlbums = List<AlbumItem>.from(results[4] as List<AlbumItem>)
+        ..sort((a, b) => b.songs.length.compareTo(a.songs.length));
+      final rawMvs = List<MvItem>.from(results[5] as List<MvItem>)
+        ..sort((a, b) {
+          final viewsA = a.youtubeViewCount ?? a.playCount;
+          final viewsB = b.youtubeViewCount ?? b.playCount;
+          return viewsB.compareTo(viewsA);
+        });
 
       setState(() {
         songs = results[0] as List<Song>;
         recommendedSongs = results[1] as List<Song>;
         systemPlaylists = systemPlaylistResult.playlists ?? [];
         topics = results[3] as List<Topic>;
-        officialAlbums = results[4] as List<AlbumItem>;
-        featuredMvs = results[5] as List<MvItem>;
+        officialAlbums = rawAlbums;
+        featuredMvs = rawMvs;
         recentHistory = history;
         isLoading = false;
       });
@@ -166,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     } catch (e) {
       setState(() {
-        errorMessage = 'Đã xảy ra lỗi: $e';
+        errorMessage = LanguageService().text('Đã xảy ra lỗi: $e', 'An error occurred: $e');
         isLoading = false;
       });
     }
@@ -366,7 +377,7 @@ class _HomeScreenState extends State<HomeScreen> {
             CircularProgressIndicator(color: theme.colorScheme.primary),
             const SizedBox(height: 16),
             Text(
-              'Đang tải danh sách bài hát...',
+              LanguageService().text('Đang tải danh sách bài hát...', 'Loading songs...'),
               style: TextStyle(
                 color: HomePalette.textSecondary(context),
                 fontWeight: FontWeight.w600,
@@ -453,8 +464,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   // Recently Played (Nghe gần đây)
                   if (recentHistory.isNotEmpty) ...[
                     HomeSectionHeader(
-                      title: 'Nghe gần đây',
-                      subtitle: 'Tiếp tục thưởng thức các giai điệu yêu thích',
+                      title: LanguageService().text('Nghe gần đây', 'Recently Played'),
+                      subtitle: LanguageService().text('Tiếp tục thưởng thức các giai điệu yêu thích', 'Continue enjoying your favorite melodies'),
                     ),
                     const SizedBox(height: 14),
                     HomeRecommendedList(
@@ -500,10 +511,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   if (filteredP.isNotEmpty) ...[
                     HomeSectionHeader(
-                      title: 'Danh sách phát nổi bật',
-                      subtitle: 'Chọn một tâm trạng phù hợp để bắt đầu nghe',
+                      title: LanguageService().text('Danh sách phát nổi bật', 'Featured Playlists'),
+                      subtitle: LanguageService().text('Chọn một tâm trạng phù hợp để bắt đầu nghe', 'Pick a mood to start listening'),
                       trailing: Text(
-                        '${filteredP.length} danh sách',
+                        LanguageService().text('${filteredP.length} danh sách', '${filteredP.length} playlists'),
                         style: TextStyle(
                           color: HomePalette.textSecondary(context),
                           fontSize: 12,
@@ -520,11 +531,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                   if (recommendedSongs.isNotEmpty) ...[
                     HomeSectionHeader(
-                      title: 'Gợi ý dành cho bạn',
-                      subtitle: 'Những bài hát giúp bạn thăng hoa cảm xúc',
+                      title: LanguageService().text('Gợi ý dành cho bạn', 'Recommended for You'),
+                      subtitle: LanguageService().text('Những bài hát giúp bạn thăng hoa cảm xúc', 'Tracks curated to elevate your mood'),
                       trailing: HomeGhostButton(
                         icon: Icons.refresh,
-                        label: 'Làm mới',
+                        label: LanguageService().text('Làm mới', 'Refresh'),
                         onTap: _refreshRecommendedSongs,
                       ),
                     ),
@@ -540,9 +551,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   // Top 5 Thịnh hành
                   if (trendingList.isNotEmpty) ...[
                     HomeSectionHeader(
-                      title: 'Top 5 Thịnh Hành',
-                      subtitle: 'Những bài hát đang thịnh hành nhất hệ thống',
-                      trailing: HomeCountBadge(label: 'Thịnh hành 🔥'),
+                      title: LanguageService().text('Top 5 Thịnh Hành', 'Top 5 Trending'),
+                      subtitle: LanguageService().text('Những bài hát đang thịnh hành nhất hệ thống', 'Most popular tracks right now'),
+                      trailing: HomeCountBadge(
+                        label: LanguageService().text('Thịnh hành 🔥', 'Trending 🔥'),
+                      ),
                     ),
                     const SizedBox(height: 14),
                     HomeTrendingChart(
@@ -557,8 +570,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   if (_featuredArtists.isNotEmpty) ...[
                     HomeSectionHeader(
-                      title: 'Nghệ sĩ nổi bật',
-                      subtitle: 'Khám phá những gương mặt đang thịnh hành',
+                      title: LanguageService().text('Nghệ sĩ nổi bật', 'Featured Artists'),
+                      subtitle: LanguageService().text('Khám phá những gương mặt đang thịnh hành', 'Discover trending artists'),
                     ),
                     const SizedBox(height: 14),
                     HomeArtistCarousel(
@@ -571,8 +584,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (topics.isNotEmpty) ...[
                     const SizedBox(height: 28),
                     HomeSectionHeader(
-                      title: 'Chủ đề & Thể loại',
-                      subtitle: 'Khám phá âm nhạc theo tâm trạng và phong cách',
+                      title: LanguageService().text('Chủ đề & Thể loại', 'Moods & Genres'),
+                      subtitle: LanguageService().text('Khám phá âm nhạc theo tâm trạng và phong cách', 'Explore music by mood and style'),
                     ),
                     const SizedBox(height: 14),
                     HomeTopicSection(
@@ -582,25 +595,33 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
 
-                  // Album & Tuyển Tập Mới
-                  if (systemPlaylists.isNotEmpty) ...[
+                  // Mới Phát Hành (phong cách Zing MP3)
+                  if (songs.isNotEmpty) ...[
                     const SizedBox(height: 28),
-                    HomeSectionHeader(
-                      title: 'Album & Tuyển Tập Mới',
-                      subtitle: 'Những tuyển tập âm nhạc vừa mới được ra mắt',
-                    ),
-                    const SizedBox(height: 14),
-                    HomeNewReleasesSection(
-                      playlists: systemPlaylists,
-                      onPlaylistTap: _onAlbumTap,
+                    HomeNewSongReleasesSection(
+                      songs: songs,
+                      onSongTap: (song, {queue}) {
+                        if (queue != null &&
+                            queue.isNotEmpty &&
+                            widget.onPlayAll != null) {
+                          final startIdx =
+                              queue.indexWhere((s) => s.id == song.id);
+                          widget.onPlayAll!(
+                            queue,
+                            startIndex: startIdx >= 0 ? startIdx : 0,
+                          );
+                        } else {
+                          _onSongTap(song);
+                        }
+                      },
                     ),
                   ],
 
-                  // Official Albums
+                  // Album Hot
                   if (officialAlbums.isNotEmpty) ...[
                     const SizedBox(height: 28),
                     HomeSectionHeader(
-                      title: LanguageService().tr('albums.title'),
+                      title: 'Album Hot',
                       subtitle: '${officialAlbums.length} ${LanguageService().tr('albums.tracks')}',
                       trailing: TextButton(
                         onPressed: () {
@@ -652,6 +673,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                             width: 142,
                                             height: 142,
                                             fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => Container(
+                                              width: 142,
+                                              height: 142,
+                                              color: HomePalette.card(context),
+                                              child: const Icon(Icons.album_rounded, size: 40),
+                                            ),
                                           )
                                         : Container(
                                             width: 142,
@@ -682,7 +709,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
 
-                  // Featured MVs
+                  // MV Nổi Bật
                   if (featuredMvs.isNotEmpty) ...[
                     const SizedBox(height: 28),
                     HomeSectionHeader(
@@ -763,6 +790,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ],
+
+                  // Album & Tuyển Tập Mới (Playlists)
+                  if (systemPlaylists.isNotEmpty) ...[
+                    const SizedBox(height: 28),
+                    HomeSectionHeader(
+                      title: LanguageService().text('Album & Tuyển Tập Mới', 'New Albums & Collections'),
+                      subtitle: LanguageService().text('Những tuyển tập âm nhạc vừa mới được ra mắt', 'Freshly released music collections'),
+                    ),
+                    const SizedBox(height: 14),
+                    HomeNewReleasesSection(
+                      playlists: systemPlaylists,
+                      onPlaylistTap: _onAlbumTap,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -796,7 +837,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Lỗi kết nối mạng',
+                LanguageService().text('Lỗi kết nối mạng', 'Network connection error'),
                 style: TextStyle(
                   color: HomePalette.textPrimary(context),
                   fontSize: 18,
@@ -817,7 +858,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ElevatedButton.icon(
                 onPressed: fetchData,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Thử lại'),
+                label: Text(LanguageService().text('Thử lại', 'Retry')),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: theme.colorScheme.primary,
                   foregroundColor: isDark ? Colors.black : Colors.white,

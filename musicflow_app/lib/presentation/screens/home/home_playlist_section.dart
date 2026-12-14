@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/playlist_model.dart';
 import 'home_shared.dart';
 
@@ -157,7 +158,7 @@ class _PlaylistCard extends StatelessWidget {
               Text(
                 playlist.description.isNotEmpty
                     ? playlist.description
-                    : 'Bộ sưu tập nhạc tuyệt đỉnh cho bạn.',
+                    : LanguageService().text('Bộ sưu tập nhạc tuyệt đỉnh cho bạn.', 'A curated music collection for you.'),
                 style: TextStyle(
                   color: HomePalette.textSecondary(context),
                   fontSize: 11,

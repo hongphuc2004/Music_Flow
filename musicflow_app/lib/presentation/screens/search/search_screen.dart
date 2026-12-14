@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/services/language_service.dart';
 import '../../widgets/voice_search_sheet.dart';
 import '../../../data/services/song_api_service.dart';
 import '../../../data/services/topic_api_service.dart';
@@ -211,7 +212,7 @@ class _SearchScreenState extends State<SearchScreen> {
       _saveToHistory(query);
     } catch (e) {
       setState(() {
-        _errorMessage = 'Tìm kiếm thất bại';
+        _errorMessage = LanguageService().text('Tìm kiếm thất bại', 'Search failed');
         _isLoading = false;
       });
     }
@@ -305,7 +306,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   fontSize: 15,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Tìm bài hát, nghệ sĩ...',
+                  hintText: LanguageService().text('Tìm bài hát, nghệ sĩ...', 'Search songs, artists...'),
                   hintStyle: TextStyle(
                     color: isDark ? AppColors.darkTextSecondary.withOpacity(0.6) : AppColors.lightTextSecondary.withOpacity(0.6),
                   ),
@@ -336,7 +337,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           Icons.mic_rounded,
                           color: AppColors.primary,
                         ),
-                        tooltip: 'Tìm bằng giọng nói',
+                        tooltip: LanguageService().text('Tìm bằng giọng nói', 'Voice search'),
                         onPressed: _toggleVoiceSearch,
                       ),
                       const SizedBox(width: AppSpacing.xxs),
@@ -378,7 +379,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 });
               },
               child: Text(
-                'Hủy',
+                LanguageService().text('Hủy', 'Cancel'),
                 style: TextStyle(
                   color: isDark ? Colors.white : AppColors.lightTextPrimary,
                   fontWeight: FontWeight.w600,
@@ -426,7 +427,7 @@ class _SearchScreenState extends State<SearchScreen> {
               Icon(Icons.wifi_off_rounded, size: 56, color: theme.disabledColor),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Không tải được danh mục',
+                LanguageService().text('Không tải được danh mục', 'Could not load categories'),
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -443,7 +444,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.smallBorder),
                 ),
-                child: const Text('Thử lại'),
+                child: Text(LanguageService().text('Thử lại', 'Retry')),
               ),
             ],
           ),
@@ -452,15 +453,15 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     if (_topics.isEmpty) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.category_outlined, size: 56, color: Colors.grey),
-            SizedBox(height: AppSpacing.md),
+            const Icon(Icons.category_outlined, size: 56, color: Colors.grey),
+            const SizedBox(height: AppSpacing.md),
             Text(
-              'Chưa có chủ đề nào',
-              style: TextStyle(color: Colors.grey, fontSize: 15),
+              LanguageService().text('Chưa có chủ đề nào', 'No topics available yet'),
+              style: const TextStyle(color: Colors.grey, fontSize: 15),
             ),
           ],
         ),
@@ -473,7 +474,7 @@ class _SearchScreenState extends State<SearchScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
           child: Text(
-            'Vibes & Thể loại',
+            LanguageService().text('Vibes & Thể loại', 'Vibes & Genres'),
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
             ),
@@ -578,7 +579,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     ? null
                     : () => _loadSongsByTopic(_selectedTopic!),
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                child: const Text('Thử lại'),
+                child: Text(LanguageService().text('Thử lại', 'Retry')),
               ),
             ],
           ),
@@ -594,7 +595,10 @@ class _SearchScreenState extends State<SearchScreen> {
             const Icon(Icons.music_off_rounded, size: 56, color: Colors.grey),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Chưa có bài hát trong "${_selectedTopic?.name}"',
+              LanguageService().text(
+                'Chưa có bài hát trong "${_selectedTopic?.name}"',
+                'No songs in "${_selectedTopic?.name}" yet',
+              ),
               style: const TextStyle(color: Colors.grey, fontSize: 15),
             ),
           ],
@@ -655,7 +659,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Tìm kiếm bài hát, nghệ sĩ yêu thích',
+              LanguageService().text('Tìm kiếm bài hát, nghệ sĩ yêu thích', 'Search for your favorite songs and artists'),
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                 fontSize: 15,
@@ -675,13 +679,13 @@ class _SearchScreenState extends State<SearchScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Tìm kiếm gần đây',
+                LanguageService().text('Tìm kiếm gần đây', 'Recent Searches'),
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               TextButton(
                 onPressed: _clearHistory,
                 child: Text(
-                  'Xóa tất cả',
+                  LanguageService().text('Xóa tất cả', 'Clear all'),
                   style: TextStyle(color: isDark ? AppColors.secondary : AppColors.primary),
                 ),
               ),
@@ -742,7 +746,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ElevatedButton(
               onPressed: () => _performSearch(_searchController.text),
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-              child: const Text('Thử lại'),
+              child: Text(LanguageService().text('Thử lại', 'Retry')),
             ),
           ],
         ),
@@ -752,7 +756,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (_searchResults.isEmpty && _artistResults.isEmpty) {
       return Center(
         child: Text(
-          'Không tìm thấy kết quả',
+          LanguageService().text('Không tìm thấy kết quả', 'No results found'),
           style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
         ),
       );
@@ -765,7 +769,7 @@ class _SearchScreenState extends State<SearchScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
             child: Text(
-              'Nghệ sĩ',
+              LanguageService().text('Nghệ sĩ', 'Artists'),
               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
@@ -776,7 +780,7 @@ class _SearchScreenState extends State<SearchScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
             child: Text(
-              'Bài hát',
+              LanguageService().text('Bài hát', 'Songs'),
               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
@@ -817,7 +821,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       ),
       subtitle: Text(
-        'Nghệ sĩ',
+        LanguageService().text('Nghệ sĩ', 'Artist'),
         style: TextStyle(
           color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
           fontSize: 12,

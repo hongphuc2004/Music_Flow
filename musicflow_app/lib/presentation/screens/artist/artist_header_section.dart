@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/data/models/artist_profile_model.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
@@ -153,7 +154,10 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
             avatarUrl: avatar,
             isVerified: verified,
             followersCount: followers,
-            role: 'Hợp tác · $count bài hát',
+            role: LanguageService().text(
+              'Hợp tác · $count bài hát',
+              'Collab · $count songs',
+            ),
             isFollowing: false,
           ),
         );
@@ -175,7 +179,10 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
             avatarUrl: entry.value,
             isVerified: Song.artistVerified[entry.key] ?? false,
             followersCount: Song.artistFollowers[entry.key] ?? 0,
-            role: 'Nghệ sĩ thịnh hành',
+            role: LanguageService().text(
+              'Nghệ sĩ thịnh hành',
+              'Trending artist',
+            ),
             isFollowing: false,
           ),
         );
@@ -281,7 +288,10 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
 
                     // Role / Subtitle
                     Text(
-                      'Nghệ sĩ · MusicFlow',
+                      LanguageService().text(
+                        'Nghệ sĩ · MusicFlow',
+                        'Artist · MusicFlow',
+                      ),
                       style: TextStyle(
                         color: Colors.white.withOpacity(0.52),
                         fontSize: 13,
@@ -580,8 +590,8 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
           isFollowing: widget.isFollowing,
           isLoading: widget.isFollowLoading,
           onTap: widget.onFollow,
-          followingText: 'Đã theo dõi',
-          followText: 'Quan tâm',
+          followingText: LanguageService().text('Đã theo dõi', 'Following'),
+          followText: LanguageService().text('Quan tâm', 'Follow'),
         ),
       ],
     );
@@ -601,16 +611,22 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
           },
           child: _buildStatItem(
             _formatCount(artist.followers),
-            'Followers',
+            LanguageService().text('Người theo dõi', 'Followers'),
             isAnimated: true,
           ),
         ),
         const SizedBox(width: 26),
         // following -> lượt nghe
-        _buildStatItem(_formatCount(artist.monthlyListeners), 'Lượt nghe'),
+        _buildStatItem(
+          _formatCount(artist.monthlyListeners),
+          LanguageService().text('Lượt nghe', 'Listeners'),
+        ),
         const SizedBox(width: 26),
         // post -> số bài hát
-        _buildStatItem(_formatCount(artist.totalSongs), 'Số bài hát'),
+        _buildStatItem(
+          _formatCount(artist.totalSongs),
+          LanguageService().text('Số bài hát', 'Songs'),
+        ),
       ],
     );
   }
@@ -702,16 +718,16 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
               child: InkWell(
                 onTap: widget.onPlayAll,
                 borderRadius: BorderRadius.circular(16),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
-                      SizedBox(width: 6),
+                      const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
+                      const SizedBox(width: 6),
                       Text(
-                        'Phát tất cả',
-                        style: TextStyle(
+                        LanguageService().text('Phát tất cả', 'Play all'),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
@@ -774,7 +790,7 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
           Row(
             children: [
               Text(
-                'Similar people',
+                LanguageService().text('Nghệ sĩ tương tự', 'Similar people'),
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.55),
                   fontSize: 13,
@@ -784,7 +800,7 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
               ),
               const Spacer(),
               Text(
-                'Gợi ý',
+                LanguageService().text('Gợi ý', 'Suggested'),
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.35),
                   fontSize: 11,
@@ -817,7 +833,10 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'Không có nghệ sĩ tương tự khả dụng',
+                LanguageService().text(
+                  'Không có nghệ sĩ tương tự khả dụng',
+                  'No similar artists available',
+                ),
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.35),
                   fontSize: 12,
@@ -998,13 +1017,23 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
           AppToast.showSuccess(
             context,
             suggestion.isFollowing
-                ? 'Đã theo dõi ${suggestion.name}'
-                : 'Đã bỏ theo dõi ${suggestion.name}',
+                ? LanguageService().text(
+                    'Đã theo dõi ${suggestion.name}',
+                    'Followed ${suggestion.name}',
+                  )
+                : LanguageService().text(
+                    'Đã bỏ theo dõi ${suggestion.name}',
+                    'Unfollowed ${suggestion.name}',
+                  ),
           );
         } else {
           AppToast.showError(
             context,
-            res.message ?? 'Không thể cập nhật theo dõi',
+            res.message ??
+                LanguageService().text(
+                  'Không thể cập nhật theo dõi',
+                  'Could not update follow status',
+                ),
           );
         }
       }
@@ -1013,8 +1042,14 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
         AppToast.showSuccess(
           context,
           suggestion.isFollowing
-              ? 'Đã theo dõi ${suggestion.name}'
-              : 'Đã bỏ theo dõi ${suggestion.name}',
+              ? LanguageService().text(
+                  'Đã theo dõi ${suggestion.name}',
+                  'Followed ${suggestion.name}',
+                )
+              : LanguageService().text(
+                  'Đã bỏ theo dõi ${suggestion.name}',
+                  'Unfollowed ${suggestion.name}',
+                ),
         );
       }
     }

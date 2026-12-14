@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/services/artist_api_service.dart';
 
@@ -124,14 +125,17 @@ class _ArtistFollowersSheetState extends State<ArtistFollowersSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Người quan tâm',
+                          LanguageService().text('Người quan tâm', 'Followers'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
                           ),
                         ),
                         Text(
-                          'Khán giả theo dõi ${widget.artistName}',
+                          LanguageService().text(
+                            'Khán giả theo dõi ${widget.artistName}',
+                            'Listeners following ${widget.artistName}',
+                          ),
                           style: TextStyle(
                             fontSize: 12,
                             color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -173,7 +177,10 @@ class _ArtistFollowersSheetState extends State<ArtistFollowersSheet> {
                       color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Tìm người theo dõi...',
+                      hintText: LanguageService().text(
+                        'Tìm người theo dõi...',
+                        'Search followers...',
+                      ),
                       hintStyle: TextStyle(
                         fontSize: 13,
                         color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -222,8 +229,14 @@ class _ArtistFollowersSheetState extends State<ArtistFollowersSheet> {
                                   const SizedBox(height: AppSpacing.sm),
                                   Text(
                                     _searchQuery.isNotEmpty
-                                        ? 'Không tìm thấy người nghe nào'
-                                        : 'Chưa có người nghe nào theo dõi',
+                                        ? LanguageService().text(
+                                            'Không tìm thấy người nghe nào',
+                                            'No listeners found',
+                                          )
+                                        : LanguageService().text(
+                                            'Chưa có người nghe nào theo dõi',
+                                            'No followers yet',
+                                          ),
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       color: isDark
@@ -272,7 +285,12 @@ class _ArtistFollowersSheetState extends State<ArtistFollowersSheet> {
                                       : null,
                                 ),
                                 title: Text(
-                                  follower.name.isNotEmpty ? follower.name : 'Người dùng ẩn danh',
+                                  follower.name.isNotEmpty
+                                      ? follower.name
+                                      : LanguageService().text(
+                                          'Người dùng ẩn danh',
+                                          'Anonymous user',
+                                        ),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w600,
                                     fontSize: 14,
@@ -284,7 +302,10 @@ class _ArtistFollowersSheetState extends State<ArtistFollowersSheet> {
                                           RegExp(r'(?<=..).(?=.*@)'),
                                           '***',
                                         )
-                                      : 'Thính giả MusicFlow',
+                                      : LanguageService().text(
+                                          'Thính giả MusicFlow',
+                                          'MusicFlow Listener',
+                                        ),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: isDark

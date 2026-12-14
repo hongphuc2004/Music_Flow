@@ -22,15 +22,81 @@ import {
   BoltRounded as BoltIcon,
   WavesRounded as WavesIcon,
   CasinoRounded as ShuffleIcon,
+  AlbumRounded as AlbumIcon,
+  MusicVideoRounded as MvIcon,
+  ChevronRightRounded as ChevronRightIcon,
+  VisibilityRounded as ViewIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientPlaylistsApi, clientSongsApi, clientTopicsApi } from '../../services/client.service';
+import {
+  clientAlbumsApi,
+  clientMvsApi,
+  clientPlaylistsApi,
+  clientSongsApi,
+  clientTopicsApi,
+} from '../../services/client.service';
 import { useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
 import ClientAdBannerCard from '../../components/common/ui/client/ClientAdBannerCard';
+import MvPlayerDialog from '../../components/common/ui/client/MvPlayerDialog';
 import { useLanguage } from '../../context/LanguageContext';
 import { getArtistPath } from '../../utils/shareUtil';
 import { getOptimizedImageUrl } from '../../utils/imageUtil';
+
+const VIETNAMESE_CHAR_REGEX =
+  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+const VN_TOPIC_KEYWORDS = ['việt', 'v-pop', 'vpop', 'nhạc trẻ', 'bolero', 'trữ tình', 'rap việt', 'cách mạng', 'quê hương'];
+const INTL_TOPIC_KEYWORDS = ['us-uk', 'âu mỹ', 'k-pop', 'kpop', 'j-pop', 'c-pop', 'hàn quốc', 'quốc tế', 'latin'];
+
+const classifySongRegion = (song) => {
+  const topicNames = Array.isArray(song?.topicIds)
+    ? song.topicIds.map((tp) => String(tp?.name || '').toLowerCase()).join(' ')
+    : '';
+  if (topicNames) {
+    if (VN_TOPIC_KEYWORDS.some((kw) => topicNames.includes(kw))) return 'vietnam';
+    if (INTL_TOPIC_KEYWORDS.some((kw) => topicNames.includes(kw))) return 'international';
+  }
+
+  const artistNames = Array.isArray(song?.artists)
+    ? song.artists.map((a) => a?.name || '').join(' ')
+    : String(song?.artistText || '');
+  const combined = `${song?.title || ''} ${artistNames}`;
+  return VIETNAMESE_CHAR_REGEX.test(combined) ? 'vietnam' : 'international';
+};
+
+const formatReleaseTimeAgo = (dateValue) => {
+  if (!dateValue) return 'Mới phát hành';
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) return 'Mới phát hành';
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfTarget = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diffDays = Math.floor((startOfToday - startOfTarget) / (1000 * 60 * 60 * 24));
+
+  if (diffDays <= 0) return 'Hôm nay';
+  if (diffDays === 1) return 'Hôm qua';
+  if (diffDays < 7) return `${diffDays} ngày trước`;
+  const diffWeeks = Math.floor(diffDays / 7);
+  if (diffWeeks < 4) return `${diffWeeks} tuần trước`;
+  const diffMonths = Math.floor(diffDays / 30);
+  if (diffMonths < 12) return `${diffMonths} tháng trước`;
+  return `${Math.floor(diffDays / 365)} năm trước`;
+};
+
+const getMvThumbnailUrl = (mv) =>
+  mv?.thumbnail ||
+  (mv?.youtubeId ? `https://img.youtube.com/vi/${mv.youtubeId}/hqdefault.jpg` : '');
+
+const getMvViewNumber = (mv) =>
+  Number(mv?.youtubeStats?.viewCount ?? mv?.viewCount ?? mv?.playCount ?? 0);
+
+const formatCompactCount = (value) => {
+  const num = Number(value) || 0;
+  if (num >= 1000000) return `${(num / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (num >= 1000) return `${(num / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(num);
+};
 
 const toSlug = (str) => {
   if (!str) return '';
@@ -90,6 +156,13 @@ function ClientDiscover() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { playSong } = useClientPlayerActions();
   const [songs, setSongs] = useState([]);
+  const [newReleases, setNewReleases] = useState([]);
+  const [releaseRegion, setReleaseRegion] = useState('all'); // 'all' | 'vietnam' | 'international'
+  const [showAllReleases, setShowAllReleases] = useState(false);
+  const [hotAlbums, setHotAlbums] = useState([]);
+  const [playingAlbumId, setPlayingAlbumId] = useState(null);
+  const [featuredMvs, setFeaturedMvs] = useState([]);
+  const [activeMv, setActiveMv] = useState(null);
   const [suggestedSongs, setSuggestedSongs] = useState([]);
   const [trendingSongs, setTrendingSongs] = useState([]);
   const [topics, setTopics] = useState([]);
@@ -154,18 +227,36 @@ function ClientDiscover() {
     try {
       setLoading(true);
       setError('');
-      const [songsRes, topicsRes, playlistsRes, rankingsRes] = await Promise.all([
+      const [songsRes, newReleasesRes, albumsRes, mvsRes, topicsRes, playlistsRes, rankingsRes] = await Promise.all([
         fetchRecommendedSongs(),
+        clientSongsApi.getAllPublic({ page: 1, limit: 36 }).catch(() => ({ data: [] })),
+        clientAlbumsApi.getAll({ page: 1, limit: 12 }).catch(() => ({ data: {} })),
+        clientMvsApi.getAll({ page: 1, limit: 12 }).catch(() => ({ data: {} })),
         clientTopicsApi.getAll(),
         clientPlaylistsApi.getSystem({ limit: 20 }),
         clientSongsApi.getRankings('week', { includeDiscoveryFallback: true }).catch(() => ({ data: {} })),
       ]);
 
       const nextSongs = songsRes;
+      const latestSongs = Array.isArray(newReleasesRes.data) ? newReleasesRes.data : [];
+      const albumsList = Array.isArray(albumsRes.data?.data) ? albumsRes.data.data : [];
+      const mvsList = Array.isArray(mvsRes.data?.data) ? mvsRes.data.data : [];
       const weeklyRankings = rankingsRes.data?.rankings?.some((item) => item.periodPlayCount > 0)
         ? rankingsRes.data.rankings
         : (rankingsRes.data?.discoveryFallback?.songs || []);
+
       setSongs(nextSongs);
+      setNewReleases(latestSongs.length > 0 ? latestSongs : nextSongs);
+      setHotAlbums(
+        [...albumsList]
+          .sort((a, b) => (b.songs?.length || 0) - (a.songs?.length || 0))
+          .slice(0, 6)
+      );
+      setFeaturedMvs(
+        [...mvsList]
+          .sort((a, b) => getMvViewNumber(b) - getMvViewNumber(a))
+          .slice(0, 4)
+      );
       setSuggestedSongs(nextSongs.slice(0, 6));
       setTrendingSongs(weeklyRankings.slice(0, 6));
       setTopics(Array.isArray(topicsRes.data) ? topicsRes.data : []);
@@ -259,6 +350,31 @@ function ClientDiscover() {
       playSong(artistSongs[0], { queue: artistSongs });
     }
   };
+
+  const handlePlayAlbum = async (e, album) => {
+    e.stopPropagation();
+    if (!album?._id) return;
+    try {
+      setPlayingAlbumId(album._id);
+      const res = await clientAlbumsApi.getById(album._id);
+      const albumSongs = Array.isArray(res.data?.data?.songs) ? res.data.data.songs : [];
+      if (albumSongs.length > 0) {
+        playSong(albumSongs[0], { queue: albumSongs });
+      }
+    } catch (err) {
+      console.error('Không thể phát album:', err);
+    } finally {
+      setPlayingAlbumId(null);
+    }
+  };
+
+  const filteredNewReleases = useMemo(() => {
+    const base =
+      releaseRegion === 'all'
+        ? newReleases
+        : newReleases.filter((song) => classifySongRegion(song) === releaseRegion);
+    return base.slice(0, showAllReleases ? 24 : 12);
+  }, [newReleases, releaseRegion, showAllReleases]);
 
   const spotlightSong = top100Cards[0] || songs[0] || null;
 
@@ -632,6 +748,457 @@ function ClientDiscover() {
                 </Stack>
               )}
             </Stack>
+          )}
+
+          {/* ── 1.5. 🆕 MỚI PHÁT HÀNH (PHONG CÁCH ZING MP3) ── */}
+          {(activeCategory === 'all' || activeCategory === 'songs') && newReleases.length > 0 && (
+            <Box>
+              <Typography sx={{ fontWeight: 900, fontSize: 22, letterSpacing: '-0.02em', mb: 1.75 }}>
+                {t('discover.newReleases', 'Mới Phát Hành')}
+              </Typography>
+
+              <Stack
+                direction="row"
+                justifyContent="space-between"
+                alignItems="center"
+                flexWrap="wrap"
+                gap={1.5}
+                sx={{ mb: 2.25 }}
+              >
+                <Stack direction="row" spacing={1.25} alignItems="center">
+                  {[
+                    { id: 'all', label: t('discover.regionAll', 'TẤT CẢ') },
+                    { id: 'vietnam', label: t('discover.regionVietnam', 'VIỆT NAM') },
+                    { id: 'international', label: t('discover.regionInternational', 'QUỐC TẾ') },
+                  ].map((tab) => {
+                    const active = releaseRegion === tab.id;
+                    return (
+                      <Box
+                        key={tab.id}
+                        onClick={() => setReleaseRegion(tab.id)}
+                        sx={{
+                          px: 2.25,
+                          py: 0.6,
+                          borderRadius: '9999px',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          letterSpacing: '0.03em',
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          bgcolor: active ? '#6c63ff' : 'transparent',
+                          color: active ? '#fff' : 'text.secondary',
+                          border: '1px solid',
+                          borderColor: active ? '#6c63ff' : 'divider',
+                          transition: 'all 0.2s ease',
+                          '&:hover': {
+                            borderColor: '#6c63ff',
+                            color: active ? '#fff' : 'text.primary',
+                          },
+                        }}
+                      >
+                        {tab.label}
+                      </Box>
+                    );
+                  })}
+                </Stack>
+
+                <Button
+                  size="small"
+                  endIcon={<ChevronRightIcon sx={{ fontSize: 18 }} />}
+                  onClick={() => setShowAllReleases((prev) => !prev)}
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: 12,
+                    color: 'text.secondary',
+                    textTransform: 'uppercase',
+                    '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
+                  }}
+                >
+                  {showAllReleases ? t('discover.collapse', 'THU GỌN') : t('discover.viewAll', 'TẤT CẢ')}
+                </Button>
+              </Stack>
+
+              {filteredNewReleases.length === 0 ? (
+                <Box
+                  sx={{
+                    py: 4,
+                    px: 2,
+                    textAlign: 'center',
+                    borderRadius: '16px',
+                    border: '1px dashed',
+                    borderColor: 'divider',
+                  }}
+                >
+                  <Typography variant="body2" color="text.secondary" fontWeight={600}>
+                    {t('discover.noReleasesInRegion', 'Chưa có bài hát mới phát hành ở khu vực này.')}
+                  </Typography>
+                </Box>
+              ) : (
+                <Grid container spacing={1.5}>
+                  {filteredNewReleases.map((song) => {
+                    const artistLabel = Array.isArray(song.artists) && song.artists.length > 0
+                      ? song.artists.map((a) => a?.name).filter(Boolean).join(', ')
+                      : (song.artistText || 'Nhiều nghệ sĩ');
+
+                    return (
+                      <Grid size={{ xs: 12, sm: 6, md: 4 }} key={`new-release-${song._id}`}>
+                        <Stack
+                          direction="row"
+                          spacing={1.5}
+                          alignItems="center"
+                          onClick={() => playSong(song, { queue: filteredNewReleases })}
+                          sx={{
+                            p: 1.25,
+                            borderRadius: '10px',
+                            cursor: 'pointer',
+                            transition: 'background-color 0.2s ease',
+                            '&:hover': {
+                              bgcolor: (theme) =>
+                                theme.palette.mode === 'dark'
+                                  ? 'rgba(255, 255, 255, 0.07)'
+                                  : 'rgba(15, 23, 42, 0.05)',
+                              '& .nr-play-overlay': { opacity: 1 },
+                              '& .nr-more-menu': { opacity: 1 },
+                            },
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              position: 'relative',
+                              width: 60,
+                              height: 60,
+                              borderRadius: '8px',
+                              overflow: 'hidden',
+                              flexShrink: 0,
+                              bgcolor: 'action.hover',
+                            }}
+                          >
+                            <Avatar
+                              src={getOptimizedImageUrl(song.imageUrl, 'song_card') || undefined}
+                              alt={song.title}
+                              variant="rounded"
+                              imgProps={{ loading: 'lazy' }}
+                              sx={{
+                                width: '100%',
+                                height: '100%',
+                                borderRadius: '8px',
+                                background: 'linear-gradient(135deg, rgba(108, 99, 255, 0.25), rgba(6, 182, 212, 0.2))',
+                              }}
+                            >
+                              <MusicIcon sx={{ fontSize: 28, color: 'primary.main' }} />
+                            </Avatar>
+                            <Box
+                              className="nr-play-overlay"
+                              sx={{
+                                position: 'absolute',
+                                inset: 0,
+                                bgcolor: 'rgba(0, 0, 0, 0.45)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                opacity: 0,
+                                transition: 'opacity 0.2s ease',
+                              }}
+                            >
+                              <PlayIcon sx={{ color: '#fff', fontSize: 28 }} />
+                            </Box>
+                          </Box>
+
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Typography variant="body2" sx={{ fontWeight: 700, fontSize: 14, lineHeight: 1.3 }} noWrap>
+                              {song.title}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500, display: 'block', mt: 0.2 }} noWrap>
+                              {artistLabel}
+                            </Typography>
+                            <Typography variant="caption" color="text.disabled" sx={{ fontSize: 11.5, display: 'block', mt: 0.2 }}>
+                              {formatReleaseTimeAgo(song.createdAt)}
+                            </Typography>
+                          </Box>
+
+                          <Box
+                            className="nr-more-menu"
+                            onClick={(e) => e.stopPropagation()}
+                            sx={{ opacity: { xs: 1, md: 0 }, transition: 'opacity 0.15s ease' }}
+                          >
+                            <ClientSongMoreMenu song={song} />
+                          </Box>
+                        </Stack>
+                      </Grid>
+                    );
+                  })}
+                </Grid>
+              )}
+            </Box>
+          )}
+
+          {/* ── 1.6. 💿 ALBUM HOT ── */}
+          {(activeCategory === 'all' || activeCategory === 'playlists') && hotAlbums.length > 0 && (
+            <Box>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                <Stack direction="row" spacing={1.25} alignItems="center">
+                  <AlbumIcon sx={{ color: '#6c63ff', fontSize: 24 }} />
+                  <Typography sx={{ fontWeight: 900, fontSize: 22, letterSpacing: '-0.02em' }}>
+                    {t('discover.hotAlbums', 'Album Hot')}
+                  </Typography>
+                </Stack>
+                <Button
+                  size="small"
+                  endIcon={<ChevronRightIcon sx={{ fontSize: 18 }} />}
+                  onClick={() => navigate('/albums')}
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: 12,
+                    color: 'text.secondary',
+                    textTransform: 'uppercase',
+                    '&:hover': { color: 'primary.main', bgcolor: 'transparent' },
+                  }}
+                >
+                  {t('discover.viewAll', 'TẤT CẢ')}
+                </Button>
+              </Stack>
+
+              <Grid container spacing={2.25}>
+                {hotAlbums.map((album) => {
+                  const albumArtists = Array.isArray(album.artists) && album.artists.length > 0
+                    ? album.artists.map((a) => a?.name).filter(Boolean).join(', ')
+                    : t('discover.variousArtists', 'Nhiều nghệ sĩ');
+
+                  return (
+                    <Grid size={{ xs: 6, sm: 4, md: 2 }} key={`hot-album-${album._id}`}>
+                      <Box
+                        onClick={() => navigate(`/albums/${album.slug || album._id}`)}
+                        sx={{
+                          cursor: 'pointer',
+                          minWidth: 0,
+                          '&:hover .album-cover-img': { transform: 'scale(1.06)' },
+                          '&:hover .album-play-fab': { opacity: 1, transform: 'translateY(0)' },
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            position: 'relative',
+                            width: '100%',
+                            aspectRatio: '1 / 1',
+                            borderRadius: '14px',
+                            overflow: 'hidden',
+                            mb: 1.15,
+                            bgcolor: 'action.hover',
+                            border: '1px solid',
+                            borderColor: 'divider',
+                          }}
+                        >
+                          <Avatar
+                            src={album.coverImage || undefined}
+                            alt={album.title}
+                            variant="rounded"
+                            imgProps={{ loading: 'lazy' }}
+                            className="album-cover-img"
+                            sx={{
+                              width: '100%',
+                              height: '100%',
+                              borderRadius: 0,
+                              background: 'linear-gradient(135deg, rgba(108,99,255,0.22), rgba(0,188,212,0.18))',
+                              transition: 'transform 0.35s ease',
+                            }}
+                          >
+                            <AlbumIcon sx={{ fontSize: 44, color: 'primary.main' }} />
+                          </Avatar>
+
+                          <IconButton
+                            aria-label={album.title}
+                            disabled={playingAlbumId === album._id}
+                            onClick={(e) => handlePlayAlbum(e, album)}
+                            className="album-play-fab"
+                            sx={{
+                              position: 'absolute',
+                              right: 10,
+                              bottom: 10,
+                              width: 40,
+                              height: 40,
+                              color: '#fff',
+                              bgcolor: '#6c63ff',
+                              boxShadow: '0 6px 16px rgba(108, 99, 255, 0.5)',
+                              opacity: { xs: 1, md: 0 },
+                              transform: { xs: 'translateY(0)', md: 'translateY(6px)' },
+                              transition: 'all 0.25s ease',
+                              '&:hover': { bgcolor: '#5a52e0' },
+                            }}
+                          >
+                            <PlayIcon sx={{ fontSize: 22 }} />
+                          </IconButton>
+                        </Box>
+
+                        <Typography variant="subtitle2" sx={{ fontWeight: 800, fontSize: 14 }} noWrap title={album.title}>
+                          {album.title}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }} noWrap display="block">
+                          {albumArtists}
+                        </Typography>
+                      </Box>
+                    </Grid>
+                  );
+                })}
+              </Grid>
+            </Box>
+          )}
+
+          {/* ── 1.7. 🎬 MV NỔI BẬT ── */}
+          {activeCategory === 'all' && featuredMvs.length > 0 && (
+            <Box>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                <Stack direction="row" spacing={1.25} alignItems="center">
+                  <MvIcon sx={{ color: '#ec4899', fontSize: 24 }} />
+                  <Typography sx={{ fontWeight: 900, fontSize: 22, letterSpacing: '-0.02em' }}>
+                    {t('discover.featuredMvs', 'MV Nổi Bật')}
+                  </Typography>
+                </Stack>
+              </Stack>
+
+              <Grid container spacing={2.5}>
+                {featuredMvs.map((mv) => {
+                  const primaryArtist = Array.isArray(mv.artists) ? mv.artists[0] : null;
+                  const artistNames = Array.isArray(mv.artists) && mv.artists.length > 0
+                    ? mv.artists.map((a) => a?.name).filter(Boolean).join(', ')
+                    : t('discover.variousArtists', 'Nhiều nghệ sĩ');
+                  const thumbUrl = getMvThumbnailUrl(mv);
+                  const views = getMvViewNumber(mv);
+
+                  return (
+                    <Grid size={{ xs: 12, sm: 6, md: 3 }} key={`featured-mv-${mv._id}`}>
+                      <Box
+                        onClick={() => setActiveMv(mv)}
+                        sx={{
+                          cursor: 'pointer',
+                          minWidth: 0,
+                          '&:hover .mv-thumb-img': { transform: 'scale(1.06)' },
+                          '&:hover .mv-play-overlay': { opacity: 1 },
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            position: 'relative',
+                            width: '100%',
+                            aspectRatio: '16 / 9',
+                            borderRadius: '14px',
+                            overflow: 'hidden',
+                            mb: 1.25,
+                            bgcolor: '#0f172a',
+                            border: '1px solid',
+                            borderColor: 'divider',
+                          }}
+                        >
+                          <Avatar
+                            src={thumbUrl || undefined}
+                            alt={mv.title}
+                            variant="rounded"
+                            imgProps={{ loading: 'lazy' }}
+                            className="mv-thumb-img"
+                            sx={{
+                              width: '100%',
+                              height: '100%',
+                              borderRadius: 0,
+                              background: 'linear-gradient(135deg, rgba(236,72,153,0.2), rgba(108,99,255,0.2))',
+                              transition: 'transform 0.35s ease',
+                            }}
+                          >
+                            <MvIcon sx={{ fontSize: 44, color: 'text.disabled' }} />
+                          </Avatar>
+
+                          <Box
+                            sx={{
+                              position: 'absolute',
+                              top: 10,
+                              left: 10,
+                              px: 1,
+                              py: 0.25,
+                              borderRadius: '6px',
+                              bgcolor: 'rgba(0, 0, 0, 0.68)',
+                              color: '#fff',
+                              fontSize: 11,
+                              fontWeight: 800,
+                              letterSpacing: '0.05em',
+                            }}
+                          >
+                            MV
+                          </Box>
+
+                          {views > 0 && (
+                            <Stack
+                              direction="row"
+                              spacing={0.5}
+                              alignItems="center"
+                              sx={{
+                                position: 'absolute',
+                                right: 10,
+                                bottom: 10,
+                                px: 1,
+                                py: 0.25,
+                                borderRadius: '6px',
+                                bgcolor: 'rgba(0, 0, 0, 0.68)',
+                                color: '#fff',
+                              }}
+                            >
+                              <ViewIcon sx={{ fontSize: 13 }} />
+                              <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                                {formatCompactCount(views)}
+                              </Typography>
+                            </Stack>
+                          )}
+
+                          <Box
+                            className="mv-play-overlay"
+                            sx={{
+                              position: 'absolute',
+                              inset: 0,
+                              bgcolor: 'rgba(0, 0, 0, 0.38)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              opacity: 0,
+                              transition: 'opacity 0.22s ease',
+                            }}
+                          >
+                            <Box
+                              sx={{
+                                width: 48,
+                                height: 48,
+                                borderRadius: '50%',
+                                border: '2px solid rgba(255,255,255,0.9)',
+                                bgcolor: 'rgba(0,0,0,0.45)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: '#fff',
+                              }}
+                            >
+                              <PlayIcon sx={{ fontSize: 28, ml: 0.25 }} />
+                            </Box>
+                          </Box>
+                        </Box>
+
+                        <Stack direction="row" spacing={1.25} alignItems="center">
+                          <Avatar
+                            src={primaryArtist?.avatar || undefined}
+                            sx={{ width: 34, height: 34, flexShrink: 0, bgcolor: 'rgba(236,72,153,0.18)' }}
+                          >
+                            {artistNames.charAt(0).toUpperCase()}
+                          </Avatar>
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 800, fontSize: 14, lineHeight: 1.3 }} noWrap title={mv.title}>
+                              {mv.title}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }} noWrap display="block">
+                              {artistNames}
+                            </Typography>
+                          </Box>
+                        </Stack>
+                      </Box>
+                    </Grid>
+                  );
+                })}
+              </Grid>
+            </Box>
           )}
 
           {/* ── 2. ⚡ MA TRẬN 2 LUỒNG ÂM NHẠC: GỢI Ý & TOP RADAR ── */}
@@ -1135,6 +1702,14 @@ function ClientDiscover() {
           )}
         </Stack>
       )}
+
+      <MvPlayerDialog
+        open={Boolean(activeMv)}
+        mv={activeMv}
+        mvs={featuredMvs}
+        onClose={() => setActiveMv(null)}
+        onSelectMv={setActiveMv}
+      />
     </ClientLayout>
   );
 }

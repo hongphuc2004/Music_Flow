@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/data/models/topic_model.dart';
 import 'package:musicflow_app/data/services/topic_api_service.dart';
@@ -46,7 +47,7 @@ class _HomeTopicSongsScreenState extends State<HomeTopicSongsScreen> {
       });
     } catch (e) {
       setState(() {
-        errorMessage = 'Đã xảy ra lỗi: $e';
+        errorMessage = LanguageService().text('Đã xảy ra lỗi: $e', 'An error occurred: $e');
         isLoading = false;
       });
     }
@@ -140,6 +141,13 @@ class _HomeTopicSongsScreenState extends State<HomeTopicSongsScreen> {
               Image.network(
                 widget.topic.avatar,
                 fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [accentColor, accentColor.withValues(alpha: 0.5)],
+                    ),
+                  ),
+                ),
               )
             else
               Container(
@@ -199,7 +207,10 @@ class _HomeTopicSongsScreenState extends State<HomeTopicSongsScreen> {
                     backgroundColor: HomePalette.primary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   ),
-                  child: const Text('Thử lại', style: TextStyle(color: Colors.white)),
+                  child: Text(
+                    LanguageService().text('Thử lại', 'Retry'),
+                    style: const TextStyle(color: Colors.white),
+                  ),
                 ),
               ],
             ),
@@ -209,16 +220,16 @@ class _HomeTopicSongsScreenState extends State<HomeTopicSongsScreen> {
     }
 
     if (songs.isEmpty) {
-      return const SliverFillRemaining(
+      return SliverFillRemaining(
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.music_off_rounded, size: 64, color: Colors.grey),
-              SizedBox(height: 16),
+              const Icon(Icons.music_off_rounded, size: 64, color: Colors.grey),
+              const SizedBox(height: 16),
               Text(
-                'Không tìm thấy bài hát nào trong chủ đề này',
-                style: TextStyle(color: Colors.grey, fontSize: 15, fontWeight: FontWeight.w600),
+                LanguageService().text('Không tìm thấy bài hát nào trong chủ đề này', 'No songs found in this topic'),
+                style: const TextStyle(color: Colors.grey, fontSize: 15, fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -246,7 +257,7 @@ class _HomeTopicSongsScreenState extends State<HomeTopicSongsScreen> {
       child: Row(
         children: [
           Text(
-            '${songs.length} bài hát',
+            LanguageService().text('${songs.length} bài hát', '${songs.length} songs'),
             style: TextStyle(
               color: HomePalette.textSecondary(context),
               fontSize: 13,
@@ -257,7 +268,7 @@ class _HomeTopicSongsScreenState extends State<HomeTopicSongsScreen> {
           ElevatedButton.icon(
             onPressed: () => _playAll(shuffle: false),
             icon: const Icon(Icons.play_arrow_rounded, size: 18),
-            label: const Text('Phát tất cả'),
+            label: Text(LanguageService().text('Phát tất cả', 'Play All')),
             style: ElevatedButton.styleFrom(
               backgroundColor: HomePalette.primary,
               foregroundColor: Colors.white,

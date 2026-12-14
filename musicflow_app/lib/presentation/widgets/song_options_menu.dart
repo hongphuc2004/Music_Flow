@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:musicflow_app/core/audio/global_audio_state.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/data/models/playlist_model.dart';
 import 'package:musicflow_app/data/services/playlist_api_service.dart';
@@ -123,12 +124,18 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
         Navigator.pop(context);
         AppToast.showSuccess(
           context,
-          result.message ?? (_isFavorite ? 'Đã thêm vào yêu thích' : 'Đã xóa khỏi yêu thích'),
+          result.message ??
+              (_isFavorite
+                  ? LanguageService().text('Đã thêm vào yêu thích', 'Added to favorites')
+                  : LanguageService().text('Đã xóa khỏi yêu thích', 'Removed from favorites')),
         );
       }
     } else {
       if (mounted) {
-        AppToast.showError(context, result.message ?? 'Đã xảy ra lỗi');
+        AppToast.showError(
+          context,
+          result.message ?? LanguageService().text('Đã xảy ra lỗi', 'An error occurred'),
+        );
       }
     }
   }
@@ -292,16 +299,16 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
               if (widget.currentPlaylistId != null)
                 _buildOptionTile(
                   icon: Icons.playlist_remove_rounded,
-                  title: 'Xóa khỏi playlist',
-                  subtitle: 'Gỡ bài hát khỏi playlist hiện tại',
+                  title: LanguageService().text('Xóa khỏi playlist', 'Remove from playlist'),
+                  subtitle: LanguageService().text('Gỡ bài hát khỏi playlist hiện tại', 'Remove song from current playlist'),
                   accentColor: const Color(0xFFF43F5E),
                   onTap: () => _removeFromPlaylist(context),
                 )
               else
                 _buildOptionTile(
                   icon: Icons.playlist_add_rounded,
-                  title: 'Thêm vào playlist',
-                  subtitle: 'Lưu bài hát vào danh sách phát cá nhân',
+                  title: LanguageService().text('Thêm vào playlist', 'Add to playlist'),
+                  subtitle: LanguageService().text('Lưu bài hát vào danh sách phát cá nhân', 'Save song to your personal playlist'),
                   accentColor: const Color(0xFF00BCD4),
                   onTap: () => _showAddToPlaylistDialog(context),
                 ),
@@ -319,8 +326,12 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
                     inactiveColor: Colors.white70,
                   ),
                 ),
-                title: _isFavorite ? 'Bỏ yêu thích' : 'Thêm vào yêu thích',
-                subtitle: _isFavorite ? 'Đã lưu trong mục Yêu thích' : 'Lưu vào bài hát yêu thích',
+                title: _isFavorite
+                    ? LanguageService().text('Bỏ yêu thích', 'Remove from favorites')
+                    : LanguageService().text('Thêm vào yêu thích', 'Add to favorites'),
+                subtitle: _isFavorite
+                    ? LanguageService().text('Đã lưu trong mục Yêu thích', 'Saved in Favorites')
+                    : LanguageService().text('Lưu vào bài hát yêu thích', 'Save to favorite songs'),
                 accentColor: const Color(0xFFFF2D55),
                 onTap: _isCheckingFavorite ? null : _toggleFavorite,
                 showChevron: false,
@@ -328,24 +339,26 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
 
               _buildOptionTile(
                 icon: Icons.queue_music_rounded,
-                title: 'Thêm vào danh sách chờ',
-                subtitle: 'Phát tiếp theo sau danh sách hiện tại',
+                title: LanguageService().text('Thêm vào danh sách chờ', 'Add to queue'),
+                subtitle: LanguageService().text('Phát tiếp theo sau danh sách hiện tại', 'Play next after current queue'),
                 accentColor: const Color(0xFF6C63FF),
                 onTap: _addToQueue,
               ),
 
               _buildOptionTile(
                 icon: Icons.person_rounded,
-                title: 'Xem nghệ sĩ',
-                subtitle: widget.song.artists.isNotEmpty ? widget.song.artists.first : 'Trang thông tin nghệ sĩ',
+                title: LanguageService().text('Xem nghệ sĩ', 'View artist'),
+                subtitle: widget.song.artists.isNotEmpty
+                    ? widget.song.artists.first
+                    : LanguageService().text('Trang thông tin nghệ sĩ', 'Artist profile'),
                 accentColor: const Color(0xFFA855F7),
                 onTap: _openArtistScreen,
               ),
 
               _buildOptionTile(
                 icon: Icons.share_rounded,
-                title: 'Chia sẻ bài hát',
-                subtitle: 'Gửi link hoặc mã QR cho bạn bè',
+                title: LanguageService().text('Chia sẻ bài hát', 'Share song'),
+                subtitle: LanguageService().text('Gửi link hoặc mã QR cho bạn bè', 'Send link or QR code to friends'),
                 accentColor: const Color(0xFF6366F1),
                 onTap: () {
                   Navigator.pop(context);
@@ -359,8 +372,8 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
 
               _buildOptionTile(
                 icon: Icons.info_outline_rounded,
-                title: 'Thông tin bài hát',
-                subtitle: 'Xem chi tiết tên bài, ca sĩ & lời bài hát',
+                title: LanguageService().text('Thông tin bài hát', 'Song info'),
+                subtitle: LanguageService().text('Xem chi tiết tên bài, ca sĩ & lời bài hát', 'View song title, artist & lyrics details'),
                 accentColor: const Color(0xFF06B6D4),
                 onTap: () {
                   final rootContext = Navigator.of(context).context;
@@ -464,14 +477,17 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
     if (result == -1) {
       AppToast.showInfo(
         context,
-        'Bài hát "${widget.song.title}" đã có trong danh sách chờ',
+        LanguageService().text(
+          'Bài hát "${widget.song.title}" đã có trong danh sách chờ',
+          '"${widget.song.title}" is already in the queue',
+        ),
       );
     } else {
       AppToast.showSuccess(
         context,
         hadActiveQueue
-            ? 'Đã thêm vào danh sách phát tiếp theo'
-            : 'Đã bắt đầu phát bài hát',
+            ? LanguageService().text('Đã thêm vào danh sách phát tiếp theo', 'Added to play next')
+            : LanguageService().text('Đã bắt đầu phát bài hát', 'Started playing song'),
       );
     }
   }
@@ -502,13 +518,16 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
       if (result.success) {
         AppToast.showSuccess(
           context,
-          'Đã xóa "${widget.song.title}" khỏi playlist',
+          LanguageService().text(
+            'Đã xóa "${widget.song.title}" khỏi playlist',
+            'Removed "${widget.song.title}" from playlist',
+          ),
         );
         widget.onRemovedFromPlaylist?.call();
       } else {
         AppToast.showError(
           context,
-          result.message ?? 'Xóa thất bại',
+          result.message ?? LanguageService().text('Xóa thất bại', 'Remove failed'),
         );
       }
     }
@@ -527,7 +546,10 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
       if (rootContext.mounted) {
         AppToast.showInfo(
           rootContext,
-          'Vui lòng đăng nhập để sử dụng tính năng này',
+          LanguageService().text(
+            'Vui lòng đăng nhập để sử dụng tính năng này',
+            'Please sign in to use this feature',
+          ),
         );
       }
       return;
@@ -550,8 +572,10 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
     if (!context.mounted) return;
 
     final lyricsStatus = lyricsResult.success
-        ? (lyricsResult.lyrics.trim().isNotEmpty ? 'Có' : 'Chưa có')
-        : 'Không thể kiểm tra';
+        ? (lyricsResult.lyrics.trim().isNotEmpty
+            ? LanguageService().text('Có', 'Available')
+            : LanguageService().text('Chưa có', 'None'))
+        : LanguageService().text('Không thể kiểm tra', 'Unable to check');
 
     showDialog(
       context: context,
@@ -572,9 +596,9 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
               child: const Icon(Icons.info_rounded, color: Color(0xFF06B6D4), size: 20),
             ),
             const SizedBox(width: 10),
-            const Text(
-              'Thông tin bài hát',
-              style: TextStyle(
+            Text(
+              LanguageService().text('Thông tin bài hát', 'Song Info'),
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -586,13 +610,13 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _infoRow('Tên bài hát', widget.song.title),
-            _infoRow('Ca sĩ', widget.song.artists.join(', ')),
-            _infoRow('Lời bài hát', lyricsStatus),
-            _infoRow('Chất lượng', widget.song.qualityDetailedDescription),
+            _infoRow(LanguageService().text('Tên bài hát', 'Title'), widget.song.title),
+            _infoRow(LanguageService().text('Ca sĩ', 'Artist'), widget.song.artists.join(', ')),
+            _infoRow(LanguageService().text('Lời bài hát', 'Lyrics'), lyricsStatus),
+            _infoRow(LanguageService().text('Chất lượng', 'Quality'), widget.song.qualityDetailedDescription),
             if (widget.song.fileSize > 0)
               _infoRow(
-                'Dung lượng',
+                LanguageService().text('Dung lượng', 'File size'),
                 '${(widget.song.fileSize / (1024 * 1024)).toStringAsFixed(1)} MB',
               ),
           ],
@@ -604,9 +628,9 @@ class _SongOptionsSheetState extends State<SongOptionsSheet> {
               foregroundColor: const Color(0xFF9E97FF),
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
             ),
-            child: const Text(
-              'Đóng',
-              style: TextStyle(fontWeight: FontWeight.w600),
+            child: Text(
+              LanguageService().text('Đóng', 'Close'),
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -712,9 +736,9 @@ class _PlaylistSelectionSheetState extends State<_PlaylistSelectionSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Thêm vào playlist',
-                  style: TextStyle(
+                Text(
+                  LanguageService().text('Thêm vào playlist', 'Add to playlist'),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -735,14 +759,14 @@ class _PlaylistSelectionSheetState extends State<_PlaylistSelectionSheet> {
                         ),
                       ],
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.add, color: Colors.white, size: 16),
-                        SizedBox(width: 4),
+                        const Icon(Icons.add, color: Colors.white, size: 16),
+                        const SizedBox(width: 4),
                         Text(
-                          'Tạo mới',
-                          style: TextStyle(
+                          LanguageService().text('Tạo mới', 'New'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -802,7 +826,7 @@ class _PlaylistSelectionSheetState extends State<_PlaylistSelectionSheet> {
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-              child: const Text('Thử lại'),
+              child: Text(LanguageService().text('Thử lại', 'Retry')),
             ),
           ],
         ),
@@ -816,20 +840,23 @@ class _PlaylistSelectionSheetState extends State<_PlaylistSelectionSheet> {
           children: [
             Icon(Icons.queue_music_rounded, color: Colors.white.withOpacity(0.2), size: 64),
             const SizedBox(height: 16),
-            const Text(
-              'Chưa có playlist nào',
-              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+            Text(
+              LanguageService().text('Chưa có playlist nào', 'No playlists yet'),
+              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 6),
             Text(
-              'Tạo playlist mới để thêm bài hát vào bộ sưu tập',
+              LanguageService().text(
+                'Tạo playlist mới để thêm bài hát vào bộ sưu tập',
+                'Create a new playlist to add songs to your collection',
+              ),
               style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13.5),
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(
               onPressed: () => _showCreatePlaylistDialog(context),
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Tạo playlist ngay'),
+              label: Text(LanguageService().text('Tạo playlist ngay', 'Create playlist now')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF6C63FF),
                 foregroundColor: Colors.white,
@@ -894,7 +921,7 @@ class _PlaylistSelectionSheetState extends State<_PlaylistSelectionSheet> {
               ),
             ),
             subtitle: Text(
-              '${playlist.songCount} bài hát',
+              LanguageService().text('${playlist.songCount} bài hát', '${playlist.songCount} songs'),
               style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13),
             ),
             trailing: hasSong
@@ -925,12 +952,15 @@ class _PlaylistSelectionSheetState extends State<_PlaylistSelectionSheet> {
       if (result.success) {
         AppToast.showSuccess(
           context,
-          'Đã thêm vào playlist "${playlist.name}"',
+          LanguageService().text(
+            'Đã thêm vào playlist "${playlist.name}"',
+            'Added to playlist "${playlist.name}"',
+          ),
         );
       } else {
         AppToast.showError(
           context,
-          result.message ?? 'Thêm vào playlist thất bại',
+          result.message ?? LanguageService().text('Thêm vào playlist thất bại', 'Failed to add to playlist'),
         );
       }
     }
@@ -947,16 +977,16 @@ class _PlaylistSelectionSheetState extends State<_PlaylistSelectionSheet> {
           borderRadius: BorderRadius.circular(22),
           side: BorderSide(color: Colors.white.withOpacity(0.12)),
         ),
-        title: const Text(
-          'Tạo playlist mới',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        title: Text(
+          LanguageService().text('Tạo playlist mới', 'Create New Playlist'),
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
         ),
         content: TextField(
           controller: nameController,
           autofocus: true,
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(
-            hintText: 'Nhập tên playlist...',
+            hintText: LanguageService().text('Nhập tên playlist...', 'Enter playlist name...'),
             hintStyle: TextStyle(color: Colors.white.withOpacity(0.35)),
             enabledBorder: UnderlineInputBorder(
               borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
@@ -969,7 +999,10 @@ class _PlaylistSelectionSheetState extends State<_PlaylistSelectionSheet> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: Text('Hủy', style: TextStyle(color: Colors.white.withOpacity(0.6))),
+            child: Text(
+              LanguageService().text('Hủy', 'Cancel'),
+              style: TextStyle(color: Colors.white.withOpacity(0.6)),
+            ),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -991,14 +1024,17 @@ class _PlaylistSelectionSheetState extends State<_PlaylistSelectionSheet> {
                   Navigator.pop(context); // Close playlist selection sheet
                   AppToast.showSuccess(
                     context,
-                    'Đã tạo và thêm vào playlist "${nameController.text.trim()}"',
+                    LanguageService().text(
+                      'Đã tạo và thêm vào playlist "${nameController.text.trim()}"',
+                      'Created and added to playlist "${nameController.text.trim()}"',
+                    ),
                   );
                 }
               } else {
                 if (mounted) {
                   AppToast.showError(
                     context,
-                    result.message ?? 'Tạo playlist thất bại',
+                    result.message ?? LanguageService().text('Tạo playlist thất bại', 'Failed to create playlist'),
                   );
                 }
               }
@@ -1008,7 +1044,7 @@ class _PlaylistSelectionSheetState extends State<_PlaylistSelectionSheet> {
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            child: const Text('Tạo'),
+            child: Text(LanguageService().text('Tạo', 'Create')),
           ),
         ],
       ),

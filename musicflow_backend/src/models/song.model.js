@@ -102,7 +102,7 @@ const songSchema = new mongoose.Schema(
     // Phân biệt admin upload hay user upload
     source: {
       type: String,
-      enum: ["admin", "artist", "user", "jamendo"],
+      enum: ["admin", "artist", "user", "jamendo", "audius"],
       default: "admin",
     },
 

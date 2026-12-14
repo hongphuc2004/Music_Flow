@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/presentation/screens/artist/artist_shared.dart';
 import 'package:musicflow_app/presentation/widgets/song_options_menu.dart';
@@ -15,10 +16,16 @@ class ArtistPopularSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ArtistSectionHeader(
-          title: 'Popular Songs',
-          subtitle: 'Những bài được nghe nhiều nhất của artist này',
+          title: LanguageService().text('Bài hát phổ biến', 'Popular Songs'),
+          subtitle: LanguageService().text(
+            'Những bài được nghe nhiều nhất của artist này',
+            'Most played tracks by this artist',
+          ),
           trailing: Text(
-            '${songs.length} bài',
+            LanguageService().text(
+              '${songs.length} bài',
+              '${songs.length} songs',
+            ),
             style: TextStyle(
               color: Colors.grey[500],
               fontSize: 12,
@@ -45,7 +52,10 @@ class ArtistPopularSection extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Nghệ sĩ này chưa có bài hát công khai',
+                  LanguageService().text(
+                    'Nghệ sĩ này chưa có bài hát công khai',
+                    'This artist has no public songs yet',
+                  ),
                   style: TextStyle(
                     color: Colors.grey[300],
                     fontSize: 14,

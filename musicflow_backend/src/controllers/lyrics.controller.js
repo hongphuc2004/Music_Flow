@@ -78,6 +78,25 @@ exports.unpublishLyrics = async (req, res) => {
 };
 
 /**
+ * POST /api/artist/songs/:id/lyrics/auto-fetch
+ */
+exports.autoFetchLyrics = async (req, res) => {
+  try {
+    const result = await lyricsService.autoFetchLyricsToDraft(
+      req.params.id,
+      req.userId,
+      req.userRole
+    );
+    return res.json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    return handleError(res, error, "Không thể tìm lời bài hát tự động");
+  }
+};
+
+/**
  * POST /api/artist/songs/:id/lyrics/alignment
  */
 exports.triggerAlignment = async (req, res) => {

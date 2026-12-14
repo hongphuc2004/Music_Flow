@@ -6,7 +6,7 @@ import '../utils/slug_util.dart';
 /// - In Debug mode (kDebugMode / cắm USB): Tests local server (192.168.1.148:5001). If reachable -> use Local.
 /// - If local server unreachable (unplugged USB / 4G / out of home) or Release mode -> automatically uses Render Production.
 class ApiConfig {
-  static const String baseUrlDev = "http://192.168.1.148:5001";
+  static const String baseUrlDev = "http://172.16.31.242:5001";
   static const String baseUrlProd = "https://music-flow-30us.onrender.com";
 
   static const String webBaseUrlDev = "http://localhost:5173";

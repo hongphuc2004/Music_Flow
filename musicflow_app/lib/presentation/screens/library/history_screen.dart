@@ -7,6 +7,7 @@ import 'package:musicflow_app/data/services/play_history_service.dart';
 import 'package:musicflow_app/presentation/widgets/song_options_menu.dart';
 import 'package:musicflow_app/presentation/widgets/mini_player_wrapper.dart';
 import 'package:musicflow_app/core/audio/global_audio_state.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 
 class HistoryScreen extends StatefulWidget {
   final List<Song> history;
@@ -72,9 +73,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (minutes >= 60) {
       final hours = minutes ~/ 60;
       final remMinutes = minutes % 60;
-      return '$hours giờ $remMinutes phút';
+      return LanguageService().text('$hours giờ $remMinutes phút', '${hours}h ${remMinutes}m');
     }
-    return '$minutes phút';
+    return LanguageService().text('$minutes phút', '$minutes min');
   }
 
   String _formatDuration(double? seconds) {
@@ -113,7 +114,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Đã xóa "${song.title}" khỏi lịch sử'),
+          content: Text(
+            LanguageService().text(
+              'Đã xóa "${song.title}" khỏi lịch sử',
+              'Removed "${song.title}" from history',
+            ),
+          ),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
         ),
@@ -134,7 +140,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             const Icon(Icons.delete_sweep_rounded, color: Colors.redAccent, size: 24),
             const SizedBox(width: 8),
             Text(
-              'Xóa lịch sử nghe?',
+              LanguageService().text('Xóa lịch sử nghe?', 'Clear listening history?'),
               style: TextStyle(
                 color: isDark ? Colors.white : AppColors.lightTextPrimary,
                 fontWeight: FontWeight.bold,
@@ -144,7 +150,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ],
         ),
         content: Text(
-          'Toàn bộ danh sách các bài hát bạn đã nghe gần đây sẽ được xóa sạch. Hành động này không thể hoàn tác.',
+          LanguageService().text(
+            'Toàn bộ danh sách các bài hát bạn đã nghe gần đây sẽ được xóa sạch. Hành động này không thể hoàn tác.',
+            'All recently played songs will be cleared. This action cannot be undone.',
+          ),
           style: TextStyle(
             color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
             fontSize: 13,
@@ -155,7 +164,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(
-              'Hủy',
+              LanguageService().text('Hủy', 'Cancel'),
               style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
             ),
           ),
@@ -173,14 +182,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
               });
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Đã xóa toàn bộ lịch sử nghe nhạc'),
+                  SnackBar(
+                    content: Text(
+                      LanguageService().text('Đã xóa toàn bộ lịch sử nghe nhạc', 'Cleared all listening history'),
+                    ),
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
               }
             },
-            child: const Text('Xóa sạch', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              LanguageService().text('Xóa sạch', 'Clear all'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -207,7 +221,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            'Lịch sử phát',
+            LanguageService().text('Lịch sử phát', 'Play History'),
             style: theme.textTheme.titleLarge?.copyWith(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -221,7 +235,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   _isSearchVisible ? Icons.search_off_rounded : Icons.search_rounded,
                   color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
                 ),
-                tooltip: 'Tìm bài hát',
+                tooltip: LanguageService().text('Tìm bài hát', 'Search songs'),
                 onPressed: () {
                   setState(() {
                     _isSearchVisible = !_isSearchVisible;
@@ -235,7 +249,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               IconButton(
                 icon: const Icon(Icons.delete_sweep_rounded, color: Colors.redAccent),
                 onPressed: _clearAllHistory,
-                tooltip: 'Xóa toàn bộ lịch sử',
+                tooltip: LanguageService().text('Xóa toàn bộ lịch sử', 'Clear all history'),
               ),
             ],
           ],
@@ -277,7 +291,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.xl),
                 child: Text(
-                  'Không tìm thấy bài hát nào khớp với "$_searchQuery"',
+                  LanguageService().text(
+                    'Không tìm thấy bài hát nào khớp với "$_searchQuery"',
+                    'No songs found matching "$_searchQuery"',
+                  ),
                   style: const TextStyle(color: Colors.white54, fontSize: 14),
                   textAlign: TextAlign.center,
                 ),
@@ -380,14 +397,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       color: AppColors.secondary.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.access_time_filled_rounded, color: AppColors.secondary, size: 12),
-                        SizedBox(width: 4),
+                        const Icon(Icons.access_time_filled_rounded, color: AppColors.secondary, size: 12),
+                        const SizedBox(width: 4),
                         Text(
-                          'GẦN ĐÂY',
-                          style: TextStyle(
+                          LanguageService().text('GẦN ĐÂY', 'RECENTLY'),
+                          style: const TextStyle(
                             color: AppColors.secondary,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
@@ -399,7 +416,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Lịch sử phát nhạc',
+                    LanguageService().text('Lịch sử phát nhạc', 'Listening History'),
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
@@ -416,7 +433,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        '${_history.length} bài đã nghe',
+                        LanguageService().text('${_history.length} bài đã nghe', '${_history.length} played'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -467,7 +484,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           autofocus: true,
           style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary, fontSize: 14),
           decoration: InputDecoration(
-            hintText: 'Tìm kiếm trong lịch sử...',
+            hintText: LanguageService().text('Tìm kiếm trong lịch sử...', 'Search in history...'),
             hintStyle: TextStyle(
               color: isDark ? AppColors.darkTextSecondary.withValues(alpha: 0.6) : AppColors.lightTextSecondary.withValues(alpha: 0.6),
               fontSize: 13,
@@ -535,7 +552,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 size: 20,
               ),
               label: Text(
-                isPlayingHistory ? 'Tạm dừng' : 'Phát lại tất cả',
+                isPlayingHistory
+                    ? LanguageService().text('Tạm dừng', 'Pause')
+                    : LanguageService().text('Phát lại tất cả', 'Play all'),
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
               ),
               style: ElevatedButton.styleFrom(
@@ -561,7 +580,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               onPressed: () => _playAll(shuffle: true),
               icon: const Icon(Icons.shuffle_rounded, size: 18, color: AppColors.secondary),
               label: Text(
-                'Trộn bài',
+                LanguageService().text('Trộn bài', 'Shuffle'),
                 style: TextStyle(
                   color: isDark ? Colors.white : AppColors.lightTextPrimary,
                   fontSize: 13,
@@ -578,7 +597,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           const Spacer(),
 
           Text(
-            '${songs.length} bài',
+            LanguageService().text('${songs.length} bài', '${songs.length} songs'),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -607,12 +626,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.delete_rounded, color: Colors.redAccent, size: 20),
-            SizedBox(width: 6),
-            Text('Xóa khỏi lịch sử', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+            const Icon(Icons.delete_rounded, color: Colors.redAccent, size: 20),
+            const SizedBox(width: 6),
+            Text(
+              LanguageService().text('Xóa khỏi lịch sử', 'Remove from history'),
+              style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12),
+            ),
           ],
         ),
       ),
@@ -711,7 +733,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             children: [
               IconButton(
                 icon: Icon(Icons.close_rounded, size: 18, color: isDark ? Colors.white38 : Colors.black38),
-                tooltip: 'Xóa bài này',
+                tooltip: LanguageService().text('Xóa bài này', 'Remove this song'),
                 onPressed: () => _removeSong(song),
               ),
               SongOptionsMenu(song: song),
@@ -754,7 +776,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              'Lịch sử nghe nhạc trống',
+              LanguageService().text('Lịch sử nghe nhạc trống', 'Listening history is empty'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
@@ -763,7 +785,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Các bài hát bạn thưởng thức sẽ tự động được lưu trữ tại đây để dễ dàng nghe lại bất cứ lúc nào.',
+              LanguageService().text(
+                'Các bài hát bạn thưởng thức sẽ tự động được lưu trữ tại đây để dễ dàng nghe lại bất cứ lúc nào.',
+                'Songs you listen to will be automatically saved here for easy replay anytime.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -775,7 +800,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ElevatedButton.icon(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.play_circle_fill_rounded, size: 20),
-              label: const Text('Bắt đầu nghe nhạc ngay', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: Text(
+                LanguageService().text('Bắt đầu nghe nhạc ngay', 'Start listening now'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,

@@ -30,7 +30,7 @@ const songLyricsSchema = new mongoose.Schema(
     // 🏷️ SYNCHRONIZATION SOURCE METADATA
     syncSource: {
       type: String,
-      enum: ["manual", "lrclib", "ai_alignment", "ai_aligned"],
+      enum: ["manual", "lrclib", "lrc_red", "betterlyrics", "liriqo", "ai_alignment", "ai_aligned"],
       default: "manual",
     },
 

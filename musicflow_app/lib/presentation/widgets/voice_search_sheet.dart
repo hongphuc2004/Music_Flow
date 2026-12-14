@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import '../../core/services/language_service.dart';
 import '../../core/services/voice_assistant_service.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -94,7 +95,10 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
           _isListening = false;
           _friendlyErrorMessage = errorMsg.isNotEmpty
               ? errorMsg
-              : 'Chưa nghe rõ giọng nói. Bạn hãy bấm Micro thử lại nhé!';
+              : LanguageService().text(
+                  'Chưa nghe rõ giọng nói. Bạn hãy bấm Micro thử lại nhé!',
+                  'Could not hear clearly. Please tap the Mic to try again!',
+                );
         });
       },
     );
@@ -102,7 +106,10 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
     if (!success && mounted) {
       setState(() {
         _isListening = false;
-        _friendlyErrorMessage = 'Không thể bật Micro. Vui lòng cấp quyền truy cập Micro trên trình duyệt.';
+        _friendlyErrorMessage = LanguageService().text(
+          'Không thể bật Micro. Vui lòng cấp quyền truy cập Micro trên trình duyệt.',
+          'Could not enable Microphone. Please grant microphone permission.',
+        );
       });
     }
   }
@@ -189,7 +196,10 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
-                      'Tìm kiếm bằng giọng nói',
+                      LanguageService().text(
+                        'Tìm kiếm bằng giọng nói',
+                        'Voice Search',
+                      ),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: isDark
@@ -303,8 +313,13 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
               ),
               child: Text(
                 _isListening
-                    ? 'Đang lắng nghe...'
-                    : (hasError ? 'Chưa nghe rõ' : 'Nhấn vào Micro để nói'),
+                    ? LanguageService().text('Đang lắng nghe...', 'Listening...')
+                    : (hasError
+                        ? LanguageService().text('Chưa nghe rõ', 'Did not catch that')
+                        : LanguageService().text(
+                            'Nhấn vào Micro để nói',
+                            'Tap Mic to speak',
+                          )),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -337,7 +352,10 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
                   : Text(
                       _liveTranscript.isNotEmpty
                           ? '"$_liveTranscript"'
-                          : 'Hãy nói tên bài hát, nghệ sĩ hoặc giai điệu bạn muốn tìm...',
+                          : LanguageService().text(
+                              'Hãy nói tên bài hát, nghệ sĩ hoặc giai điệu bạn muốn tìm...',
+                              'Say a song title, artist, or vibe you want to find...',
+                            ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: _liveTranscript.isNotEmpty ? 17 : 14,
@@ -361,7 +379,7 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
               ElevatedButton.icon(
                 onPressed: _startListening,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Thử lại'),
+                label: Text(LanguageService().text('Thử lại', 'Try again')),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
@@ -379,7 +397,7 @@ class _VoiceSearchSheetState extends State<VoiceSearchSheet>
               TextButton.icon(
                 onPressed: _manualSubmit,
                 icon: const Icon(Icons.search_rounded, size: 18),
-                label: const Text('Tìm kiếm ngay'),
+                label: Text(LanguageService().text('Tìm kiếm ngay', 'Search now')),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.primary,
                   textStyle: const TextStyle(fontWeight: FontWeight.bold),

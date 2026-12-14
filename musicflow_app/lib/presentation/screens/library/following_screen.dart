@@ -8,6 +8,7 @@ import '../../widgets/mini_player_wrapper.dart';
 import '../artist/artist_screen.dart';
 import '../login/login_screen.dart';
 import '../../../core/utils/app_toast.dart';
+import '../../../core/services/language_service.dart';
 
 class FollowingScreen extends StatefulWidget {
   final Function(Song)? onSongTap;
@@ -84,7 +85,11 @@ class _FollowingScreenState extends State<FollowingScreen> {
         setState(() {
           artist.isFollowing = prevStatus;
         });
-        AppToast.show(context, res.message ?? 'Không thể cập nhật theo dõi', type: ToastType.error);
+        AppToast.show(
+          context,
+          res.message ?? LanguageService().text('Không thể cập nhật theo dõi', 'Could not update follow status'),
+          type: ToastType.error,
+        );
       }
       return;
     }
@@ -93,13 +98,13 @@ class _FollowingScreenState extends State<FollowingScreen> {
       if (res.isFollowing == false) {
         AppToast.show(
           context,
-          'Đã bỏ theo dõi ${artist.name}',
+          LanguageService().text('Đã bỏ theo dõi ${artist.name}', 'Unfollowed ${artist.name}'),
           type: ToastType.info,
         );
       } else {
         AppToast.show(
           context,
-          'Đang theo dõi ${artist.name}',
+          LanguageService().text('Đang theo dõi ${artist.name}', 'Following ${artist.name}'),
           type: ToastType.success,
         );
       }
@@ -210,7 +215,7 @@ class _FollowingScreenState extends State<FollowingScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Đang theo dõi',
+                    LanguageService().text('Đang theo dõi', 'Following'),
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w900,
                       fontSize: 20,
@@ -219,7 +224,10 @@ class _FollowingScreenState extends State<FollowingScreen> {
                   ),
                   if (_artists.isNotEmpty)
                     Text(
-                      '${_artists.length} nghệ sĩ trong thư viện của bạn',
+                      LanguageService().text(
+                        '${_artists.length} nghệ sĩ trong thư viện của bạn',
+                        '${_artists.length} artists in your library',
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark
@@ -312,7 +320,7 @@ class _FollowingScreenState extends State<FollowingScreen> {
             color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
           ),
           decoration: InputDecoration(
-            hintText: 'Tìm kiếm theo tên, handle, thông tin...',
+            hintText: LanguageService().text('Tìm kiếm theo tên, handle, thông tin...', 'Search by name, handle, info...'),
             hintStyle: TextStyle(
               fontSize: 13,
               color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -343,9 +351,9 @@ class _FollowingScreenState extends State<FollowingScreen> {
 
   Widget _buildFilterChips(ThemeData theme, bool isDark) {
     final filters = [
-      {'label': 'Tất cả (${_artists.length})', 'icon': Icons.all_inclusive_rounded},
-      {'label': 'Đã xác minh', 'icon': Icons.verified_rounded},
-      {'label': 'Phổ biến nhất', 'icon': Icons.trending_up_rounded},
+      {'label': LanguageService().text('Tất cả (${_artists.length})', 'All (${_artists.length})'), 'icon': Icons.all_inclusive_rounded},
+      {'label': LanguageService().text('Đã xác minh', 'Verified'), 'icon': Icons.verified_rounded},
+      {'label': LanguageService().text('Phổ biến nhất', 'Most Popular'), 'icon': Icons.trending_up_rounded},
     ];
 
     return Container(
@@ -457,12 +465,15 @@ class _FollowingScreenState extends State<FollowingScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Đăng nhập để xem danh sách',
+                LanguageService().text('Đăng nhập để xem danh sách', 'Sign in to view list'),
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Theo dõi những nghệ sĩ bạn yêu thích và nhận thông báo khi có bài hát mới.',
+                LanguageService().text(
+                  'Theo dõi những nghệ sĩ bạn yêu thích và nhận thông báo khi có bài hát mới.',
+                  'Follow your favorite artists and get notified when new songs drop.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -486,7 +497,10 @@ class _FollowingScreenState extends State<FollowingScreen> {
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
                 ),
-                child: const Text('Đăng nhập ngay', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: Text(
+                  LanguageService().text('Đăng nhập ngay', 'Sign in now'),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -534,15 +548,15 @@ class _FollowingScreenState extends State<FollowingScreen> {
                   const SizedBox(height: AppSpacing.md),
                   Text(
                     _searchQuery.isNotEmpty
-                        ? 'Không tìm thấy nghệ sĩ phù hợp'
-                        : 'Bạn chưa theo dõi nghệ sĩ nào',
+                        ? LanguageService().text('Không tìm thấy nghệ sĩ phù hợp', 'No matching artists found')
+                        : LanguageService().text('Bạn chưa theo dõi nghệ sĩ nào', 'You are not following any artists'),
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     _searchQuery.isNotEmpty
-                        ? 'Thử tìm với từ khóa khác hoặc xóa bộ lọc'
-                        : 'Hãy khám phá các tác phẩm và nhấn Theo dõi nghệ sĩ bạn yêu thích!',
+                        ? LanguageService().text('Thử tìm với từ khóa khác hoặc xóa bộ lọc', 'Try another keyword or clear filters')
+                        : LanguageService().text('Hãy khám phá các tác phẩm và nhấn Theo dõi nghệ sĩ bạn yêu thích!', 'Discover tracks and tap Follow on artists you love!'),
                     style: TextStyle(
                       color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                       fontSize: 13,
@@ -775,7 +789,7 @@ class _FollowingScreenState extends State<FollowingScreen> {
                                 const Icon(Icons.music_note_rounded, size: 12, color: AppColors.accentPink),
                                 const SizedBox(width: 3),
                                 Text(
-                                  '${artist.songsCount} bài',
+                                  LanguageService().text('${artist.songsCount} bài', '${artist.songsCount} songs'),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
@@ -866,18 +880,18 @@ class _FollowingScreenState extends State<FollowingScreen> {
                     ),
                   ],
                 )
-              : const Row(
+              : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.add_rounded,
                       size: 15,
                       color: Colors.white,
                     ),
-                    SizedBox(width: 2),
+                    const SizedBox(width: 2),
                     Text(
-                      'Follow',
-                      style: TextStyle(
+                      LanguageService().text('Theo dõi', 'Follow'),
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,

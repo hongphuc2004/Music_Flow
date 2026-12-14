@@ -1,13 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 
 class FileUploader extends StatelessWidget {
   final File? file;
   final String? fileName;
   final int? fileSize;
-  final String title;
-  final String browseText;
-  final String subtitle;
+  final String? title;
+  final String? browseText;
+  final String? subtitle;
   final VoidCallback onTap;
   final VoidCallback? onRemove;
   final bool compact;
@@ -20,9 +21,9 @@ class FileUploader extends StatelessWidget {
     this.file,
     this.fileName,
     this.fileSize,
-    this.title = 'Kéo thả hoặc',
-    this.browseText = 'chọn file',
-    this.subtitle = 'MP3, M4A · tối đa 50 MB',
+    this.title,
+    this.browseText,
+    this.subtitle,
     this.onRemove,
     this.compact = false,
     this.isAudio = true,
@@ -140,8 +141,8 @@ class FileUploader extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           fileSize != null
-                              ? '${_formatSize(fileSize)} · Sẵn sàng'
-                              : 'File đã chọn · Sẵn sàng tải lên',
+                              ? '${_formatSize(fileSize)} · ${LanguageService().text('Sẵn sàng', 'Ready')}'
+                              : LanguageService().text('File đã chọn · Sẵn sàng tải lên', 'File selected · Ready to upload'),
                           style: TextStyle(
                             color: isDark ? Colors.white.withOpacity(0.45) : const Color(0xFF8E8A97),
                             fontSize: 11.5,
@@ -175,7 +176,7 @@ class FileUploader extends StatelessWidget {
                       color: isDark ? Colors.white54 : Colors.black45,
                       splashRadius: 18,
                       onPressed: onRemove,
-                      tooltip: 'Xóa file',
+                      tooltip: LanguageService().text('Xóa file', 'Remove file'),
                     ),
                   ],
                 ],
@@ -268,9 +269,9 @@ class FileUploader extends StatelessWidget {
                     color: isDark ? const Color(0xFFF4F0E8) : const Color(0xFF16151B),
                   ),
                   children: [
-                    TextSpan(text: '$title '),
+                    TextSpan(text: '${title ?? LanguageService().text('Kéo thả hoặc', 'Drag & drop or')} '),
                     TextSpan(
-                      text: browseText,
+                      text: browseText ?? LanguageService().text('chọn file', 'browse file'),
                       style: const TextStyle(
                         color: Color(0xFF6C63FF),
                         decoration: TextDecoration.underline,
@@ -283,7 +284,7 @@ class FileUploader extends StatelessWidget {
 
               // Subtitle
               Text(
-                subtitle,
+                subtitle ?? LanguageService().text('MP3, M4A · tối đa 50 MB', 'MP3, M4A · max 50 MB'),
                 style: TextStyle(
                   fontSize: compact ? 11 : 12,
                   color: isDark ? Colors.white.withOpacity(0.42) : const Color(0xFF8E8A97),

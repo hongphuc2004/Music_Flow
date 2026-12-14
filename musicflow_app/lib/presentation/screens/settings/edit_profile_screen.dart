@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../widgets/music_flow_backdrop.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/config/api_config.dart';
+import '../../../core/services/language_service.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/services/auth_service.dart';
 
@@ -47,7 +48,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       final token = await AuthService.getToken();
       if (token == null || token.isEmpty) {
-        throw Exception('Bạn chưa đăng nhập');
+        throw Exception(LanguageService().text('Bạn chưa đăng nhập', 'You are not logged in'));
       }
 
       final response = await http.get(
@@ -59,7 +60,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
 
       if (response.statusCode != 200) {
-        throw Exception('Không thể tải thông tin cá nhân');
+        throw Exception(LanguageService().text('Không thể tải thông tin cá nhân', 'Unable to load profile'));
       }
 
       final decoded = jsonDecode(response.body);
@@ -68,7 +69,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           : null;
 
       if (userJson is! Map<String, dynamic>) {
-        throw Exception('Dữ liệu người dùng không hợp lệ');
+        throw Exception(LanguageService().text('Dữ liệu người dùng không hợp lệ', 'Invalid user data'));
       }
 
       final user = User.fromJson(userJson);
@@ -80,7 +81,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       } else {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Không thể tải thông tin người dùng')),
+          SnackBar(content: Text(LanguageService().text('Không thể tải thông tin người dùng', 'Unable to load user info'))),
         );
       }
     } finally {
@@ -119,7 +120,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tên hiển thị không được để trống')),
+        SnackBar(content: Text(LanguageService().text('Tên hiển thị không được để trống', 'Display name cannot be empty'))),
       );
       return;
     }
@@ -167,7 +168,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Cập nhật thông tin thành công')),
+            SnackBar(content: Text(LanguageService().text('Cập nhật thông tin thành công', 'Profile updated successfully'))),
           );
           Navigator.pop(context, updatedUser);
           return;
@@ -190,7 +191,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Lỗi kết nối: $e')),
+        SnackBar(content: Text(LanguageService().text('Lỗi kết nối: $e', 'Connection error: $e'))),
       );
     } finally {
       if (mounted) {
@@ -220,7 +221,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         return message;
       }
     }
-    return 'Cập nhật thất bại (HTTP $statusCode)';
+    return LanguageService().text(
+      'Cập nhật thất bại (HTTP $statusCode)',
+      'Update failed (HTTP $statusCode)',
+    );
   }
 
   @override
@@ -243,7 +247,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            'Cập nhật thông tin cá nhân',
+            LanguageService().text('Cập nhật thông tin cá nhân', 'Edit Profile'),
             style: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
           ),
         ),
@@ -266,13 +270,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           const SizedBox(height: 28),
                           _ProfileInputField(
                             controller: _nameController,
-                            label: 'Tên hiển thị',
+                            label: LanguageService().text('Tên hiển thị', 'Display Name'),
                             textInputAction: TextInputAction.next,
                           ),
                           const SizedBox(height: AppSpacing.md),
                           _ProfileInputField(
                             controller: _emailController,
-                            label: 'Địa chỉ Email',
+                            label: LanguageService().text('Địa chỉ Email', 'Email Address'),
                             readOnly: true,
                             keyboardType: TextInputType.emailAddress,
                           ),
@@ -454,7 +458,7 @@ class _AvatarPicker extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'Thay đổi ảnh đại diện',
+          LanguageService().text('Thay đổi ảnh đại diện', 'Change avatar'),
           style: TextStyle(
             color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
             fontSize: 12,
@@ -558,9 +562,9 @@ class _SaveProfileButton extends StatelessWidget {
                   strokeWidth: 2,
                 ),
               )
-            : const Text(
-                'Lưu thay đổi',
-                style: TextStyle(
+            : Text(
+                LanguageService().text('Lưu thay đổi', 'Save Changes'),
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 15,
                   fontWeight: FontWeight.bold,

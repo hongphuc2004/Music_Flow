@@ -1622,10 +1622,17 @@ function ClientGenres() {
                                       {String(idx + 1).padStart(2, '0')}
                                     </Typography>
                                     <Avatar
-                                      src={song.imageUrl}
+                                      src={song.imageUrl || undefined}
                                       variant="rounded"
-                                      sx={{ width: 44, height: 44, borderRadius: '10px' }}
-                                    />
+                                      sx={{
+                                        width: 44,
+                                        height: 44,
+                                        borderRadius: '10px',
+                                        background: 'linear-gradient(135deg, rgba(108, 99, 255, 0.25), rgba(6, 182, 212, 0.2))',
+                                      }}
+                                    >
+                                      <MusicIcon sx={{ fontSize: 22, color: 'primary.main' }} />
+                                    </Avatar>
                                     <Box sx={{ minWidth: 0, flexGrow: 1 }}>
                                       <Stack direction="row" alignItems="center" spacing={0.8} sx={{ minWidth: 0 }}>
                                         <Typography variant="body2" sx={{ fontWeight: 800, color: isCur ? '#00e5ff' : 'inherit', minWidth: 0, flexShrink: 1 }} noWrap>

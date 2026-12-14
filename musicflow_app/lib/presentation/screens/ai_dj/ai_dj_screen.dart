@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/theme/app_theme.dart';
 import '../../../core/config/api_config.dart';
+import '../../../core/services/language_service.dart';
 import '../../../data/models/song_model.dart';
 import '../../../data/services/auth_service.dart';
 import '../../widgets/music_flow_backdrop.dart';
@@ -132,7 +133,10 @@ class _AiDjScreenState extends State<AiDjScreen> {
     if (headers == null) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Yêu cầu đăng nhập để dùng Trợ lý nhạc AI.';
+        _errorMessage = LanguageService().text(
+          'Yêu cầu đăng nhập để dùng Trợ lý nhạc AI.',
+          'Please sign in to use the AI Music Assistant.',
+        );
         _isHistoryLoading = false;
       });
       return;
@@ -166,13 +170,20 @@ class _AiDjScreenState extends State<AiDjScreen> {
         }
       } else {
         setState(() {
-          _errorMessage = data['message'] ?? 'Không thể tải lịch sử AI.';
+          _errorMessage = data['message'] ??
+              LanguageService().text(
+                'Không thể tải lịch sử AI.',
+                'Could not load AI history.',
+              );
           _isHistoryLoading = false;
         });
       }
     } catch (_) {
       setState(() {
-        _errorMessage = 'Lỗi kết nối lịch sử AI.';
+        _errorMessage = LanguageService().text(
+          'Lỗi kết nối lịch sử AI.',
+          'AI history connection error.',
+        );
         _isHistoryLoading = false;
       });
     }
@@ -219,13 +230,20 @@ class _AiDjScreenState extends State<AiDjScreen> {
         _scrollToBottom();
       } else {
         setState(() {
-          _errorMessage = data['message'] ?? 'Lỗi tải cuộc hội thoại.';
+          _errorMessage = data['message'] ??
+              LanguageService().text(
+                'Lỗi tải cuộc hội thoại.',
+                'Error loading conversation.',
+              );
           _isLoading = false;
         });
       }
     } catch (_) {
       setState(() {
-        _errorMessage = 'Lỗi kết nối cuộc hội thoại.';
+        _errorMessage = LanguageService().text(
+          'Lỗi kết nối cuộc hội thoại.',
+          'Conversation connection error.',
+        );
         _isLoading = false;
       });
     }
@@ -236,12 +254,19 @@ class _AiDjScreenState extends State<AiDjScreen> {
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.mediumBorder),
-        title: const Text('Xóa cuộc hội thoại?'),
-        content: const Text('Bạn có chắc chắn muốn xóa cuộc hội thoại này?'),
+        title: Text(
+          LanguageService().text('Xóa cuộc hội thoại?', 'Delete conversation?'),
+        ),
+        content: Text(
+          LanguageService().text(
+            'Bạn có chắc chắn muốn xóa cuộc hội thoại này?',
+            'Are you sure you want to delete this conversation?',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
+            child: Text(LanguageService().text('Hủy', 'Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
@@ -250,7 +275,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: AppRadius.smallBorder),
             ),
-            child: const Text('Xóa'),
+            child: Text(LanguageService().text('Xóa', 'Delete')),
           ),
         ],
       ),
@@ -285,7 +310,12 @@ class _AiDjScreenState extends State<AiDjScreen> {
 
     final headers = await _authHeaders();
     if (headers == null) {
-      setState(() => _errorMessage = 'Yêu cầu đăng nhập để sử dụng.');
+      setState(
+        () => _errorMessage = LanguageService().text(
+          'Yêu cầu đăng nhập để sử dụng.',
+          'Please sign in to continue.',
+        ),
+      );
       return;
     }
 
@@ -358,9 +388,18 @@ class _AiDjScreenState extends State<AiDjScreen> {
         }
         _scrollToBottom();
       } else if (response.statusCode == 401) {
-        setState(() => _errorMessage = 'Yêu cầu đăng nhập để chat với AI.');
+        setState(
+          () => _errorMessage = LanguageService().text(
+            'Yêu cầu đăng nhập để chat với AI.',
+            'Please sign in to chat with AI.',
+          ),
+        );
       } else {
-        final msg = data['message']?.toString() ?? 'Đã xảy ra lỗi khi trợ lý nhạc AI xử lý.';
+        final msg = data['message']?.toString() ??
+            LanguageService().text(
+              'Đã xảy ra lỗi khi trợ lý nhạc AI xử lý.',
+              'An error occurred while AI music assistant was processing.',
+            );
         setState(() {
           _errorMessage = msg;
         });
@@ -370,7 +409,10 @@ class _AiDjScreenState extends State<AiDjScreen> {
       }
     } catch (_) {
       setState(() {
-        _errorMessage = 'Lỗi kết nối. Vui lòng thử lại sau.';
+        _errorMessage = LanguageService().text(
+          'Lỗi kết nối. Vui lòng thử lại sau.',
+          'Connection error. Please try again later.',
+        );
       });
     } finally {
       if (mounted) {
@@ -415,10 +457,13 @@ class _AiDjScreenState extends State<AiDjScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Hết lượt dùng AI DJ hôm nay',
+            Text(
+              LanguageService().text(
+                'Hết lượt dùng AI DJ hôm nay',
+                'Daily AI DJ limit reached',
+              ),
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 18.5,
                 fontWeight: FontWeight.w800,
@@ -428,7 +473,10 @@ class _AiDjScreenState extends State<AiDjScreen> {
             Text(
               message.isNotEmpty
                   ? message
-                  : '🤖 Bạn đã sử dụng hết lượt AI hôm nay. Nâng cấp Gói PLUS để có thêm lượt sử dụng AI.',
+                  : LanguageService().text(
+                      '🤖 Bạn đã sử dụng hết lượt AI hôm nay. Nâng cấp Gói PLUS để có thêm lượt sử dụng AI.',
+                      '🤖 You have used all your AI turns today. Upgrade to PLUS for more AI usage.',
+                    ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white.withOpacity(0.7),
@@ -453,9 +501,12 @@ class _AiDjScreenState extends State<AiDjScreen> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                child: const Text(
-                  'Nâng cấp Gói PLUS (20.000đ/tháng)',
-                  style: TextStyle(
+                child: Text(
+                  LanguageService().text(
+                    'Nâng cấp Gói PLUS (20.000đ/tháng)',
+                    'Upgrade to PLUS (20,000đ/month)',
+                  ),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
@@ -467,7 +518,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: Text(
-                'Để sau',
+                LanguageService().text('Để sau', 'Later'),
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.5),
                   fontWeight: FontWeight.w600,
@@ -538,7 +589,12 @@ class _AiDjScreenState extends State<AiDjScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Yêu cầu mở: $route'),
+          content: Text(
+            LanguageService().text(
+              'Yêu cầu mở: $route',
+              'Opening: $route',
+            ),
+          ),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -644,7 +700,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
           if (index == 0) {
             return ActionChip(
               avatar: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
-              label: const Text('Mới'),
+              label: Text(LanguageService().text('Mới', 'New')),
               onPressed: _startNewConversation,
               backgroundColor: AppColors.primary,
               labelStyle: const TextStyle(
@@ -736,7 +792,10 @@ class _AiDjScreenState extends State<AiDjScreen> {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Tôi có thể giúp bạn tìm nhạc theo tâm trạng, thiết kế playlist cá nhân hoá và điều hướng ứng dụng.',
+                  LanguageService().text(
+                    'Tôi có thể giúp bạn tìm nhạc theo tâm trạng, thiết kế playlist cá nhân hoá và điều hướng ứng dụng.',
+                    'I can help you find music by mood, design personalized playlists, and navigate the app.',
+                  ),
                   style: TextStyle(
                     color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                     fontSize: 13,
@@ -995,7 +1054,10 @@ class _AiDjScreenState extends State<AiDjScreen> {
                           enabled: !_isLoading,
                           style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary, fontSize: 14),
                           decoration: InputDecoration(
-                            hintText: 'Nhập tin nhắn hoặc yêu cầu phát nhạc...',
+                            hintText: LanguageService().text(
+                              'Nhập tin nhắn hoặc yêu cầu phát nhạc...',
+                              'Type a message or request music...',
+                            ),
                             hintStyle: TextStyle(
                               color: isDark ? AppColors.darkTextSecondary.withValues(alpha: 0.6) : AppColors.lightTextSecondary.withValues(alpha: 0.6),
                             ),
@@ -1029,7 +1091,10 @@ class _AiDjScreenState extends State<AiDjScreen> {
                                     Icons.mic_rounded,
                                     color: Color(0xFF38BDF8),
                                   ),
-                                  tooltip: 'Trợ lý giọng nói AI',
+                                  tooltip: LanguageService().text(
+                                    'Trợ lý giọng nói AI',
+                                    'AI Voice Assistant',
+                                  ),
                                   onPressed: _isLoading ? null : _openVoiceAiDjModal,
                                 ),
 

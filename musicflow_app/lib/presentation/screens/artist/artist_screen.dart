@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/music_flow_backdrop.dart';
 import '../../../core/theme/app_theme.dart';
 import 'package:musicflow_app/core/audio/global_audio_state.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/core/utils/app_toast.dart';
 import 'package:musicflow_app/data/models/artist_profile_model.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
@@ -130,7 +131,10 @@ class _ArtistScreenState extends State<ArtistScreen> {
       if (!mounted) return;
       AppToast.showInfo(
         context,
-        'Vui lòng đăng nhập để theo dõi nghệ sĩ',
+        LanguageService().text(
+          'Vui lòng đăng nhập để theo dõi nghệ sĩ',
+          'Please sign in to follow this artist',
+        ),
       );
       return;
     }
@@ -158,13 +162,23 @@ class _ArtistScreenState extends State<ArtistScreen> {
         context,
         result.message ??
             (_isFollowing
-                ? 'Đã theo dõi ${artist.name}'
-                : 'Đã bỏ theo dõi ${artist.name}'),
+                ? LanguageService().text(
+                    'Đã theo dõi ${artist.name}',
+                    'Followed ${artist.name}',
+                  )
+                : LanguageService().text(
+                    'Đã bỏ theo dõi ${artist.name}',
+                    'Unfollowed ${artist.name}',
+                  )),
       );
     } else {
       AppToast.showError(
         context,
-        result.message ?? 'Không thể cập nhật theo dõi',
+        result.message ??
+            LanguageService().text(
+              'Không thể cập nhật theo dõi',
+              'Could not update follow status',
+            ),
       );
     }
   }
@@ -238,15 +252,18 @@ class _ArtistScreenState extends State<ArtistScreen> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircularProgressIndicator(color: AppColors.primary),
-            SizedBox(height: 14),
+            const CircularProgressIndicator(color: AppColors.primary),
+            const SizedBox(height: 14),
             Text(
-              'Đang tải không gian nghệ sĩ...',
-              style: TextStyle(color: Colors.white70),
+              LanguageService().text(
+                'Đang tải không gian nghệ sĩ...',
+                'Loading artist space...',
+              ),
+              style: const TextStyle(color: Colors.white70),
             ),
           ],
         ),
@@ -273,9 +290,12 @@ class _ArtistScreenState extends State<ArtistScreen> {
                   color: Colors.white54,
                 ),
                 const SizedBox(height: 14),
-                const Text(
-                  'Không tìm thấy nghệ sĩ',
-                  style: TextStyle(
+                Text(
+                  LanguageService().text(
+                    'Không tìm thấy nghệ sĩ',
+                    'Artist not found',
+                  ),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -284,7 +304,10 @@ class _ArtistScreenState extends State<ArtistScreen> {
                 const SizedBox(height: 10),
                 Text(
                   _errorMessage ??
-                      'Nghệ sĩ này hiện chưa có dữ liệu để hiển thị.',
+                      LanguageService().text(
+                        'Nghệ sĩ này hiện chưa có dữ liệu để hiển thị.',
+                        'This artist has no data to display yet.',
+                      ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white70,
@@ -296,7 +319,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
                 ElevatedButton.icon(
                   onPressed: _loadArtist,
                   icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Thử lại'),
+                  label: Text(LanguageService().text('Thử lại', 'Retry')),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,

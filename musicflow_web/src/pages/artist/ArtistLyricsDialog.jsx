@@ -41,6 +41,7 @@ import {
   AutoAwesomeRounded as AiIcon,
   RefreshRounded as RefreshIcon,
   DeleteOutlineRounded as DeleteIcon,
+  CloudDownloadRounded as AutoFetchIcon,
 } from '@mui/icons-material';
 import { artistApi } from '../../services/artist.service';
 import { parseLyrics, findActiveLyricIndex, findActiveWordIndex } from '../../utils/lyrics';
@@ -183,6 +184,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
   // AI Audio Transcription State Machine
   const [_transcriptionState, setTranscriptionState] = useState('IDLE'); // 'IDLE' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED'
   const [confirmOverwriteOpen, setConfirmOverwriteOpen] = useState(false);
+  const [confirmOverwriteMode, setConfirmOverwriteMode] = useState('transcribe'); // 'transcribe' | 'autofetch'
   const [transcriptionProgress, setTranscriptionProgress] = useState({ percent: 0, message: '' });
   const transcribePollingRef = useRef(null);
 
@@ -456,10 +458,86 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
   // 🎙️ Auto-Transcription: Handle user click on "Nhận diện lời từ audio"
   const handleStartTranscriptionClick = () => {
     if (plainText && plainText.trim().length > 0) {
+      setConfirmOverwriteMode('transcribe');
       setConfirmOverwriteOpen(true);
       return;
     }
     executeTranscription();
+  };
+
+  // 🌐 Auto-Fetch Lyrics (BetterLyrics / lrc.red -> fallback LiriQo) into Draft
+  const handleAutoFetchClick = () => {
+    if ((plainText && plainText.trim().length > 0) || (lrcText && lrcText.trim().length > 0)) {
+      setConfirmOverwriteMode('autofetch');
+      setConfirmOverwriteOpen(true);
+      return;
+    }
+    executeAutoFetch();
+  };
+
+  const executeAutoFetch = async () => {
+    setConfirmOverwriteOpen(false);
+    if (!song?._id) return;
+    try {
+      setActionLoading('autofetch');
+      const res = await artistApi.autoFetchLyrics(song._id);
+      const payload = res.data;
+
+      if (!payload?.found || !payload?.data) {
+        showToast({
+          severity: 'warning',
+          title: t('artistPortal.lyricsDialog.autoFetchNotFoundTitle', 'Không tìm thấy lời tự động'),
+          message:
+            payload?.message ||
+            t(
+              'artistPortal.lyricsDialog.autoFetchNotFoundMessage',
+              'Không tìm thấy lời bài hát trên lrc.red hoặc LiriQo. Bạn có thể nhập tay hoặc dùng AI nhận diện.'
+            ),
+        });
+        return;
+      }
+
+      const draft = payload.data;
+      setPlainText(draft.plainLyrics || '');
+      setLrcText(draft.lrcData || '');
+      setLyricsData((prev) => ({
+        ...(prev || {}),
+        ...draft,
+      }));
+      setTabIndex(draft.lyricsType === 'synced' ? 1 : 0);
+
+      if (payload.durationWarning) {
+        showToast({
+          severity: 'warning',
+          title: t('artistPortal.lyricsDialog.autoFetchDurationWarningTitle', 'Đã tải vào bản nháp (Cần kiểm tra nhịp)'),
+          message: payload.durationWarning,
+        });
+      } else {
+        const sourceLabel = payload.providerName || payload.source || 'external';
+        showToast({
+          severity: 'success',
+          title: t('artistPortal.lyricsDialog.autoFetchSuccessTitle', 'Đã tải lời vào bản nháp'),
+          message: t('artistPortal.lyricsDialog.autoFetchSuccessMessage', {
+            defaultValue: 'Đã lấy lời ({{level}}) từ {{source}}. Hãy nghe thử và bấm Xuất Bản khi sẵn sàng.',
+            level: payload.syncLevel || draft.lyricsType,
+            source: sourceLabel,
+          }),
+        });
+      }
+    } catch (err) {
+      console.error('[LyricsAutoFetch] Error fetching lyrics:', err);
+      const msg =
+        err.response?.data?.message ||
+        err.message ||
+        t('artistPortal.lyricsDialog.autoFetchErrorMessage', 'Không thể tìm lời bài hát tự động.');
+      showToast({
+        severity: 'error',
+        title: t('artistPortal.lyricsDialog.autoFetchErrorTitle', 'Lỗi tìm lời tự động'),
+        message: msg,
+      });
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   const executeTranscription = async (options = {}) => {
@@ -1178,7 +1256,41 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                     <Tab icon={<SyncedIcon sx={{ fontSize: 18 }} />} iconPosition="start" label={t('artistPortal.lyricsDialog.tabSynced', 'Lời Đồng Bộ (LRC Synced)')} />
                   </Tabs>
 
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', gap: 1 }}>
+                    {/* 🌐 Auto-Fetch Lyrics from lrc.red / LiriQo into Draft */}
+                    <Tooltip
+                      title={t(
+                        'artistPortal.lyricsDialog.tooltipAutoFetch',
+                        'Tìm lời từ lrc.red (ưu tiên) hoặc LiriQo và điền vào bản nháp'
+                      )}
+                    >
+                      <span>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          startIcon={
+                            actionLoading === 'autofetch' ? (
+                              <CircularProgress size={15} color="inherit" />
+                            ) : (
+                              <AutoFetchIcon sx={{ fontSize: 16 }} />
+                            )
+                          }
+                          onClick={handleAutoFetchClick}
+                          disabled={Boolean(actionLoading) || alignmentState === 'PROCESSING'}
+                          sx={{
+                            borderRadius: 2,
+                            textTransform: 'none',
+                            fontWeight: 750,
+                            fontSize: 12,
+                          }}
+                        >
+                          {actionLoading === 'autofetch'
+                            ? t('artistPortal.lyricsDialog.autoFetching', 'Đang tìm lời...')
+                            : t('artistPortal.lyricsDialog.autoFetchBtn', 'Tìm lời tự động')}
+                        </Button>
+                      </span>
+                    </Tooltip>
+
                     {/* 🎙️ Auto-Transcription Action Button (Plain Tab only) */}
                     {tabIndex === 0 && (
                       <Button
@@ -1787,11 +1899,21 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
         }}
       >
         <DialogTitle sx={{ fontWeight: 800, fontSize: 16 }}>
-          {t('artistPortal.lyricsDialog.confirmOverwriteTitle', 'Xác nhận nhận diện lời từ audio')}
+          {confirmOverwriteMode === 'autofetch'
+            ? t('artistPortal.lyricsDialog.confirmAutoFetchTitle', 'Xác nhận ghi đè bản nháp')
+            : t('artistPortal.lyricsDialog.confirmOverwriteTitle', 'Xác nhận nhận diện lời từ audio')}
         </DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-            {t('artistPortal.lyricsDialog.confirmOverwriteBody', 'Nội dung lời bài hát hiện tại trong ô nhập liệu sẽ được thay thế bằng kết quả AI nhận diện từ tệp âm thanh gốc. Bạn có chắc chắn muốn tiếp tục?')}
+            {confirmOverwriteMode === 'autofetch'
+              ? t(
+                  'artistPortal.lyricsDialog.confirmAutoFetchBody',
+                  'Nội dung lời bài hát hiện tại trong bản nháp sẽ được thay thế bằng kết quả tìm được từ lrc.red / LiriQo (nếu tìm thấy). Bạn có chắc chắn muốn tiếp tục?'
+                )
+              : t(
+                  'artistPortal.lyricsDialog.confirmOverwriteBody',
+                  'Nội dung lời bài hát hiện tại trong ô nhập liệu sẽ được thay thế bằng kết quả AI nhận diện từ tệp âm thanh gốc. Bạn có chắc chắn muốn tiếp tục?'
+                )}
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -1804,7 +1926,11 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
           </Button>
           <Button
             variant="contained"
-            onClick={() => executeTranscription({ force: true })}
+            onClick={() =>
+              confirmOverwriteMode === 'autofetch'
+                ? executeAutoFetch()
+                : executeTranscription({ force: true })
+            }
             sx={{
               textTransform: 'none',
               fontWeight: 800,
@@ -1812,7 +1938,9 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
               '&:hover': { bgcolor: '#534bae' },
             }}
           >
-            {t('artistPortal.lyricsDialog.confirmOverwriteBtn', 'Tiếp tục nhận diện')}
+            {confirmOverwriteMode === 'autofetch'
+              ? t('artistPortal.lyricsDialog.confirmAutoFetchBtn', 'Tiếp tục tìm lời')
+              : t('artistPortal.lyricsDialog.confirmOverwriteBtn', 'Tiếp tục nhận diện')}
           </Button>
         </DialogActions>
       </Dialog>

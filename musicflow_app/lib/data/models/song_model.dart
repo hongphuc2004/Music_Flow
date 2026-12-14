@@ -16,6 +16,7 @@ class Song {
   final bool hasHighQualitySource;
   final int fileSize;
   final bool isPremium;
+  final DateTime? createdAt;
 
   // Global cache of artist metadata to avoid circular dependencies
   static final Map<String, String> artistAvatars = {};
@@ -40,6 +41,7 @@ class Song {
     this.hasHighQualitySource = false,
     this.fileSize = 0,
     this.isPremium = false,
+    this.createdAt,
   });
 
   /// Có phải là bài hát chất lượng cao (320kbps trở lên hoặc lossless)
@@ -181,6 +183,9 @@ class Song {
       hasHighQualitySource: hasHighQualitySource,
       fileSize: fileSize,
       isPremium: json['isPremium'] == true,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString())
+          : null,
     );
   }
 
@@ -205,6 +210,7 @@ class Song {
       },
       'fileSize': fileSize,
       'isPremium': isPremium,
+      if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
     };
   }
 

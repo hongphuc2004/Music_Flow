@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:musicflow_app/core/config/api_client.dart';
 import 'package:musicflow_app/core/config/api_config.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/core/utils/app_toast.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 
@@ -30,10 +31,14 @@ class _SongShareSheetState extends State<SongShareSheet> with SingleTickerProvid
   bool _copied = false;
 
   String get _artistName =>
-      widget.song.artists.isNotEmpty ? widget.song.artists.first : 'Nghệ sĩ';
+      widget.song.artists.isNotEmpty
+          ? widget.song.artists.first
+          : LanguageService().text('Nghệ sĩ', 'Artist');
 
-  String get _shareText =>
-      '🎵 Nghe "${widget.song.title}" của $_artistName trên MusicFlow ngay!';
+  String get _shareText => LanguageService().text(
+        '🎵 Nghe "${widget.song.title}" của $_artistName trên MusicFlow ngay!',
+        '🎵 Listen to "${widget.song.title}" by $_artistName on MusicFlow now!',
+      );
 
   String _getShareUrl(String platform, {String source = 'social'}) {
     return ApiConfig.songShareUrl(
@@ -86,7 +91,10 @@ class _SongShareSheetState extends State<SongShareSheet> with SingleTickerProvid
 
     AppToast.showSuccess(
       context,
-      'Đã sao chép liên kết bài hát vào bộ nhớ tạm!',
+      LanguageService().text(
+        'Đã sao chép liên kết bài hát vào bộ nhớ tạm!',
+        'Song link copied to clipboard!',
+      ),
     );
 
     Future.delayed(const Duration(seconds: 2), () {
@@ -191,9 +199,9 @@ class _SongShareSheetState extends State<SongShareSheet> with SingleTickerProvid
                 child: const Icon(Icons.share_rounded, color: Colors.white, size: 18),
               ),
               const SizedBox(width: 10),
-              const Text(
-                'Chia sẻ bài hát',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
+              Text(
+                LanguageService().text('Chia sẻ bài hát', 'Share Song'),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
               ),
               const Spacer(),
               IconButton(
@@ -228,15 +236,15 @@ class _SongShareSheetState extends State<SongShareSheet> with SingleTickerProvid
               labelColor: Colors.white,
               unselectedLabelColor: Colors.white60,
               labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
-              tabs: const [
+              tabs: [
                 Tab(
                   iconMargin: EdgeInsets.zero,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.share_outlined, size: 15),
-                      SizedBox(width: 6),
-                      Text('Mạng xã hội & Link'),
+                      const Icon(Icons.share_outlined, size: 15),
+                      const SizedBox(width: 6),
+                      Text(LanguageService().text('Mạng xã hội & Link', 'Social & Link')),
                     ],
                   ),
                 ),
@@ -245,9 +253,9 @@ class _SongShareSheetState extends State<SongShareSheet> with SingleTickerProvid
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.qr_code_rounded, size: 15),
-                      SizedBox(width: 6),
-                      Text('Mã QR Code'),
+                      const Icon(Icons.qr_code_rounded, size: 15),
+                      const SizedBox(width: 6),
+                      Text(LanguageService().text('Mã QR Code', 'QR Code')),
                     ],
                   ),
                 ),
@@ -373,7 +381,7 @@ class _SongShareSheetState extends State<SongShareSheet> with SingleTickerProvid
       },
       {
         'id': 'more',
-        'name': 'Khác',
+        'name': LanguageService().text('Khác', 'More'),
         'icon': Icons.share_rounded,
         'color': const Color(0xFF8B5CF6),
       },
@@ -383,9 +391,9 @@ class _SongShareSheetState extends State<SongShareSheet> with SingleTickerProvid
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'CHIA SẺ LÊN MẠNG XÃ HỘI',
-            style: TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+          Text(
+            LanguageService().text('CHIA SẺ LÊN MẠNG XÃ HỘI', 'SHARE TO SOCIAL MEDIA'),
+            style: const TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
           ),
           const SizedBox(height: 12),
 
@@ -435,9 +443,9 @@ class _SongShareSheetState extends State<SongShareSheet> with SingleTickerProvid
           const SizedBox(height: 16),
 
           // Copy Link section
-          const Text(
-            'SAO CHÉP LIÊN KẾT',
-            style: TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+          Text(
+            LanguageService().text('SAO CHÉP LIÊN KẾT', 'COPY LINK'),
+            style: const TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
           ),
           const SizedBox(height: 10),
 
@@ -469,7 +477,9 @@ class _SongShareSheetState extends State<SongShareSheet> with SingleTickerProvid
                     color: Colors.white,
                   ),
                   label: Text(
-                    _copied ? 'Đã chép' : 'Sao chép',
+                    _copied
+                        ? LanguageService().text('Đã chép', 'Copied')
+                        : LanguageService().text('Sao chép', 'Copy'),
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                   style: ElevatedButton.styleFrom(
@@ -530,28 +540,38 @@ class _SongShareSheetState extends State<SongShareSheet> with SingleTickerProvid
                           ),
                         );
                       },
+                      errorBuilder: (_, __, ___) => const SizedBox(
+                        width: 110,
+                        height: 110,
+                        child: Center(
+                          child: Icon(Icons.qr_code_2_rounded, size: 48, color: Colors.white54),
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 16),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.qr_code_scanner_rounded, color: Color(0xFF00E5FF), size: 16),
-                          SizedBox(width: 6),
+                          const Icon(Icons.qr_code_scanner_rounded, color: Color(0xFF00E5FF), size: 16),
+                          const SizedBox(width: 6),
                           Text(
-                            'Mã phát nhạc',
-                            style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
+                            LanguageService().text('Mã phát nhạc', 'Music QR Code'),
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       Text(
-                        'Quét bằng camera điện thoại để nghe trực tiếp trên web hoặc app.',
-                        style: TextStyle(color: Colors.white60, fontSize: 11.5, height: 1.3),
+                        LanguageService().text(
+                          'Quét bằng camera điện thoại để nghe trực tiếp trên web hoặc app.',
+                          'Scan with your phone camera to listen directly on web or app.',
+                        ),
+                        style: const TextStyle(color: Colors.white60, fontSize: 11.5, height: 1.3),
                       ),
                     ],
                   ),
@@ -568,9 +588,9 @@ class _SongShareSheetState extends State<SongShareSheet> with SingleTickerProvid
             child: ElevatedButton.icon(
               onPressed: _copyToClipboard,
               icon: const Icon(Icons.copy_rounded, size: 15, color: Colors.white),
-              label: const Text(
-                'Sao chép liên kết bài hát',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5),
+              label: Text(
+                LanguageService().text('Sao chép liên kết bài hát', 'Copy song link'),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF6C63FF),

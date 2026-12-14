@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/presentation/screens/artist/artist_shared.dart';
 
@@ -12,9 +13,12 @@ class ArtistReleaseSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const ArtistSectionHeader(
-          title: 'Latest Release',
-          subtitle: 'Diem nhan moi nhat de fan bat vao nghe ngay',
+        ArtistSectionHeader(
+          title: LanguageService().text('Phát hành mới nhất', 'Latest Release'),
+          subtitle: LanguageService().text(
+            'Điểm nhấn mới nhất để fan bật vào nghe ngay',
+            'Newest highlight for fans to listen right away',
+          ),
         ),
         const SizedBox(height: 14),
         Container(
@@ -54,9 +58,9 @@ class ArtistReleaseSection extends StatelessWidget {
                         color: ArtistPalette.warmAccent.withOpacity(0.14),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: const Text(
-                        'Moi ra mat',
-                        style: TextStyle(
+                      child: Text(
+                        LanguageService().text('Mới ra mắt', 'New release'),
+                        style: const TextStyle(
                           color: ArtistPalette.warmAccent,
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
@@ -65,7 +69,11 @@ class ArtistReleaseSection extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      latestSong?.title ?? 'Chưa có bản phát hành mới',
+                      latestSong?.title ??
+                          LanguageService().text(
+                            'Chưa có bản phát hành mới',
+                            'No new release yet',
+                          ),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 18,
@@ -77,7 +85,10 @@ class ArtistReleaseSection extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       latestSong == null
-                          ? 'Section nay se rat hop de noi bat single hoac album moi nhat.'
+                          ? LanguageService().text(
+                              'Mục này sẽ rất hợp để nổi bật single hoặc album mới nhất.',
+                              'This section highlights the newest single or album.',
+                            )
                           : latestSong!.artists.join(', '),
                       style: TextStyle(
                         color: Colors.grey[400],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/presentation/widgets/song_options_menu.dart';
 import 'package:musicflow_app/presentation/widgets/premium_badge.dart';
@@ -139,7 +140,7 @@ class _TrendingSongRow extends StatelessWidget {
                     Text(
                       song.artists.isNotEmpty
                           ? song.artists.join(', ')
-                          : 'Nghệ sĩ ẩn danh',
+                          : LanguageService().text('Nghệ sĩ ẩn danh', 'Unknown Artist'),
                       style: TextStyle(
                         color: HomePalette.textSecondary(context),
                         fontSize: 11,

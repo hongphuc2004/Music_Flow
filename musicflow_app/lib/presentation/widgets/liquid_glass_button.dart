@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 
 class LiquidGlassFollowButton extends StatefulWidget {
   final bool isFollowing;
@@ -6,8 +7,8 @@ class LiquidGlassFollowButton extends StatefulWidget {
   final VoidCallback onTap;
   final double height;
   final double expandedWidth;
-  final String followingText;
-  final String followText;
+  final String? followingText;
+  final String? followText;
 
   const LiquidGlassFollowButton({
     super.key,
@@ -16,8 +17,8 @@ class LiquidGlassFollowButton extends StatefulWidget {
     required this.onTap,
     this.height = 42,
     this.expandedWidth = 118,
-    this.followingText = 'Đang theo dõi',
-    this.followText = 'Quan tâm',
+    this.followingText,
+    this.followText,
   });
 
   @override
@@ -204,7 +205,9 @@ class _LiquidGlassFollowButtonState extends State<LiquidGlassFollowButton>
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  widget.isFollowing ? 'Đã quan tâm' : 'Đã bỏ quan tâm',
+                                  widget.isFollowing
+                                      ? LanguageService().text('Đã quan tâm', 'Followed')
+                                      : LanguageService().text('Đã bỏ quan tâm', 'Unfollowed'),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 13,
@@ -228,8 +231,8 @@ class _LiquidGlassFollowButtonState extends State<LiquidGlassFollowButton>
                                 const SizedBox(width: 5),
                                 Text(
                                   widget.isFollowing
-                                      ? widget.followingText
-                                      : widget.followText,
+                                      ? (widget.followingText ?? LanguageService().text('Đang theo dõi', 'Following'))
+                                      : (widget.followText ?? LanguageService().text('Quan tâm', 'Follow')),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 13.5,

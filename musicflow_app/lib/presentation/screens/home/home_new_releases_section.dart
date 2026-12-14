@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/playlist_model.dart';
 import 'home_shared.dart';
 
@@ -203,7 +204,7 @@ class _NewReleaseCard extends StatelessWidget {
               Text(
                 playlist.description.isNotEmpty
                     ? playlist.description
-                    : 'Album mới phát hành tuyệt vời cho bạn.',
+                    : LanguageService().text('Album mới phát hành tuyệt vời cho bạn.', 'Great newly released album for you.'),
                 style: TextStyle(
                   color: HomePalette.textSecondary(context),
                   fontSize: 11,

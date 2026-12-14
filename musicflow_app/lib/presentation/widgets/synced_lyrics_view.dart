@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/lrc_line_model.dart';
 
 class SyncedLyricsView extends StatefulWidget {
@@ -108,10 +109,10 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
   @override
   Widget build(BuildContext context) {
     if (widget.lyrics.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'Bài hát chưa có lời',
-          style: TextStyle(color: Colors.white54, fontSize: 16),
+          LanguageService().text('Bài hát chưa có lời', 'No lyrics available'),
+          style: const TextStyle(color: Colors.white54, fontSize: 16),
         ),
       );
     }

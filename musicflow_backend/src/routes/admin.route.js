@@ -1083,7 +1083,7 @@ router.get("/songs", authMiddleware, requireAdmin, async (req, res) => {
     else if (isPremiumParam === "false") query.isPremium = false;
 
     const sourceParam = String(req.query.source || "").trim().toLowerCase();
-    if (["admin", "artist", "user", "jamendo"].includes(sourceParam)) {
+    if (["admin", "artist", "user", "jamendo", "audius"].includes(sourceParam)) {
       query.source = sourceParam;
     }
 

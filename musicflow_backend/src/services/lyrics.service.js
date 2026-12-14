@@ -4,6 +4,7 @@ const Artist = require("../models/artist.model");
 const Song = require("../models/song.model");
 const SongLyrics = require("../models/song-lyrics.model");
 const { parseLrc, lrcToPlainText } = require("../utils/lrc-parser.util");
+const { fetchExternalLyrics } = require("../utils/external-lyrics.util");
 
 /**
  * Check ownership between song and the logged in artist/user.
@@ -768,11 +769,84 @@ async function getTranscriptionJobStatus(songId, userId, userRole) {
   };
 }
 
+/**
+ * Auto-fetch lyrics from BetterLyrics (lrc.red) -> fallback LiriQo and save into Draft only.
+ * Never overwrites published* fields or Song.lyrics.
+ */
+async function autoFetchLyricsToDraft(songId, userId, userRole) {
+  const { song, artistId } = await resolveSongAndOwnership(songId, userId, userRole);
+  const artistName = song.artists?.[0]?.name || "";
+
+  if (!artistName) {
+    const err = new Error("Bài hát chưa có thông tin nghệ sĩ để tìm lời tự động");
+    err.status = 400;
+    throw err;
+  }
+
+  const fetched = await fetchExternalLyrics({
+    title: song.title,
+    artist: artistName,
+    duration: song.duration || null,
+  });
+
+  if (!fetched) {
+    return {
+      found: false,
+      message: "Không tìm thấy lời bài hát trên lrc.red hoặc LiriQo. Bạn có thể nhập tay hoặc dùng AI nhận diện.",
+    };
+  }
+
+  let songLyrics = await SongLyrics.findOne({ songId });
+  if (!songLyrics) {
+    songLyrics = new SongLyrics({
+      songId: song._id,
+      artistId,
+      status: "draft",
+      lyricsType: fetched.lyricsType,
+      syncSource: fetched.source,
+      plainLyrics: fetched.plainLyrics,
+      lrcData: fetched.lrcData,
+      syncedLines: fetched.syncedLines,
+      version: 1,
+    });
+  } else {
+    songLyrics.lyricsType = fetched.lyricsType;
+    songLyrics.syncSource = fetched.source;
+    songLyrics.plainLyrics = fetched.plainLyrics;
+    songLyrics.lrcData = fetched.lrcData;
+    songLyrics.syncedLines = fetched.syncedLines;
+    if (songLyrics.status === "not_added") {
+      songLyrics.status = "draft";
+    }
+    songLyrics.version = (songLyrics.version || 1) + 1;
+  }
+
+  await songLyrics.save();
+
+  return {
+    found: true,
+    source: fetched.source,
+    providerName: fetched.providerName,
+    syncLevel: fetched.syncLevel,
+    durationWarning: fetched.durationWarning,
+    data: {
+      status: songLyrics.status,
+      lyricsType: songLyrics.lyricsType,
+      syncSource: songLyrics.syncSource,
+      plainLyrics: songLyrics.plainLyrics,
+      lrcData: songLyrics.lrcData,
+      syncedLines: songLyrics.syncedLines,
+      version: songLyrics.version,
+    },
+  };
+}
+
 module.exports = {
   getSongLyricsForArtist,
   saveDraftLyrics,
   publishLyrics,
   unpublishLyrics,
+  autoFetchLyricsToDraft,
   getPublishedLyricsForClient,
   triggerAlignmentJob,
   getAlignmentJobStatus,

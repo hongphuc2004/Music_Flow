@@ -9,6 +9,7 @@ import 'package:musicflow_app/presentation/screens/library/playlist_detail_scree
 import 'package:musicflow_app/presentation/screens/login/login_screen.dart';
 import 'package:musicflow_app/presentation/widgets/mini_player_wrapper.dart';
 import 'package:musicflow_app/core/audio/global_audio_state.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 
 class PlaylistsScreen extends StatefulWidget {
   final Function(Song)? onSongTap;
@@ -115,7 +116,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            'Playlist của bạn',
+            LanguageService().text('Playlist của bạn', 'Your Playlists'),
             style: theme.textTheme.titleLarge?.copyWith(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -129,7 +130,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                   _isSearchVisible ? Icons.search_off_rounded : Icons.search_rounded,
                   color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
                 ),
-                tooltip: 'Tìm kiếm playlist',
+                tooltip: LanguageService().text('Tìm kiếm playlist', 'Search playlists'),
                 onPressed: () {
                   setState(() {
                     _isSearchVisible = !_isSearchVisible;
@@ -162,7 +163,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                     child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
                   ),
                   onPressed: _showCreatePlaylistDialog,
-                  tooltip: 'Tạo playlist mới',
+                  tooltip: LanguageService().text('Tạo playlist mới', 'Create new playlist'),
                 ),
               ),
           ],
@@ -219,7 +220,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Text(
-                    'Không tìm thấy playlist phù hợp với "$_searchQuery"',
+                    LanguageService().text(
+                      'Không tìm thấy playlist phù hợp với "$_searchQuery"',
+                      'No playlists found matching "$_searchQuery"',
+                    ),
                     style: const TextStyle(color: Colors.white54, fontSize: 14),
                     textAlign: TextAlign.center,
                   ),
@@ -321,14 +325,14 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                       color: AppColors.primary.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.library_music_rounded, color: AppColors.primary, size: 12),
-                        SizedBox(width: 4),
+                        const Icon(Icons.library_music_rounded, color: AppColors.primary, size: 12),
+                        const SizedBox(width: 4),
                         Text(
-                          'PLAYLIST CÁ NHÂN',
-                          style: TextStyle(
+                          LanguageService().text('PLAYLIST CÁ NHÂN', 'PERSONAL PLAYLISTS'),
+                          style: const TextStyle(
                             color: AppColors.primary,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
@@ -340,7 +344,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Bộ sưu tập của bạn',
+                    LanguageService().text('Bộ sưu tập của bạn', 'Your Collection'),
                     style: TextStyle(
                       color: isDark ? Colors.white : AppColors.lightTextPrimary,
                       fontWeight: FontWeight.bold,
@@ -351,7 +355,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                   Row(
                     children: [
                       Text(
-                        '${_playlists.length} playlist',
+                        LanguageService().text('${_playlists.length} playlist', '${_playlists.length} playlists'),
                         style: TextStyle(
                           color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                           fontSize: 12,
@@ -362,7 +366,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                       Text('•', style: TextStyle(color: isDark ? Colors.white38 : Colors.black38)),
                       const SizedBox(width: 6),
                       Text(
-                        '$_totalSongsCount bài hát',
+                        LanguageService().text('$_totalSongsCount bài hát', '$_totalSongsCount songs'),
                         style: TextStyle(
                           color: isDark ? AppColors.secondary : AppColors.primary,
                           fontSize: 12,
@@ -398,7 +402,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
           autofocus: true,
           style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary, fontSize: 14),
           decoration: InputDecoration(
-            hintText: 'Tìm playlist theo tên...',
+            hintText: LanguageService().text('Tìm playlist theo tên...', 'Search playlists by name...'),
             hintStyle: TextStyle(
               color: isDark
                   ? AppColors.darkTextSecondary.withValues(alpha: 0.6)
@@ -437,7 +441,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            'TẤT CẢ PLAYLIST (${playlists.length})',
+            LanguageService().text(
+              'TẤT CẢ PLAYLIST (${playlists.length})',
+              'ALL PLAYLISTS (${playlists.length})',
+            ),
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.bold,
@@ -455,14 +462,14 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.add_rounded, size: 14, color: AppColors.primary),
-                  SizedBox(width: 4),
+                  const Icon(Icons.add_rounded, size: 14, color: AppColors.primary),
+                  const SizedBox(width: 4),
                   Text(
-                    'Tạo mới',
-                    style: TextStyle(
+                    LanguageService().text('Tạo mới', 'Create'),
+                    style: const TextStyle(
                       color: AppColors.primary,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -588,7 +595,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              '${playlist.songCount} bài hát',
+                              LanguageService().text('${playlist.songCount} bài hát', '${playlist.songCount} songs'),
                               style: TextStyle(
                                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                                 fontSize: 11,
@@ -638,7 +645,9 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                         widget.onPlayAll?.call(playlist.songs, startIndex: 0);
                       }
                     },
-                    tooltip: isPlayingAnyFromPlaylist ? 'Tạm dừng' : 'Phát playlist',
+                    tooltip: isPlayingAnyFromPlaylist
+                        ? LanguageService().text('Tạm dừng', 'Pause')
+                        : LanguageService().text('Phát playlist', 'Play playlist'),
                   ),
 
                 // More options menu
@@ -703,7 +712,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
             ),
             const SizedBox(height: 24),
             Text(
-              'Đăng nhập để xem playlist',
+              LanguageService().text('Đăng nhập để xem playlist', 'Sign in to view playlists'),
               style: TextStyle(
                 color: isDark ? Colors.white : AppColors.lightTextPrimary,
                 fontSize: 18,
@@ -713,7 +722,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Tạo và quản lý các danh sách bài hát yêu thích mang đậm phong cách riêng của bạn',
+              LanguageService().text(
+                'Tạo và quản lý các danh sách bài hát yêu thích mang đậm phong cách riêng của bạn',
+                'Create and manage your personalized favorite song playlists',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -736,7 +748,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
                 elevation: 6,
               ),
-              child: const Text('Đăng nhập ngay', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: Text(
+                LanguageService().text('Đăng nhập ngay', 'Sign in now'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -769,7 +784,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
             ),
             const SizedBox(height: 24),
             Text(
-              'Chưa có playlist nào',
+              LanguageService().text('Chưa có playlist nào', 'No playlists yet'),
               style: TextStyle(
                 color: isDark ? Colors.white : AppColors.lightTextPrimary,
                 fontSize: 20,
@@ -778,7 +793,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Tạo playlist riêng để sắp xếp những bài hát bạn yêu thích theo chủ đề hoặc tâm trạng',
+              LanguageService().text(
+                'Tạo playlist riêng để sắp xếp những bài hát bạn yêu thích theo chủ đề hoặc tâm trạng',
+                'Create custom playlists to organize your favorite songs by theme or mood',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -804,9 +822,9 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
               child: ElevatedButton.icon(
                 onPressed: _showCreatePlaylistDialog,
                 icon: const Icon(Icons.add_rounded, color: Colors.white),
-                label: const Text(
-                  'Tạo playlist đầu tiên',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                label: Text(
+                  LanguageService().text('Tạo playlist đầu tiên', 'Create your first playlist'),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.transparent,
@@ -873,7 +891,14 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                         ),
                       ),
                       child: playlist.displayCoverImage.isNotEmpty
-                          ? Image.network(playlist.displayCoverImage, fit: BoxFit.cover)
+                          ? Image.network(
+                              playlist.displayCoverImage,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(
+                                Icons.queue_music,
+                                color: Colors.white70,
+                              ),
+                            )
                           : const Icon(Icons.queue_music, color: Colors.white70),
                     ),
                   ),
@@ -894,7 +919,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${playlist.songCount} bài hát',
+                          LanguageService().text('${playlist.songCount} bài hát', '${playlist.songCount} songs'),
                           style: TextStyle(
                             color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                             fontSize: 13,
@@ -914,7 +939,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
               ListTile(
                 leading: const Icon(Icons.play_circle_fill_rounded, color: AppColors.primary),
                 title: Text(
-                  'Phát playlist này',
+                  LanguageService().text('Phát playlist này', 'Play this playlist'),
                   style: TextStyle(
                     color: isDark ? Colors.white : AppColors.lightTextPrimary,
                     fontWeight: FontWeight.w600,
@@ -931,7 +956,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
               ),
               title: Text(
-                'Đổi tên playlist',
+                LanguageService().text('Đổi tên playlist', 'Rename playlist'),
                 style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary),
               ),
               onTap: () {
@@ -941,9 +966,9 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-              title: const Text(
-                'Xóa playlist',
-                style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
+              title: Text(
+                LanguageService().text('Xóa playlist', 'Delete playlist'),
+                style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
               ),
               onTap: () {
                 Navigator.pop(context);
@@ -967,7 +992,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
         backgroundColor: isDark ? const Color(0xFF1E1736) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Text(
-          'Đổi tên playlist',
+          LanguageService().text('Đổi tên playlist', 'Rename playlist'),
           style: TextStyle(
             color: isDark ? Colors.white : AppColors.lightTextPrimary,
             fontWeight: FontWeight.bold,
@@ -978,7 +1003,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
           autofocus: true,
           style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary),
           decoration: InputDecoration(
-            hintText: 'Nhập tên mới...',
+            hintText: LanguageService().text('Nhập tên mới...', 'Enter new name...'),
             hintStyle: TextStyle(
               color: isDark ? Colors.white38 : Colors.black38,
             ),
@@ -998,7 +1023,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(
-              'Hủy',
+              LanguageService().text('Hủy', 'Cancel'),
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
               ),
@@ -1023,15 +1048,20 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 _loadPlaylists();
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Đã cập nhật tên playlist'),
+                    SnackBar(
+                      content: Text(
+                        LanguageService().text('Đã cập nhật tên playlist', 'Playlist name updated'),
+                      ),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
                 }
               }
             },
-            child: const Text('Lưu thay đổi', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              LanguageService().text('Lưu thay đổi', 'Save changes'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -1047,14 +1077,17 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
         backgroundColor: isDark ? const Color(0xFF1E1736) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Text(
-          'Xóa playlist?',
+          LanguageService().text('Xóa playlist?', 'Delete playlist?'),
           style: TextStyle(
             color: isDark ? Colors.white : AppColors.lightTextPrimary,
             fontWeight: FontWeight.bold,
           ),
         ),
         content: Text(
-          'Bạn có chắc muốn xóa playlist "${playlist.name}"?\nHành động này không thể hoàn tác.',
+          LanguageService().text(
+            'Bạn có chắc muốn xóa playlist "${playlist.name}"?\nHành động này không thể hoàn tác.',
+            'Are you sure you want to delete "${playlist.name}"?\nThis action cannot be undone.',
+          ),
           style: TextStyle(
             color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
             height: 1.4,
@@ -1064,7 +1097,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(
-              'Hủy',
+              LanguageService().text('Hủy', 'Cancel'),
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
               ),
@@ -1085,15 +1118,20 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 _loadPlaylists();
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Đã xóa playlist thành công'),
+                    SnackBar(
+                      content: Text(
+                        LanguageService().text('Đã xóa playlist thành công', 'Playlist deleted successfully'),
+                      ),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
                 }
               }
             },
-            child: const Text('Xóa', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              LanguageService().text('Xóa', 'Delete'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -1110,7 +1148,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
         backgroundColor: isDark ? const Color(0xFF1E1736) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Text(
-          'Tạo playlist mới',
+          LanguageService().text('Tạo playlist mới', 'Create new playlist'),
           style: TextStyle(
             color: isDark ? Colors.white : AppColors.lightTextPrimary,
             fontWeight: FontWeight.bold,
@@ -1121,7 +1159,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
           autofocus: true,
           style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary),
           decoration: InputDecoration(
-            hintText: 'Nhập tên playlist...',
+            hintText: LanguageService().text('Nhập tên playlist...', 'Enter playlist name...'),
             hintStyle: TextStyle(
               color: isDark ? Colors.white38 : Colors.black38,
             ),
@@ -1141,7 +1179,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(
-              'Hủy',
+              LanguageService().text('Hủy', 'Cancel'),
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
               ),
@@ -1166,7 +1204,12 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Đã tạo playlist "${controller.text.trim()}"'),
+                      content: Text(
+                        LanguageService().text(
+                          'Đã tạo playlist "${controller.text.trim()}"',
+                          'Created playlist "${controller.text.trim()}"',
+                        ),
+                      ),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
@@ -1175,7 +1218,9 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(result.message ?? 'Tạo playlist thất bại'),
+                      content: Text(
+                        result.message ?? LanguageService().text('Tạo playlist thất bại', 'Failed to create playlist'),
+                      ),
                       backgroundColor: Colors.redAccent,
                       behavior: SnackBarBehavior.floating,
                     ),
@@ -1183,7 +1228,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 }
               }
             },
-            child: const Text('Tạo playlist', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              LanguageService().text('Tạo playlist', 'Create playlist'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),

@@ -79,11 +79,13 @@ class _RiveAudioVisualizerState extends State<RiveAudioVisualizer>
         builder: (context, _) {
           final time = _animController.value * 2 * math.pi;
 
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: List.generate(widget.barCount, (index) {
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: List.generate(widget.barCount, (index) {
               // Different phase & frequency for each equalizer bar
               final phase = index * (math.pi / 2.2);
               final rawHeight = widget.isPlaying
@@ -112,6 +114,7 @@ class _RiveAudioVisualizerState extends State<RiveAudioVisualizer>
                 ),
               );
             }),
+            ),
           );
         },
       ),

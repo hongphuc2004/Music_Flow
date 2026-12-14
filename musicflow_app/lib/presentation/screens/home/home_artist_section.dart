@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/presentation/screens/artist/artist_screen.dart';
 import 'package:musicflow_app/presentation/screens/home/home_all_artists_screen.dart';
 import 'home_shared.dart';
@@ -102,7 +103,7 @@ class _ViewAllCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'Xem tất cả',
+              LanguageService().text('Xem tất cả', 'See all'),
               style: TextStyle(
                 color: HomePalette.textPrimary(context),
                 fontSize: 12,
@@ -222,7 +223,7 @@ class _ArtistCard extends StatelessWidget {
             Text(
               artist.followersCount > 0
                   ? '${_formatCompactNumber(artist.followersCount)} fan'
-                  : 'Nghệ sĩ',
+                  : LanguageService().text('Nghệ sĩ', 'Artist'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: HomePalette.textSecondary(context).withValues(alpha: 0.8),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/core/utils/app_toast.dart';
 import 'package:musicflow_app/data/models/plan_model.dart';
 import 'package:musicflow_app/data/services/auth_service.dart';
@@ -46,7 +47,10 @@ class _PremiumScreenState extends State<PremiumScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Không thể tải thông tin gói cước';
+          _errorMessage = LanguageService().text(
+            'Không thể tải thông tin gói cước',
+            'Unable to load subscription plans',
+          );
           _isLoading = false;
         });
       }
@@ -132,7 +136,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF6C63FF),
                         ),
-                        child: const Text('Thử lại'),
+                        child: Text(LanguageService().text('Thử lại', 'Retry')),
                       ),
                     ],
                   ),
@@ -158,7 +162,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
 
                         // 3. Section Title
                         Text(
-                          isPremium ? 'GIA HẠN / ĐỔI GÓI CƯỚC' : 'CHỌN GÓI PREMIUM CỦA BẠN',
+                          isPremium
+                              ? LanguageService().text('GIA HẠN / ĐỔI GÓI CƯỚC', 'RENEW / SWITCH PLAN')
+                              : LanguageService().text('CHỌN GÓI PREMIUM CỦA BẠN', 'CHOOSE YOUR PREMIUM PLAN'),
                           style: const TextStyle(
                             color: Color(0xFFF59E0B),
                             fontSize: 13,
@@ -247,7 +253,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
           ),
           const SizedBox(height: 14),
           Text(
-            isPremium ? 'Đặc Quyền VIP Đang Hoạt Động' : 'Âm Nhạc Đỉnh Cao Không Giới Hạn',
+            isPremium
+                ? LanguageService().text('Đặc Quyền VIP Đang Hoạt Động', 'VIP Perks Active')
+                : LanguageService().text('Âm Nhạc Đỉnh Cao Không Giới Hạn', 'Unlimited Premium Music'),
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white,
@@ -259,8 +267,14 @@ class _PremiumScreenState extends State<PremiumScreen> {
           const SizedBox(height: 6),
           Text(
             isPremium
-                ? 'Tận hưởng chất lượng 320kbps, AI DJ không giới hạn và dung lượng lưu trữ 1GB'
-                : 'Mở khóa âm thanh chất lượng cao, tải ngoại tuyến và trải nghiệm AI DJ thông minh',
+                ? LanguageService().text(
+                    'Tận hưởng chất lượng 320kbps, AI DJ không giới hạn và dung lượng lưu trữ 1GB',
+                    'Enjoy 320kbps audio, unlimited AI DJ, and 1GB offline storage',
+                  )
+                : LanguageService().text(
+                    'Mở khóa âm thanh chất lượng cao, tải ngoại tuyến và trải nghiệm AI DJ thông minh',
+                    'Unlock high-quality audio, offline downloads, and smart AI DJ',
+                  ),
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white70,
@@ -275,7 +289,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
 
   Widget _buildActiveSubscriptionCard() {
     final planName = _currentSub?.planName ?? 'PREMIUM';
-    final expiry = _currentSub?.formattedExpiry ?? 'Không xác định';
+    final expiry = _currentSub?.formattedExpiry ?? LanguageService().text('Không xác định', 'Unknown');
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -306,7 +320,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 Row(
                   children: [
                     Text(
-                      'Gói $planName',
+                      LanguageService().text('Gói $planName', '$planName Plan'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
@@ -321,9 +335,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4)),
                       ),
-                      child: const Text(
-                        'ĐANG HOẠT ĐỘNG',
-                        style: TextStyle(
+                      child: Text(
+                        LanguageService().text('ĐANG HOẠT ĐỘNG', 'ACTIVE'),
+                        style: const TextStyle(
                           color: Color(0xFF10B981),
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -334,7 +348,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Hết hạn vào: $expiry',
+                  LanguageService().text('Hết hạn vào: $expiry', 'Expires on: $expiry'),
                   style: const TextStyle(
                     color: Colors.white60,
                     fontSize: 12,
@@ -444,7 +458,10 @@ class _PremiumScreenState extends State<PremiumScreen> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '/ ${plan.durationInDays} ngày',
+                  LanguageService().text(
+                    '/ ${plan.durationInDays} ngày',
+                    '/ ${plan.durationInDays} days',
+                  ),
                   style: const TextStyle(
                     color: Colors.white54,
                     fontSize: 13,
@@ -513,7 +530,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   child: Container(
                     alignment: Alignment.center,
                     child: Text(
-                      isPremiumUser ? 'Gia Hạn Ngay' : 'Nâng Cấp Ngay',
+                      isPremiumUser
+                          ? LanguageService().text('Gia Hạn Ngay', 'Renew Now')
+                          : LanguageService().text('Nâng Cấp Ngay', 'Upgrade Now'),
                       style: const TextStyle(
                         color: Color(0xFF090D1A),
                         fontWeight: FontWeight.w800,
@@ -534,23 +553,23 @@ class _PremiumScreenState extends State<PremiumScreen> {
     final perks = [
       {
         'icon': Icons.high_quality_rounded,
-        'title': 'Chất lượng HQ 320kbps',
-        'desc': 'Âm thanh chân thực, sống động từng chi tiết',
+        'title': LanguageService().text('Chất lượng HQ 320kbps', 'HQ 320kbps Quality'),
+        'desc': LanguageService().text('Âm thanh chân thực, sống động từng chi tiết', 'Crisp, lifelike sound in every detail'),
       },
       {
         'icon': Icons.download_for_offline_rounded,
-        'title': 'Tải Nhạc Offline 1GB',
-        'desc': 'Lưu bài hát không giới hạn để nghe mọi lúc',
+        'title': LanguageService().text('Tải Nhạc Offline 1GB', '1GB Offline Downloads'),
+        'desc': LanguageService().text('Lưu bài hát không giới hạn để nghe mọi lúc', 'Save tracks to listen anytime offline'),
       },
       {
         'icon': Icons.auto_awesome_rounded,
-        'title': 'AI DJ Trợ Lý 24/7',
-        'desc': 'Gợi ý playlist theo cảm xúc không giới hạn',
+        'title': LanguageService().text('AI DJ Trợ Lý 24/7', '24/7 AI DJ Assistant'),
+        'desc': LanguageService().text('Gợi ý playlist theo cảm xúc không giới hạn', 'Unlimited mood-based playlist recommendations'),
       },
       {
         'icon': Icons.verified_rounded,
-        'title': 'Huy Hiệu VIP Vàng',
-        'desc': 'Nổi bật hồ sơ cá nhân trong cộng đồng',
+        'title': LanguageService().text('Huy Hiệu VIP Vàng', 'Gold VIP Badge'),
+        'desc': LanguageService().text('Nổi bật hồ sơ cá nhân trong cộng đồng', 'Stand out in the community with a VIP profile'),
       },
     ];
 
@@ -564,9 +583,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'ĐẶC QUYỀN HỘI VIÊN PREMIUM',
-            style: TextStyle(
+          Text(
+            LanguageService().text('ĐẶC QUYỀN HỘI VIÊN PREMIUM', 'PREMIUM MEMBER PERKS'),
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 14,
               fontWeight: FontWeight.w800,
@@ -665,7 +684,10 @@ class _CheckoutModalState extends State<_CheckoutModal> {
               Navigator.of(context).pop();
               AppToast.showInfo(
                 context,
-                'Đã mở cổng thanh toán VNPay. Vui lòng hoàn tất giao dịch.',
+                LanguageService().text(
+                  'Đã mở cổng thanh toán VNPay. Vui lòng hoàn tất giao dịch.',
+                  'VNPay checkout opened. Please complete your transaction.',
+                ),
               );
             }
           }
@@ -680,20 +702,29 @@ class _CheckoutModalState extends State<_CheckoutModal> {
               Navigator.of(context).pop();
               AppToast.showSuccess(
                 context,
-                'Nâng cấp thành công gói ${widget.plan.name}!',
+                LanguageService().text(
+                  'Nâng cấp thành công gói ${widget.plan.name}!',
+                  'Successfully upgraded to ${widget.plan.name}!',
+                ),
               );
               widget.onPaymentSuccess();
             }
           } else {
             if (mounted) {
-              AppToast.showError(context, 'Xác nhận thanh toán thất bại');
+              AppToast.showError(
+                context,
+                LanguageService().text('Xác nhận thanh toán thất bại', 'Payment confirmation failed'),
+              );
             }
           }
         }
       }
     } catch (e) {
       if (mounted) {
-        AppToast.showError(context, 'Lỗi thanh toán: $e');
+        AppToast.showError(
+          context,
+          LanguageService().text('Lỗi thanh toán: $e', 'Payment error: $e'),
+        );
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -731,9 +762,9 @@ class _CheckoutModalState extends State<_CheckoutModal> {
           const SizedBox(height: 16),
 
           // Title
-          const Text(
-            'Xác nhận đơn hàng',
-            style: TextStyle(
+          Text(
+            LanguageService().text('Xác nhận đơn hàng', 'Confirm Order'),
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 18,
               fontWeight: FontWeight.w800,
@@ -754,7 +785,7 @@ class _CheckoutModalState extends State<_CheckoutModal> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Gói dịch vụ', style: TextStyle(color: Colors.white60)),
+                    Text(LanguageService().text('Gói dịch vụ', 'Plan'), style: const TextStyle(color: Colors.white60)),
                     Text(
                       widget.plan.name,
                       style: const TextStyle(
@@ -768,9 +799,9 @@ class _CheckoutModalState extends State<_CheckoutModal> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Thời hạn', style: TextStyle(color: Colors.white60)),
+                    Text(LanguageService().text('Thời hạn', 'Duration'), style: const TextStyle(color: Colors.white60)),
                     Text(
-                      '${widget.plan.durationInDays} ngày',
+                      LanguageService().text('${widget.plan.durationInDays} ngày', '${widget.plan.durationInDays} days'),
                       style: const TextStyle(color: Colors.white),
                     ),
                   ],
@@ -779,7 +810,10 @@ class _CheckoutModalState extends State<_CheckoutModal> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Tổng thanh toán', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    Text(
+                      LanguageService().text('Tổng thanh toán', 'Total'),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
                     Text(
                       widget.plan.formattedPrice,
                       style: const TextStyle(
@@ -796,9 +830,9 @@ class _CheckoutModalState extends State<_CheckoutModal> {
           const SizedBox(height: 16),
 
           // Payment method choice
-          const Text(
-            'Phương thức thanh toán',
-            style: TextStyle(
+          Text(
+            LanguageService().text('Phương thức thanh toán', 'Payment Method'),
+            style: const TextStyle(
               color: Colors.white70,
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -808,8 +842,8 @@ class _CheckoutModalState extends State<_CheckoutModal> {
 
           _buildPaymentOption(
             id: 'vnpay',
-            title: 'Cổng thanh toán VNPay Sandbox',
-            subtitle: 'Thẻ ATM / QR Pay / Visa qua VNPay Sandbox',
+            title: LanguageService().text('Cổng thanh toán VNPay Sandbox', 'VNPay Sandbox Gateway'),
+            subtitle: LanguageService().text('Thẻ ATM / QR Pay / Visa qua VNPay Sandbox', 'ATM / QR Pay / Visa via VNPay Sandbox'),
             icon: Icons.account_balance_wallet_rounded,
             iconColor: const Color(0xFF00E5FF),
           ),
@@ -836,9 +870,9 @@ class _CheckoutModalState extends State<_CheckoutModal> {
                         color: Color(0xFF090D1A),
                       ),
                     )
-                  : const Text(
-                      'Xác Nhận Thanh Toán',
-                      style: TextStyle(
+                  : Text(
+                      LanguageService().text('Xác Nhận Thanh Toán', 'Confirm Payment'),
+                      style: const TextStyle(
                         color: Color(0xFF090D1A),
                         fontSize: 15,
                         fontWeight: FontWeight.w800,

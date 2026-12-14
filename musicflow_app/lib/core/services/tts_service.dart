@@ -190,7 +190,9 @@ class TtsService {
         }
       });
 
-      await _audioPlayer.setUrl(ttsStreamUrl);
+      await _audioPlayer
+          .setUrl(ttsStreamUrl)
+          .timeout(const Duration(seconds: 5));
       await _audioPlayer.play();
       return;
     } catch (e) {

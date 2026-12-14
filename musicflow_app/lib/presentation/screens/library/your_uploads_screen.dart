@@ -15,6 +15,7 @@ import '../../widgets/file_uploader.dart';
 
 import '../../../data/services/auth_service.dart';
 import '../login/login_screen.dart';
+import '../../../core/services/language_service.dart';
 
 class YourUploadsScreen extends StatefulWidget {
   final Function(Song)? onSongTap;
@@ -125,14 +126,17 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
         backgroundColor: isDark ? const Color(0xFF1E1736) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Text(
-          'Xóa bài hát?',
+          LanguageService().text('Xóa bài hát?', 'Delete song?'),
           style: TextStyle(
             color: isDark ? Colors.white : AppColors.lightTextPrimary,
             fontWeight: FontWeight.bold,
           ),
         ),
         content: Text(
-          'Bạn có chắc muốn xóa "${song.title}"?\nHành động này không thể hoàn tác.',
+          LanguageService().text(
+            'Bạn có chắc muốn xóa "${song.title}"?\nHành động này không thể hoàn tác.',
+            'Are you sure you want to delete "${song.title}"?\nThis action cannot be undone.',
+          ),
           style: TextStyle(
             color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
             height: 1.4,
@@ -142,7 +146,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(
-              'Hủy',
+              LanguageService().text('Hủy', 'Cancel'),
               style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
             ),
           ),
@@ -153,7 +157,10 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Xóa bài hát', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              LanguageService().text('Xóa bài hát', 'Delete song'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -182,7 +189,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
         backgroundColor: isDark ? const Color(0xFF1E1736) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Text(
-          'Chỉnh sửa bài hát',
+          LanguageService().text('Chỉnh sửa bài hát', 'Edit song'),
           style: TextStyle(
             color: isDark ? Colors.white : AppColors.lightTextPrimary,
             fontWeight: FontWeight.bold,
@@ -196,7 +203,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                 controller: titleController,
                 style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary),
                 decoration: InputDecoration(
-                  labelText: 'Tên bài hát',
+                  labelText: LanguageService().text('Tên bài hát', 'Song title'),
                   labelStyle: TextStyle(
                     color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                   ),
@@ -214,7 +221,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                 controller: artistController,
                 style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary),
                 decoration: InputDecoration(
-                  labelText: 'Nghệ sĩ thể hiện',
+                  labelText: LanguageService().text('Nghệ sĩ thể hiện', 'Artist(s)'),
                   labelStyle: TextStyle(
                     color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                   ),
@@ -233,7 +240,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                 style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary),
                 maxLines: 4,
                 decoration: InputDecoration(
-                  labelText: 'Lời bài hát',
+                  labelText: LanguageService().text('Lời bài hát', 'Lyrics'),
                   labelStyle: TextStyle(
                     color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                   ),
@@ -253,7 +260,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(
-              'Hủy',
+              LanguageService().text('Hủy', 'Cancel'),
               style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
             ),
           ),
@@ -276,7 +283,10 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                 _loadUploadedSongs();
               }
             },
-            child: const Text('Lưu thay đổi', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              LanguageService().text('Lưu thay đổi', 'Save changes'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -342,7 +352,9 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          song.artists.isNotEmpty ? song.artists.join(', ') : 'Bạn tải lên',
+                          song.artists.isNotEmpty
+                              ? song.artists.join(', ')
+                              : LanguageService().text('Bạn tải lên', 'Uploaded by you'),
                           style: TextStyle(
                             color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                             fontSize: 13,
@@ -362,14 +374,18 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                 color: song.isPublic ? AppColors.primary : AppColors.secondary,
               ),
               title: Text(
-                song.isPublic ? 'Chuyển sang riêng tư' : 'Công khai bài hát',
+                song.isPublic
+                    ? LanguageService().text('Chuyển sang riêng tư', 'Make private')
+                    : LanguageService().text('Công khai bài hát', 'Make public'),
                 style: TextStyle(
                   color: isDark ? Colors.white : AppColors.lightTextPrimary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               subtitle: Text(
-                song.isPublic ? 'Chỉ riêng bạn mới thấy và nghe bài này' : 'Mọi người đều có thể tìm thấy và nghe',
+                song.isPublic
+                    ? LanguageService().text('Chỉ riêng bạn mới thấy và nghe bài này', 'Only you can see and listen to this song')
+                    : LanguageService().text('Mọi người đều có thể tìm thấy và nghe', 'Everyone can find and listen to this song'),
                 style: TextStyle(
                   color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                   fontSize: 12,
@@ -386,7 +402,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                 color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
               ),
               title: Text(
-                'Sửa thông tin',
+                LanguageService().text('Sửa thông tin', 'Edit info'),
                 style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary),
               ),
               onTap: () {
@@ -396,9 +412,9 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-              title: const Text(
-                'Xóa bài hát',
-                style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
+              title: Text(
+                LanguageService().text('Xóa bài hát', 'Delete song'),
+                style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
               ),
               onTap: () {
                 Navigator.pop(context);
@@ -463,7 +479,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            'Bài hát của bạn',
+            LanguageService().text('Bài hát của bạn', 'Your Uploads'),
             style: theme.textTheme.titleLarge?.copyWith(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -477,7 +493,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                   _isSearchVisible ? Icons.search_off_rounded : Icons.search_rounded,
                   color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
                 ),
-                tooltip: 'Tìm kiếm bài hát',
+                tooltip: LanguageService().text('Tìm kiếm bài hát', 'Search songs'),
                 onPressed: () {
                   setState(() {
                     _isSearchVisible = !_isSearchVisible;
@@ -509,7 +525,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                   child: const Icon(Icons.upload_rounded, color: Colors.white, size: 20),
                 ),
                 onPressed: _startUpload,
-                tooltip: 'Upload bài hát mới',
+                tooltip: LanguageService().text('Upload bài hát mới', 'Upload new song'),
               ),
             ),
           ],
@@ -553,7 +569,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Yêu cầu đăng nhập',
+              LanguageService().text('Yêu cầu đăng nhập', 'Login Required'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
@@ -562,7 +578,10 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Đăng nhập để xem và quản lý những bài hát bạn đã tải lên hệ thống MusicFlow',
+              LanguageService().text(
+                'Đăng nhập để xem và quản lý những bài hát bạn đã tải lên hệ thống MusicFlow',
+                'Sign in to view and manage the songs you have uploaded to MusicFlow',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -585,7 +604,10 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.sm),
                 elevation: 4,
               ),
-              child: const Text('Đăng nhập ngay', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: Text(
+                LanguageService().text('Đăng nhập ngay', 'Sign in now'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -618,7 +640,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
             ),
             const SizedBox(height: 24),
             Text(
-              'Chưa có bài hát nào',
+              LanguageService().text('Chưa có bài hát nào', 'No songs yet'),
               style: TextStyle(
                 color: isDark ? Colors.white : AppColors.lightTextPrimary,
                 fontSize: 20,
@@ -627,7 +649,10 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Tải lên các bài hát từ thiết bị của bạn\nđể thưởng thức âm nhạc mọi lúc mọi nơi',
+              LanguageService().text(
+                'Tải lên các bài hát từ thiết bị của bạn\nđể thưởng thức âm nhạc mọi lúc mọi nơi',
+                'Upload songs from your device\nto enjoy music anytime, anywhere',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -653,9 +678,9 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
               child: ElevatedButton.icon(
                 onPressed: _startUpload,
                 icon: const Icon(Icons.upload_rounded, color: Colors.white),
-                label: const Text(
-                  'Tải lên bài hát đầu tiên',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                label: Text(
+                  LanguageService().text('Tải lên bài hát đầu tiên', 'Upload your first song'),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.transparent,
@@ -704,7 +729,10 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Text(
-                    'Không tìm thấy bài hát phù hợp với "$_searchQuery"',
+                    LanguageService().text(
+                      'Không tìm thấy bài hát phù hợp với "$_searchQuery"',
+                      'No songs found matching "$_searchQuery"',
+                    ),
                     style: const TextStyle(color: Colors.white54, fontSize: 14),
                     textAlign: TextAlign.center,
                   ),
@@ -806,14 +834,14 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                       color: AppColors.secondary.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.verified_user_rounded, color: AppColors.secondary, size: 12),
-                        SizedBox(width: 4),
+                        const Icon(Icons.verified_user_rounded, color: AppColors.secondary, size: 12),
+                        const SizedBox(width: 4),
                         Text(
-                          'KHO NHẠC TẢI LÊN',
-                          style: TextStyle(
+                          LanguageService().text('KHO NHẠC TẢI LÊN', 'UPLOADED LIBRARY'),
+                          style: const TextStyle(
                             color: AppColors.secondary,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
@@ -825,7 +853,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Bộ sưu tập của bạn',
+                    LanguageService().text('Bộ sưu tập của bạn', 'Your Collection'),
                     style: TextStyle(
                       color: isDark ? Colors.white : AppColors.lightTextPrimary,
                       fontWeight: FontWeight.bold,
@@ -836,7 +864,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                   Row(
                     children: [
                       Text(
-                        '${_uploadedSongs.length} bài hát',
+                        LanguageService().text('${_uploadedSongs.length} bài hát', '${_uploadedSongs.length} songs'),
                         style: TextStyle(
                           color: isDark ? Colors.white70 : Colors.black87,
                           fontSize: 12,
@@ -847,7 +875,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                       Text('•', style: TextStyle(color: isDark ? Colors.white38 : Colors.black38)),
                       const SizedBox(width: 6),
                       Text(
-                        '$_publicCount công khai',
+                        LanguageService().text('$_publicCount công khai', '$_publicCount public'),
                         style: const TextStyle(
                           color: AppColors.secondary,
                           fontSize: 12,
@@ -858,7 +886,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                       Text('•', style: TextStyle(color: isDark ? Colors.white38 : Colors.black38)),
                       const SizedBox(width: 6),
                       Text(
-                        '$_privateCount riêng tư',
+                        LanguageService().text('$_privateCount riêng tư', '$_privateCount private'),
                         style: const TextStyle(
                           color: AppColors.primary,
                           fontSize: 12,
@@ -894,7 +922,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
           autofocus: true,
           style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary, fontSize: 14),
           decoration: InputDecoration(
-            hintText: 'Tìm bài hát theo tên hoặc nghệ sĩ...',
+            hintText: LanguageService().text('Tìm bài hát theo tên hoặc nghệ sĩ...', 'Search songs by title or artist...'),
             hintStyle: TextStyle(
               color: isDark
                   ? AppColors.darkTextSecondary.withValues(alpha: 0.6)
@@ -952,7 +980,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                 onPressed: songs.isNotEmpty ? () => _playAll(shuffle: false) : null,
                 icon: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 24),
                 label: Text(
-                  'Phát tất cả (${songs.length})',
+                  LanguageService().text('Phát tất cả (${songs.length})', 'Play all (${songs.length})'),
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -983,7 +1011,7 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
               onPressed: songs.isNotEmpty ? () => _playAll(shuffle: true) : null,
               icon: const Icon(Icons.shuffle_rounded, size: 18, color: AppColors.secondary),
               label: Text(
-                'Trộn',
+                LanguageService().text('Trộn', 'Shuffle'),
                 style: TextStyle(
                   color: isDark ? Colors.white : AppColors.lightTextPrimary,
                   fontSize: 13,
@@ -1122,7 +1150,9 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              song.artists.isNotEmpty ? song.artists.join(', ') : 'Bạn tải lên',
+                              song.artists.isNotEmpty
+                                  ? song.artists.join(', ')
+                                  : LanguageService().text('Bạn tải lên', 'Uploaded by you'),
                               style: TextStyle(
                                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                                 fontSize: 12,
@@ -1140,7 +1170,9 @@ class _YourUploadsScreenState extends State<YourUploadsScreen> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              song.isPublic ? 'Công khai' : 'Riêng tư',
+                              song.isPublic
+                                  ? LanguageService().text('Công khai', 'Public')
+                                  : LanguageService().text('Riêng tư', 'Private'),
                               style: TextStyle(
                                 color: song.isPublic ? AppColors.secondary : AppColors.primary,
                                 fontSize: 10,
@@ -1249,7 +1281,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
         }
       }
     } catch (e) {
-      _showError('Không thể chọn file audio');
+      _showError(LanguageService().text('Không thể chọn file audio', 'Could not pick audio file'));
     }
   }
 
@@ -1271,7 +1303,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
         }
       }
     } catch (e) {
-      _showError('Không thể chọn file ảnh');
+      _showError(LanguageService().text('Không thể chọn file ảnh', 'Could not pick image file'));
     }
   }
 
@@ -1279,7 +1311,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
     if (!_formKey.currentState!.validate()) return;
 
     if (_audioFile == null) {
-      _showError('Vui lòng chọn file audio');
+      _showError(LanguageService().text('Vui lòng chọn file audio', 'Please select an audio file'));
       return;
     }
 
@@ -1352,7 +1384,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Dung lượng lưu trữ đã đầy',
+              LanguageService().text('Dung lượng lưu trữ đã đầy', 'Storage Quota Full'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? Colors.white : AppColors.lightTextPrimary,
@@ -1364,7 +1396,10 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
             Text(
               message.isNotEmpty
                   ? message
-                  : '🔒 Dung lượng lưu trữ đã đầy — nâng cấp gói để tiếp tục tải nhạc lên.',
+                  : LanguageService().text(
+                      '🔒 Dung lượng lưu trữ đã đầy — nâng cấp gói để tiếp tục tải nhạc lên.',
+                      '🔒 Storage quota is full — upgrade your plan to continue uploading.',
+                    ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? Colors.white.withValues(alpha: 0.72) : AppColors.lightTextSecondary,
@@ -1389,9 +1424,9 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                child: const Text(
-                  'Nâng cấp gói ngay',
-                  style: TextStyle(
+                child: Text(
+                  LanguageService().text('Nâng cấp gói ngay', 'Upgrade plan now'),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
@@ -1403,7 +1438,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
             TextButton(
               onPressed: () => Navigator.pop(modalContext),
               child: Text(
-                'Để sau',
+                LanguageService().text('Để sau', 'Later'),
                 style: TextStyle(
                   color: isDark ? Colors.white.withValues(alpha: 0.6) : AppColors.lightTextSecondary,
                   fontWeight: FontWeight.w600,
@@ -1469,7 +1504,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                 TextButton(
                   onPressed: () => Navigator.pop(context),
                   child: Text(
-                    'Huỷ',
+                    LanguageService().text('Huỷ', 'Cancel'),
                     style: TextStyle(
                       color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                       fontWeight: FontWeight.w600,
@@ -1477,7 +1512,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                   ),
                 ),
                 Text(
-                  'Upload bài hát',
+                  LanguageService().text('Upload bài hát', 'Upload Song'),
                   style: TextStyle(
                     color: isDark ? Colors.white : AppColors.lightTextPrimary,
                     fontSize: 18,
@@ -1503,7 +1538,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                         children: [
                           // Audio File Uploader (Prompt #032 design)
                           Text(
-                            'File âm thanh bài hát *',
+                            LanguageService().text('File âm thanh bài hát *', 'Song audio file *'),
                             style: TextStyle(
                               color: isDark ? Colors.white : AppColors.lightTextPrimary,
                               fontSize: 13,
@@ -1515,9 +1550,9 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                             file: _audioFile,
                             fileName: _audioFileName,
                             fileSize: _audioFileSize,
-                            title: 'Kéo thả file nhạc hoặc',
-                            browseText: 'chọn bài hát',
-                            subtitle: 'MP3, M4A, WAV · tối đa 50 MB',
+                            title: LanguageService().text('Kéo thả file nhạc hoặc', 'Drag & drop audio file or'),
+                            browseText: LanguageService().text('chọn bài hát', 'browse song'),
+                            subtitle: LanguageService().text('MP3, M4A, WAV · tối đa 50 MB', 'MP3, M4A, WAV · max 50 MB'),
                             isAudio: true,
                             onTap: _pickAudioFile,
                             onRemove: () => setState(() {
@@ -1531,7 +1566,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
 
                           // Cover Image Uploader (Prompt #032 design)
                           Text(
-                            'Ảnh bìa (tuỳ chọn)',
+                            LanguageService().text('Ảnh bìa (tuỳ chọn)', 'Cover image (optional)'),
                             style: TextStyle(
                               color: isDark ? Colors.white : AppColors.lightTextPrimary,
                               fontSize: 13,
@@ -1543,9 +1578,9 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                             file: _imageFile,
                             fileName: _imageFileName,
                             fileSize: _imageFileSize,
-                            title: 'Kéo thả ảnh bìa hoặc',
-                            browseText: 'chọn ảnh',
-                            subtitle: 'PNG, JPG, WEBP · tối đa 10 MB',
+                            title: LanguageService().text('Kéo thả ảnh bìa hoặc', 'Drag & drop cover image or'),
+                            browseText: LanguageService().text('chọn ảnh', 'browse image'),
+                            subtitle: LanguageService().text('PNG, JPG, WEBP · tối đa 10 MB', 'PNG, JPG, WEBP · max 10 MB'),
                             compact: true,
                             isAudio: false,
                             isImage: true,
@@ -1559,7 +1594,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                           const SizedBox(height: 10),
                           _buildTextField(
                             controller: _imageUrlController,
-                            label: 'Hoặc dán URL ảnh bìa (tuỳ chọn)',
+                            label: LanguageService().text('Hoặc dán URL ảnh bìa (tuỳ chọn)', 'Or paste cover image URL (optional)'),
                             hint: 'https://example.com/cover.jpg',
                           ),
 
@@ -1568,8 +1603,8 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                           // Title
                           _buildTextField(
                             controller: _titleController,
-                            label: 'Tên bài hát (tuỳ chọn)',
-                            hint: 'Bỏ trống để dùng tên file',
+                            label: LanguageService().text('Tên bài hát (tuỳ chọn)', 'Song title (optional)'),
+                            hint: LanguageService().text('Bỏ trống để dùng tên file', 'Leave blank to use file name'),
                           ),
 
                           const SizedBox(height: 16),
@@ -1577,14 +1612,14 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                           // Artist
                           _buildTextField(
                             controller: _artistController,
-                            label: 'Nghệ sĩ (tuỳ chọn)',
-                            hint: 'Nhập tên nghệ sĩ hoặc để trống',
+                            label: LanguageService().text('Nghệ sĩ (tuỳ chọn)', 'Artist (optional)'),
+                            hint: LanguageService().text('Nhập tên nghệ sĩ hoặc để trống', 'Enter artist name or leave blank'),
                           ),
 
                           const SizedBox(height: 16),
 
                           // Topic
-                          _buildLabel('Chủ đề (tuỳ chọn)'),
+                          _buildLabel(LanguageService().text('Chủ đề (tuỳ chọn)', 'Topic (optional)')),
                           const SizedBox(height: 8),
                           _buildTopicDropdown(),
 
@@ -1593,8 +1628,8 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                           // Lyrics
                           _buildTextField(
                             controller: _lyricsController,
-                            label: 'Lời bài hát (tuỳ chọn)',
-                            hint: 'Nhập lời bài hát (hỗ trợ định dạng LRC)...',
+                            label: LanguageService().text('Lời bài hát (tuỳ chọn)', 'Lyrics (optional)'),
+                            hint: LanguageService().text('Nhập lời bài hát (hỗ trợ định dạng LRC)...', 'Enter lyrics (supports LRC format)...'),
                             maxLines: 4,
                           ),
 
@@ -1611,7 +1646,7 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                             ),
                             child: SwitchListTile(
                               title: Text(
-                                'Công khai bài hát',
+                                LanguageService().text('Công khai bài hát', 'Make song public'),
                                 style: TextStyle(
                                   color: isDark ? Colors.white : AppColors.lightTextPrimary,
                                   fontSize: 14,
@@ -1620,8 +1655,8 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                               ),
                               subtitle: Text(
                                 _isPublic
-                                    ? 'Mọi người đều có thể nghe bài hát này'
-                                    : 'Chỉ bạn mới có thể nghe bài hát này',
+                                    ? LanguageService().text('Mọi người đều có thể nghe bài hát này', 'Everyone can listen to this song')
+                                    : LanguageService().text('Chỉ bạn mới có thể nghe bài hát này', 'Only you can listen to this song'),
                                 style: TextStyle(
                                   color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                                   fontSize: 12,
@@ -1662,9 +1697,9 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
                                 shadowColor: Colors.transparent,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
                               ),
-                              child: const Text(
-                                'Tải lên ngay',
-                                style: TextStyle(
+                              child: Text(
+                                LanguageService().text('Tải lên ngay', 'Upload now'),
+                                style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
@@ -1685,24 +1720,24 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
   }
 
   Widget _buildUploadingView() {
-    return const Center(
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircularProgressIndicator(color: AppColors.secondary),
-          SizedBox(height: 24),
+          const CircularProgressIndicator(color: AppColors.secondary),
+          const SizedBox(height: 24),
           Text(
-            'Đang upload...',
-            style: TextStyle(
+            LanguageService().text('Đang upload...', 'Uploading...'),
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 18,
               fontWeight: FontWeight.bold,
             ),
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           Text(
-            'Vui lòng chờ trong giây lát',
-            style: TextStyle(color: Colors.white54, fontSize: 14),
+            LanguageService().text('Vui lòng chờ trong giây lát', 'Please wait a moment'),
+            style: const TextStyle(color: Colors.white54, fontSize: 14),
           ),
         ],
       ),
@@ -1772,15 +1807,18 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
           color: isDark ? const Color(0xFF120E24) : const Color(0xFFF3F4F6),
           borderRadius: BorderRadius.circular(14),
         ),
-        child: const Row(
+        child: Row(
           children: [
-            SizedBox(
+            const SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.secondary),
             ),
-            SizedBox(width: 12),
-            Text('Đang tải chủ đề...', style: TextStyle(color: Colors.grey, fontSize: 13)),
+            const SizedBox(width: 12),
+            Text(
+              LanguageService().text('Đang tải chủ đề...', 'Loading topics...'),
+              style: const TextStyle(color: Colors.grey, fontSize: 13),
+            ),
           ],
         ),
       );
@@ -1796,7 +1834,10 @@ class _UploadBottomSheetState extends State<_UploadBottomSheet> {
       child: DropdownButtonHideUnderline(
         child: DropdownButton<Topic>(
           value: _selectedTopic,
-          hint: Text('Chọn chủ đề', style: TextStyle(color: isDark ? Colors.white38 : Colors.black38, fontSize: 13)),
+          hint: Text(
+            LanguageService().text('Chọn chủ đề', 'Select topic'),
+            style: TextStyle(color: isDark ? Colors.white38 : Colors.black38, fontSize: 13),
+          ),
           isExpanded: true,
           dropdownColor: isDark ? const Color(0xFF1A1430) : Colors.white,
           icon: const Icon(Icons.arrow_drop_down_rounded, color: AppColors.secondary),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/audio/global_audio_state.dart';
 import '../../core/services/app_tab_service.dart';
+import '../../core/services/language_service.dart';
 import '../../core/utils/app_toast.dart';
 import '../../data/services/notification_api_service.dart';
 import '../../data/services/song_api_service.dart';
@@ -153,7 +154,7 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
             sender = planName != null ? 'MusicFlow $planName' : 'MusicFlow Premium';
             badgeEmoji = '👑';
           } else if (type == 'song_moderation_result') {
-            sender = 'MusicFlow Kiểm duyệt';
+            sender = LanguageService().text('MusicFlow Kiểm duyệt', 'MusicFlow Moderation');
             final status = meta['status']?.toString();
             if (status == 'SAFE' || rawTitle.contains('duyệt') || rawTitle.contains('an toàn')) {
               badgeEmoji = '✅';
@@ -164,28 +165,30 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
             }
           } else if (type == 'admin_moderation_alert') {
             final status = meta['status']?.toString();
-            sender = status == 'BLOCK' ? 'Cảnh báo vi phạm' : 'Hệ thống kiểm duyệt';
+            sender = status == 'BLOCK'
+                ? LanguageService().text('Cảnh báo vi phạm', 'Violation Alert')
+                : LanguageService().text('Hệ thống kiểm duyệt', 'Moderation System');
             badgeEmoji = status == 'BLOCK' ? '🚨' : '🛡️';
           } else if (type == 'artist_milestone') {
-            sender = 'MusicFlow Cột mốc';
+            sender = LanguageService().text('MusicFlow Cột mốc', 'MusicFlow Milestone');
             badgeEmoji = '🎉';
           } else {
-            sender = 'Hệ thống MusicFlow';
+            sender = LanguageService().text('Hệ thống MusicFlow', 'MusicFlow System');
             badgeEmoji = '🔔';
           }
         } else if (type == 'artist_release') {
-          sender = meta['artistName']?.toString() ?? 'Nghệ sĩ';
+          sender = meta['artistName']?.toString() ?? LanguageService().text('Nghệ sĩ', 'Artist');
           avatarUrl = meta['songCover']?.toString() ?? meta['artistAvatar']?.toString();
           badgeEmoji = '🎵';
         } else if (type == 'artist_follow') {
-          sender = meta['followerName']?.toString() ?? 'Thính giả mới';
+          sender = meta['followerName']?.toString() ?? LanguageService().text('Thính giả mới', 'New Listener');
           avatarUrl = meta['followerAvatar']?.toString();
           badgeEmoji = '👤';
         } else if (type == 'interaction') {
           sender = meta['senderName']?.toString() ??
               meta['actorName']?.toString() ??
               meta['commenterName']?.toString() ??
-              'Người dùng';
+              LanguageService().text('Người dùng', 'User');
           avatarUrl = meta['senderAvatar']?.toString() ??
               meta['actorAvatar']?.toString() ??
               meta['commenterAvatar']?.toString();
@@ -195,7 +198,7 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
               rawContent.toLowerCase().contains('like');
           badgeEmoji = isLike ? '❤️' : '💬';
         } else {
-          sender = meta['senderName']?.toString() ?? 'Người dùng';
+          sender = meta['senderName']?.toString() ?? LanguageService().text('Người dùng', 'User');
           avatarUrl = meta['senderAvatar']?.toString();
           badgeEmoji = '💬';
         }
@@ -224,8 +227,11 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
         _NotificationItemData(
           id: 'mock-1',
           sender: 'Jiho Park',
-          text: 'đã trả lời bình luận của bạn: “Giai điệu bài hát này đỉnh thật!”',
-          time: 'Vừa xong',
+          text: LanguageService().text(
+            'đã trả lời bình luận của bạn: “Giai điệu bài hát này đỉnh thật!”',
+            'replied to your comment: "This melody is amazing!"',
+          ),
+          time: LanguageService().text('Vừa xong', 'Just now'),
           gradientColors: const [Color(0xFF3D8BFF), Color(0xFF22C3A6)],
           badgeEmoji: '💬',
           isRead: false,
@@ -233,17 +239,23 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
         _NotificationItemData(
           id: 'mock-2',
           sender: 'Doyun Han',
-          text: 'đã nhắc đến bạn: “@MusicFlow bạn đã nghe bản remix mới chưa?”',
-          time: 'Vừa xong',
+          text: LanguageService().text(
+            'đã nhắc đến bạn: “@MusicFlow bạn đã nghe bản remix mới chưa?”',
+            'mentioned you: "@MusicFlow have you heard the new remix yet?"',
+          ),
+          time: LanguageService().text('Vừa xong', 'Just now'),
           gradientColors: const [Color(0xFF8B6CFF), Color(0xFF5B8CFF)],
           badgeEmoji: '💬',
           isRead: false,
         ),
         _NotificationItemData(
           id: 'mock-3',
-          sender: 'MusicFlow Kiểm duyệt',
-          text: 'đã phê duyệt bản phát hành ca khúc “Spring Flow 2026”',
-          time: '12 phút trước',
+          sender: LanguageService().text('MusicFlow Kiểm duyệt', 'MusicFlow Moderation'),
+          text: LanguageService().text(
+            'đã phê duyệt bản phát hành ca khúc “Spring Flow 2026”',
+            'approved the release of "Spring Flow 2026"',
+          ),
+          time: LanguageService().text('12 phút trước', '12m ago'),
           gradientColors: const [Color(0xFF22C3A6), Color(0xFF0EA5E9)],
           badgeEmoji: '✅',
           isRead: false,
@@ -252,8 +264,11 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
         _NotificationItemData(
           id: 'mock-4',
           sender: 'Mina Jung',
-          text: 'đã bắt đầu theo dõi trang nghệ sĩ của bạn',
-          time: '1 giờ trước',
+          text: LanguageService().text(
+            'đã bắt đầu theo dõi trang nghệ sĩ của bạn',
+            'started following your artist page',
+          ),
+          time: LanguageService().text('1 giờ trước', '1h ago'),
           gradientColors: const [Color(0xFFFF7A93), Color(0xFFB04FD0)],
           badgeEmoji: '👤',
           isRead: true,
@@ -261,8 +276,11 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
         _NotificationItemData(
           id: 'mock-5',
           sender: 'MusicFlow AI',
-          text: 'Hạn mức AI DJ của bạn đã được làm mới, bắt đầu nghe nhạc ngay!',
-          time: 'Hôm qua',
+          text: LanguageService().text(
+            'Hạn mức AI DJ của bạn đã được làm mới, bắt đầu nghe nhạc ngay!',
+            'Your AI DJ quota has been refreshed, start listening now!',
+          ),
+          time: LanguageService().text('Hôm qua', 'Yesterday'),
           gradientColors: const [Color(0xFFFFB547), Color(0xFFFF7A45)],
           badgeEmoji: '✨',
           isRead: true,
@@ -282,10 +300,10 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
 
   String _formatTime(DateTime time) {
     final diff = DateTime.now().difference(time);
-    if (diff.inMinutes < 1) return 'Vừa xong';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} phút trước';
-    if (diff.inHours < 24) return '${diff.inHours} giờ trước';
-    if (diff.inDays < 7) return '${diff.inDays} ngày trước';
+    if (diff.inMinutes < 1) return LanguageService().text('Vừa xong', 'Just now');
+    if (diff.inMinutes < 60) return LanguageService().text('${diff.inMinutes} phút trước', '${diff.inMinutes}m ago');
+    if (diff.inHours < 24) return LanguageService().text('${diff.inHours} giờ trước', '${diff.inHours}h ago');
+    if (diff.inDays < 7) return LanguageService().text('${diff.inDays} ngày trước', '${diff.inDays}d ago');
     return '${time.day}/${time.month}/${time.year}';
   }
 
@@ -324,7 +342,13 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
     }
 
     NotificationApiService.markAllAsRead();
-    AppToast.showSuccess(context, 'Đã đánh dấu tất cả thông báo là đã đọc');
+    AppToast.showSuccess(
+      context,
+      LanguageService().text(
+        'Đã đánh dấu tất cả thông báo là đã đọc',
+        'All notifications marked as read',
+      ),
+    );
   }
 
   Future<void> _handleNotificationTap(_NotificationItemData item) async {
@@ -358,7 +382,10 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
     }
 
     if (songId != null && songId.isNotEmpty) {
-      AppToast.showInfo(context, 'Đang mở bình luận bài hát...');
+      AppToast.showInfo(
+        context,
+        LanguageService().text('Đang mở bình luận bài hát...', 'Opening song comments...'),
+      );
       try {
         final song = await SongApiService.fetchSongById(songId);
         if (song != null && mounted) {
@@ -500,7 +527,7 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                                 children: [
                                   // Tab 1: All (.u074-tab)
                                   _buildTabButton(
-                                    label: 'Tất cả',
+                                    label: LanguageService().text('Tất cả', 'All'),
                                     isSelected: _selectedTab == 0,
                                     onTap: () => setState(() => _selectedTab = 0),
                                     isDark: isDark,
@@ -509,7 +536,7 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
 
                                   // Tab 2: Mentions / Unread
                                   _buildTabButton(
-                                    label: 'Chưa đọc',
+                                    label: LanguageService().text('Chưa đọc', 'Unread'),
                                     isSelected: _selectedTab == 1,
                                     badgeCount: unreadCount > 0 ? unreadCount : null,
                                     onTap: () => setState(() => _selectedTab = 1),
@@ -532,7 +559,7 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                                           MaterialTapTargetSize.shrinkWrap,
                                     ),
                                     child: Text(
-                                      'Đã đọc tất cả',
+                                      LanguageService().text('Đã đọc tất cả', 'Mark all read'),
                                       style: TextStyle(
                                         color: unreadCount > 0
                                             ? const Color(0xFFB7A4FF)
@@ -913,7 +940,7 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Không có thông báo mới',
+              LanguageService().text('Không có thông báo mới', 'No new notifications'),
               style: TextStyle(
                 color: isDark ? Colors.white70 : Colors.black87,
                 fontSize: 14,
@@ -922,7 +949,10 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Các hoạt động âm nhạc của bạn sẽ hiển thị tại đây.',
+              LanguageService().text(
+                'Các hoạt động âm nhạc của bạn sẽ hiển thị tại đây.',
+                'Your music activities will appear here.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? Colors.white38 : Colors.black45,

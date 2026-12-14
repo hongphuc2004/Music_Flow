@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:musicflow_app/core/audio/global_audio_state.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
+import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/core/utils/app_toast.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/data/services/assistant_api_service.dart';
@@ -33,12 +35,27 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   bool _isLoading = false;
   bool _isSending = false;
 
-  final List<String> _quickPrompts = [
-    'Gợi ý playlist nhạc chill thư giãn cuối tuần',
-    'Nhạc tập trung học tập & làm việc năng suất',
-    'Tìm những bài hát hay nhất của Khang Việt',
-    'Nhạc acoustic acoustic nhẹ nhàng lúc trời mưa',
-    'Tạo playlist nhạc sôi động cho buổi tập gym',
+  List<String> get _quickPrompts => [
+    LanguageService().text(
+      'Gợi ý playlist nhạc chill thư giãn cuối tuần',
+      'Suggest a chill weekend relaxation playlist',
+    ),
+    LanguageService().text(
+      'Nhạc tập trung học tập & làm việc năng suất',
+      'Focus music for studying & productive work',
+    ),
+    LanguageService().text(
+      'Tìm những bài hát hay nhất của Khang Việt',
+      'Find the best songs by Khang Viet',
+    ),
+    LanguageService().text(
+      'Nhạc acoustic nhẹ nhàng lúc trời mưa',
+      'Gentle acoustic music for a rainy day',
+    ),
+    LanguageService().text(
+      'Tạo playlist nhạc sôi động cho buổi tập gym',
+      'Create an energetic playlist for gym workout',
+    ),
   ];
 
   @override
@@ -166,7 +183,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSending = false);
-        AppToast.showError(context, 'Lỗi gửi tin nhắn: $e');
+        AppToast.showError(
+          context,
+          LanguageService().text(
+            'Lỗi gửi tin nhắn: $e',
+            'Error sending message: $e',
+          ),
+        );
       }
     }
   }
@@ -237,7 +260,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           for (final s in songsToAdd) {
             _globalAudioState.addToQueue(s, playNext: false);
           }
-          AppToast.showInfo(context, 'Đã thêm ${songsToAdd.length} bài hát vào danh sách phát');
+          AppToast.showInfo(
+            context,
+            LanguageService().text(
+              'Đã thêm ${songsToAdd.length} bài hát vào danh sách phát',
+              'Added ${songsToAdd.length} songs to queue',
+            ),
+          );
           hasHandledPlayback = true;
           break;
         }
@@ -338,6 +367,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   void _showConversationsHistorySheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = isDark ? const Color(0xFF140E26) : AppColors.lightSurface;
+    final textPrimary = isDark ? Colors.white : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? Colors.white54 : AppColors.lightTextSecondary;
+    final accentCyan = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0891B2);
+    final itemBg = isDark ? Colors.white.withOpacity(0.04) : AppColors.lightBackground;
+    final itemBorder = isDark ? Colors.white.withOpacity(0.06) : AppColors.lightBorder;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -345,9 +382,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       builder: (_) => Container(
         height: MediaQuery.of(context).size.height * 0.65,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        decoration: const BoxDecoration(
-          color: Color(0xFF140E26),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -357,7 +394,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: isDark ? Colors.white24 : Colors.black12,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -366,10 +403,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Lịch sử trò chuyện',
+                Text(
+                  LanguageService().text(
+                    'Lịch sử trò chuyện',
+                    'Chat history',
+                  ),
                   style: TextStyle(
-                    color: Colors.white,
+                    color: textPrimary,
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                   ),
@@ -379,10 +419,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     Navigator.pop(context);
                     _startNewConversation();
                   },
-                  icon: const Icon(Icons.add_rounded, size: 18, color: Color(0xFF00E5FF)),
-                  label: const Text(
-                    'Đoạn chat mới',
-                    style: TextStyle(color: Color(0xFF00E5FF), fontWeight: FontWeight.bold),
+                  icon: Icon(Icons.add_rounded, size: 18, color: accentCyan),
+                  label: Text(
+                    LanguageService().text('Đoạn chat mới', 'New chat'),
+                    style: TextStyle(color: accentCyan, fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -390,10 +430,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             const SizedBox(height: 12),
             Expanded(
               child: _conversations.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
-                        'Chưa có cuộc trò chuyện nào',
-                        style: TextStyle(color: Colors.white54),
+                        LanguageService().text(
+                          'Chưa có cuộc trò chuyện nào',
+                          'No conversations yet',
+                        ),
+                        style: TextStyle(color: textSecondary),
                       ),
                     )
                   : ListView.builder(
@@ -406,25 +449,25 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                           margin: const EdgeInsets.only(bottom: 8),
                           decoration: BoxDecoration(
                             color: isCurrent
-                                ? const Color(0xFF6C63FF).withOpacity(0.18)
-                                : Colors.white.withOpacity(0.04),
+                                ? AppColors.primary.withOpacity(isDark ? 0.18 : 0.10)
+                                : itemBg,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: isCurrent
-                                  ? const Color(0xFF6C63FF).withOpacity(0.4)
-                                  : Colors.white.withOpacity(0.06),
+                                  ? AppColors.primary.withOpacity(0.4)
+                                  : itemBorder,
                             ),
                           ),
                           child: ListTile(
-                            leading: const Icon(
+                            leading: Icon(
                               Icons.chat_bubble_outline_rounded,
-                              color: Color(0xFF00E5FF),
+                              color: accentCyan,
                               size: 20,
                             ),
                             title: Text(
                               conv.title,
                               style: TextStyle(
-                                color: isCurrent ? const Color(0xFF00E5FF) : Colors.white,
+                                color: isCurrent ? accentCyan : textPrimary,
                                 fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
                                 fontSize: 14,
                               ),
@@ -432,7 +475,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             trailing: IconButton(
-                              icon: const Icon(Icons.delete_outline_rounded, color: Colors.white38, size: 18),
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                color: isDark ? Colors.white38 : Colors.black38,
+                                size: 18,
+                              ),
                               onPressed: () async {
                                 final success = await AssistantApiService.deleteConversation(conv.id);
                                 if (success && mounted) {
@@ -461,14 +508,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   void _showQuotaExceededSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (_) => Container(
         padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Color(0xFF160E2E),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF160E2E) : AppColors.lightSurface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -482,15 +530,29 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               child: const Icon(Icons.workspace_premium_rounded, color: Color(0xFFF59E0B), size: 36),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Hết lượt yêu cầu AI hôm nay',
-              style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              LanguageService().text(
+                'Hết lượt yêu cầu AI hôm nay',
+                'Daily AI request limit reached',
+              ),
+              style: TextStyle(
+                color: isDark ? Colors.white : AppColors.lightTextPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Bạn đã sử dụng hết lượt yêu cầu AI miễn phí. Nâng cấp lên gói MusicFlow Premium để nhận thêm lượt trò chuyện và mở khóa AI 24/7.',
+            Text(
+              LanguageService().text(
+                'Bạn đã sử dụng hết lượt yêu cầu AI miễn phí. Nâng cấp lên gói MusicFlow Premium để nhận thêm lượt trò chuyện và mở khóa AI 24/7.',
+                'You have used all your free AI requests. Upgrade to MusicFlow Premium for more chats and 24/7 AI access.',
+              ),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+              style: TextStyle(
+                color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
+                fontSize: 13,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 20),
             SizedBox(
@@ -505,9 +567,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   backgroundColor: const Color(0xFFF59E0B),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                child: const Text(
-                  'Nâng Cấp Premium Ngay',
-                  style: TextStyle(color: Color(0xFF090D1A), fontWeight: FontWeight.w800, fontSize: 14),
+                child: Text(
+                  LanguageService().text(
+                    'Nâng Cấp Premium Ngay',
+                    'Upgrade to Premium Now',
+                  ),
+                  style: const TextStyle(color: Color(0xFF090D1A), fontWeight: FontWeight.w800, fontSize: 14),
                 ),
               ),
             ),
@@ -519,8 +584,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? AppColors.darkBackground : AppColors.lightBackground;
+    final textPrimary = isDark ? Colors.white : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? Colors.white54 : AppColors.lightTextSecondary;
+    final iconColor = isDark ? Colors.white70 : AppColors.lightTextPrimary;
+    final accentCyan = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0891B2);
+
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0716),
+      backgroundColor: bgColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -529,7 +601,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             Container(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withOpacity(0.3), width: 1.5),
+                border: Border.all(
+                  color: isDark ? Colors.white.withOpacity(0.3) : AppColors.lightBorder,
+                  width: 1.5,
+                ),
               ),
               child: ClipOval(
                 child: Image.asset(
@@ -544,9 +619,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'MusicFlow AI',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
+                  style: TextStyle(color: textPrimary, fontWeight: FontWeight.w800, fontSize: 16),
                 ),
                 Row(
                   children: [
@@ -559,9 +634,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Text(
-                      'Trợ lý âm nhạc 24/7',
-                      style: TextStyle(color: Colors.white54, fontSize: 10),
+                    Text(
+                      LanguageService().text(
+                        'Trợ lý âm nhạc 24/7',
+                        '24/7 Music Assistant',
+                      ),
+                      style: TextStyle(color: textSecondary, fontSize: 10),
                     ),
                   ],
                 ),
@@ -582,12 +660,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 decoration: BoxDecoration(
                   color: _quota!.isPremium
                       ? const Color(0xFFF59E0B).withOpacity(0.18)
-                      : Colors.white.withOpacity(0.08),
+                      : (isDark ? Colors.white.withOpacity(0.08) : AppColors.lightSurface),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: _quota!.isPremium
                         ? const Color(0xFFF59E0B).withOpacity(0.4)
-                        : Colors.white.withOpacity(0.12),
+                        : (isDark ? Colors.white.withOpacity(0.12) : AppColors.lightBorder),
                   ),
                 ),
                 child: Row(
@@ -596,7 +674,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     Icon(
                       _quota!.isPremium ? Icons.workspace_premium_rounded : Icons.flash_on_rounded,
                       size: 13,
-                      color: _quota!.isPremium ? const Color(0xFFF59E0B) : const Color(0xFF00E5FF),
+                      color: _quota!.isPremium ? const Color(0xFFF59E0B) : accentCyan,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -604,7 +682,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: _quota!.isPremium ? const Color(0xFFF59E0B) : Colors.white70,
+                        color: _quota!.isPremium ? const Color(0xFFF59E0B) : iconColor,
                       ),
                     ),
                   ],
@@ -613,15 +691,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             ),
           // History Button
           IconButton(
-            icon: const Icon(Icons.history_rounded, color: Colors.white70),
+            icon: Icon(Icons.history_rounded, color: iconColor),
             onPressed: _showConversationsHistorySheet,
-            tooltip: 'Lịch sử trò chuyện',
+            tooltip: LanguageService().text('Lịch sử trò chuyện', 'Chat history'),
           ),
           // New Chat Button
           IconButton(
-            icon: const Icon(Icons.add_comment_outlined, color: Colors.white70),
+            icon: Icon(Icons.add_comment_outlined, color: iconColor),
             onPressed: _startNewConversation,
-            tooltip: 'Đoạn chat mới',
+            tooltip: LanguageService().text('Đoạn chat mới', 'New chat'),
           ),
         ],
       ),
@@ -659,6 +737,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   Widget _buildStarterView() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary = isDark ? Colors.white : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? Colors.white60 : AppColors.lightTextSecondary;
+    final accentCyan = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0891B2);
+    final chipBg = isDark ? Colors.white.withOpacity(0.04) : AppColors.lightSurface;
+    final chipBorder = isDark ? Colors.white.withOpacity(0.08) : AppColors.lightBorder;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: Column(
@@ -669,12 +754,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF7C3AED).withOpacity(0.55),
+                  color: const Color(0xFF7C3AED).withOpacity(isDark ? 0.55 : 0.28),
                   blurRadius: 28,
                   spreadRadius: 3,
                 ),
                 BoxShadow(
-                  color: const Color(0xFF00E5FF).withOpacity(0.35),
+                  color: const Color(0xFF00E5FF).withOpacity(isDark ? 0.35 : 0.2),
                   blurRadius: 16,
                   spreadRadius: 1,
                 ),
@@ -690,20 +775,26 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'Trợ lý âm nhạc MusicFlow AI',
+          Text(
+            LanguageService().text(
+              'Trợ lý âm nhạc MusicFlow AI',
+              'MusicFlow AI Music Assistant',
+            ),
             style: TextStyle(
-              color: Colors.white,
+              color: textPrimary,
               fontSize: 20,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.3,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Yêu cầu bài hát, tạo playlist theo cảm xúc, tìm hiểu nghệ sĩ hoặc giải thích lời bài hát ngay tức thì.',
+          Text(
+            LanguageService().text(
+              'Yêu cầu bài hát, tạo playlist theo cảm xúc, tìm hiểu nghệ sĩ hoặc giải thích lời bài hát ngay tức thì.',
+              'Request songs, create mood playlists, explore artists, or explain lyrics instantly.',
+            ),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white60, fontSize: 13, height: 1.4),
+            style: TextStyle(color: textSecondary, fontSize: 13, height: 1.4),
           ),
           const SizedBox(height: 24),
 
@@ -711,9 +802,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'GỢI Ý YÊU CẦU NHANH',
+              LanguageService().text(
+                'GỢI Ý YÊU CẦU NHANH',
+                'QUICK PROMPTS',
+              ),
               style: TextStyle(
-                color: const Color(0xFF00E5FF).withOpacity(0.9),
+                color: accentCyan.withOpacity(0.95),
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.0,
@@ -729,21 +823,29 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.04),
+                      color: chipBg,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white.withOpacity(0.08)),
+                      border: Border.all(color: chipBorder),
+                      boxShadow: isDark ? null : AppShadows.cardShadow,
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.flash_on_rounded, size: 16, color: Color(0xFF00E5FF)),
+                        Icon(Icons.flash_on_rounded, size: 16, color: accentCyan),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             prompt,
-                            style: const TextStyle(color: Colors.white70, fontSize: 13),
+                            style: TextStyle(
+                              color: isDark ? Colors.white70 : AppColors.lightTextPrimary,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
-                        const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Colors.white30),
+                        Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 12,
+                          color: isDark ? Colors.white30 : Colors.black26,
+                        ),
                       ],
                     ),
                   ),
@@ -755,6 +857,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   Widget _buildMessageBubble(AssistantMessage msg) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isAssistant = msg.isAssistant;
     final externalLinks = msg.metadata['externalLinks'] is List
         ? (msg.metadata['externalLinks'] as List).whereType<Map>().toList()
@@ -773,7 +876,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withOpacity(0.2), width: 1),
+                    border: Border.all(
+                      color: isDark ? Colors.white.withOpacity(0.2) : AppColors.lightBorder,
+                      width: 1,
+                    ),
                   ),
                   child: ClipOval(
                     child: Image.asset(
@@ -793,16 +899,29 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     gradient: isAssistant
                         ? null
                         : const LinearGradient(colors: [Color(0xFF6C63FF), Color(0xFF5A4FE0)]),
-                    color: isAssistant ? Colors.white.withOpacity(0.06) : null,
+                    color: isAssistant
+                        ? (isDark ? Colors.white.withOpacity(0.06) : AppColors.lightSurface)
+                        : null,
                     borderRadius: BorderRadius.circular(18).copyWith(
                       bottomLeft: isAssistant ? const Radius.circular(4) : const Radius.circular(18),
                       bottomRight: !isAssistant ? const Radius.circular(4) : const Radius.circular(18),
                     ),
-                    border: isAssistant ? Border.all(color: Colors.white.withOpacity(0.1)) : null,
+                    border: isAssistant
+                        ? Border.all(
+                            color: isDark ? Colors.white.withOpacity(0.1) : AppColors.lightBorder,
+                          )
+                        : null,
+                    boxShadow: (!isDark && isAssistant) ? AppShadows.cardShadow : null,
                   ),
                   child: Text(
                     msg.content,
-                    style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.45),
+                    style: TextStyle(
+                      color: isAssistant
+                          ? (isDark ? Colors.white : AppColors.lightTextPrimary)
+                          : Colors.white,
+                      fontSize: 14,
+                      height: 1.45,
+                    ),
                   ),
                 ),
               ),
@@ -817,7 +936,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: externalLinks.map((link) {
-                  final label = link['label']?.toString() ?? 'Mở nền tảng';
+                  final label = link['label']?.toString() ??
+                      LanguageService().text('Mở nền tảng', 'Open platform');
                   final url = link['url']?.toString() ?? '';
                   return OutlinedButton.icon(
                     onPressed: () => _openExternalMusicLink(url),
@@ -851,30 +971,53 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           'music.apple.com',
           'itunes.apple.com',
         }.contains(uri.host)) {
-      AppToast.showError(context, 'Liên kết nền tảng âm nhạc không hợp lệ.');
+      AppToast.showError(
+        context,
+        LanguageService().text(
+          'Liên kết nền tảng âm nhạc không hợp lệ.',
+          'Invalid music platform link.',
+        ),
+      );
       return;
     }
 
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && mounted) {
-      AppToast.showError(context, 'Không thể mở liên kết nền tảng âm nhạc.');
+      AppToast.showError(
+        context,
+        LanguageService().text(
+          'Không thể mở liên kết nền tảng âm nhạc.',
+          'Could not open music platform link.',
+        ),
+      );
     }
   }
 
   Widget _buildEmbeddedPlaylistCard(AssistantMessage msg) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final songs = msg.songs;
-    final playlistTitle = msg.metadata['playlist']?['title'] ?? 'Danh sách phát AI DJ đề xuất';
+    final playlistTitle = msg.metadata['playlist']?['title'] ??
+        LanguageService().text(
+          'Danh sách phát AI DJ đề xuất',
+          'AI DJ Recommended Playlist',
+        );
+    final cardBg = isDark ? const Color(0xFF1E153A) : AppColors.lightSurface;
+    final textPrimary = isDark ? Colors.white : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? Colors.white54 : AppColors.lightTextSecondary;
+    final accentCyan = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0891B2);
 
     return Container(
       margin: const EdgeInsets.only(left: 30),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E153A),
+        color: cardBg,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF6C63FF).withOpacity(0.4)),
+        border: Border.all(
+          color: isDark ? AppColors.primary.withOpacity(0.4) : AppColors.primary.withOpacity(0.25),
+        ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6C63FF).withOpacity(0.15),
+            color: AppColors.primary.withOpacity(isDark ? 0.15 : 0.08),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -892,8 +1035,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   children: [
                     Text(
                       playlistTitle,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: textPrimary,
                         fontWeight: FontWeight.w800,
                         fontSize: 14,
                       ),
@@ -901,8 +1044,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      '${songs.length} bài hát gợi ý',
-                      style: const TextStyle(color: Color(0xFF00E5FF), fontSize: 11),
+                      LanguageService().text(
+                        '${songs.length} bài hát gợi ý',
+                        '${songs.length} recommended songs',
+                      ),
+                      style: TextStyle(color: accentCyan, fontSize: 11, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -910,9 +1056,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               ElevatedButton.icon(
                 onPressed: () => _playAllSongs(songs),
                 icon: const Icon(Icons.play_arrow_rounded, size: 16, color: Color(0xFF090D1A)),
-                label: const Text(
-                  'Phát tất cả',
-                  style: TextStyle(color: Color(0xFF090D1A), fontWeight: FontWeight.w800, fontSize: 12),
+                label: Text(
+                  LanguageService().text('Phát tất cả', 'Play all'),
+                  style: const TextStyle(color: Color(0xFF090D1A), fontWeight: FontWeight.w800, fontSize: 12),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF00E5FF),
@@ -923,7 +1069,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          const Divider(color: Colors.white12, height: 1),
+          Divider(color: isDark ? Colors.white12 : AppColors.lightBorder, height: 1),
           const SizedBox(height: 6),
 
           // Top 3 preview songs
@@ -940,20 +1086,20 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     errorBuilder: (_, __, ___) => Container(
                       width: 36,
                       height: 36,
-                      color: Colors.grey[800],
-                      child: const Icon(Icons.music_note, size: 18, color: Colors.white54),
+                      color: isDark ? Colors.grey[800] : Colors.grey[200],
+                      child: Icon(Icons.music_note, size: 18, color: textSecondary),
                     ),
                   ),
                 ),
                 title: Text(
                   s.title,
-                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 subtitle: Text(
                   s.artists.join(', '),
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                  style: TextStyle(color: textSecondary, fontSize: 11),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -969,6 +1115,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   Widget _buildTypingIndicator() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -985,21 +1132,31 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.06),
+              color: isDark ? Colors.white.withOpacity(0.06) : AppColors.lightSurface,
               borderRadius: BorderRadius.circular(16),
+              border: isDark ? null : Border.all(color: AppColors.lightBorder),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 SizedBox(
                   width: 14,
                   height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF00E5FF)),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: isDark ? const Color(0xFF00E5FF) : AppColors.primary,
+                  ),
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: 8),
                 Text(
-                  'AI đang suy nghĩ và tìm kiếm nhạc...',
-                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                  LanguageService().text(
+                    'AI đang suy nghĩ và tìm kiếm nhạc...',
+                    'AI is thinking and searching for music...',
+                  ),
+                  style: TextStyle(
+                    color: isDark ? Colors.white60 : AppColors.lightTextSecondary,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
@@ -1010,6 +1167,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   Widget _buildInputBar() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomPadding = MediaQuery.of(context).viewInsets.bottom > 0
         ? 8.0
         : MediaQuery.of(context).padding.bottom + 8.0;
@@ -1022,16 +1180,23 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         bottom: bottomPadding,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF120C22),
-        border: Border(top: BorderSide(color: Colors.white.withOpacity(0.08))),
+        color: isDark ? const Color(0xFF120C22) : AppColors.lightSurface,
+        border: Border(
+          top: BorderSide(
+            color: isDark ? Colors.white.withOpacity(0.08) : AppColors.lightBorder,
+          ),
+        ),
       ),
       child: Row(
         children: [
           // Voice button
           IconButton(
-            icon: const Icon(Icons.mic_rounded, color: Color(0xFF00E5FF)),
+            icon: Icon(
+              Icons.mic_rounded,
+              color: isDark ? const Color(0xFF00E5FF) : AppColors.primary,
+            ),
             onPressed: _openVoiceInput,
-            tooltip: 'Nói với AI',
+            tooltip: LanguageService().text('Nói với AI', 'Speak to AI'),
           ),
 
           // Text Field
@@ -1039,18 +1204,29 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.06),
+                color: isDark ? Colors.white.withOpacity(0.06) : AppColors.lightBackground,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
+                border: Border.all(
+                  color: isDark ? Colors.white.withOpacity(0.1) : AppColors.lightBorder,
+                ),
               ),
               child: TextField(
                 controller: _textController,
-                style: const TextStyle(color: Colors.white, fontSize: 14),
-                decoration: const InputDecoration(
-                  hintText: 'Hỏi trợ lý AI hoặc yêu cầu nhạc...',
-                  hintStyle: TextStyle(color: Colors.white38, fontSize: 13),
+                style: TextStyle(
+                  color: isDark ? Colors.white : AppColors.lightTextPrimary,
+                  fontSize: 14,
+                ),
+                decoration: InputDecoration(
+                  hintText: LanguageService().text(
+                    'Hỏi trợ lý AI hoặc yêu cầu nhạc...',
+                    'Ask AI assistant or request music...',
+                  ),
+                  hintStyle: TextStyle(
+                    color: isDark ? Colors.white38 : AppColors.lightTextSecondary,
+                    fontSize: 13,
+                  ),
                   border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(vertical: 10),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 ),
                 onSubmitted: _sendMessage,
               ),

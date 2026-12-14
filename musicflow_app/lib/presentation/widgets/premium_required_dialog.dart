@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/presentation/screens/premium/premium_screen.dart';
 import 'package:musicflow_app/presentation/widgets/premium_badge.dart';
 
@@ -112,10 +113,13 @@ class PremiumRequiredDialog extends StatelessWidget {
                 const SizedBox(height: 18),
 
                 // Title
-                const Text(
-                  'NÂNG CẤP PREMIUM ĐỂ NGHE TRỌN BÀI',
+                Text(
+                  LanguageService().text(
+                    'NÂNG CẤP PREMIUM ĐỂ NGHE TRỌN BÀI',
+                    'UPGRADE TO PREMIUM FOR FULL TRACK',
+                  ),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 17.5,
                     fontWeight: FontWeight.w900,
@@ -127,7 +131,10 @@ class PremiumRequiredDialog extends StatelessWidget {
 
                 // Description
                 Text(
-                  'Theo yêu cầu của đơn vị sở hữu bản quyền, bạn cần tài khoản PREMIUM để nghe trọn vẹn bài hát này',
+                  LanguageService().text(
+                    'Theo yêu cầu của đơn vị sở hữu bản quyền, bạn cần tài khoản PREMIUM để nghe trọn vẹn bài hát này',
+                    'Per the copyright holder, a PREMIUM account is required to listen to this full track',
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white.withOpacity(0.72),
@@ -156,9 +163,9 @@ class PremiumRequiredDialog extends StatelessWidget {
                         borderRadius: BorderRadius.circular(30),
                       ),
                     ),
-                    child: const Text(
-                      'NÂNG CẤP',
-                      style: TextStyle(
+                    child: Text(
+                      LanguageService().text('NÂNG CẤP', 'UPGRADE'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w900,

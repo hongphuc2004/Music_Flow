@@ -91,17 +91,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _logout() async {
+    final lang = LanguageService();
     final confirm = await showDialog<bool>(
-
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.mediumBorder),
-        title: const Text('Đăng Xuất'),
-        content: const Text('Bạn có chắc muốn đăng xuất khỏi tài khoản này?'),
+        title: Text(lang.tr('settings.logoutTitle')),
+        content: Text(lang.tr('settings.logoutConfirm')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
+            child: Text(lang.tr('settings.cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
@@ -110,7 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: AppRadius.smallBorder),
             ),
-            child: const Text('Đăng xuất'),
+            child: Text(lang.tr('settings.logout')),
           ),
         ],
       ),
@@ -121,21 +121,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
       widget.onLogout?.call();
       if (!mounted) return;
       Navigator.pop(context);
-      AppToast.showInfo(context, 'Đã đăng xuất');
+      AppToast.showInfo(context, lang.tr('settings.logoutSuccess'));
     }
   }
 
   Future<void> _clearPlayHistory() async {
+    final lang = LanguageService();
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadius.mediumBorder),
-        title: const Text('Xóa lịch sử phát'),
-        content: const Text('Bạn có chắc muốn xóa toàn bộ lịch sử nghe nhạc?'),
+        title: Text(lang.tr('settings.clearHistory')),
+        content: Text(lang.tr('settings.clearHistoryConfirm')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
+            child: Text(lang.tr('settings.cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
@@ -144,7 +145,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: AppRadius.smallBorder),
             ),
-            child: const Text('Xóa'),
+            child: Text(lang.tr('settings.delete')),
           ),
         ],
       ),
@@ -153,11 +154,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirm == true) {
       await PlayHistoryService.clearHistory();
       if (!mounted) return;
-      AppToast.showSuccess(context, 'Đã xóa lịch sử phát');
+      AppToast.showSuccess(context, lang.tr('settings.clearHistorySuccess'));
     }
   }
 
   void _showAboutDialog() {
+    final lang = LanguageService();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -182,12 +184,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Text('Phiên bản: 1.0.0'),
-            SizedBox(height: 8),
-            Text('Ứng dụng nghe nhạc trực tuyến đa nền tảng.'),
-            SizedBox(height: 16),
-            Text(
+          children: [
+            Text(lang.tr('settings.aboutVersion')),
+            const SizedBox(height: 8),
+            Text(lang.tr('settings.aboutDesc')),
+            const SizedBox(height: 16),
+            const Text(
               '© 2026 MusicFlow',
               style: TextStyle(color: Colors.grey, fontSize: 12),
             ),
@@ -196,7 +198,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Đóng'),
+            child: Text(lang.tr('settings.close')),
           ),
         ],
       ),
@@ -223,7 +225,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            'Cài đặt',
+            LanguageService().tr('settings.title'),
             style: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
           ),
         ),
@@ -234,7 +236,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             : ListView(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                 children: [
-                  _buildSectionHeader('Tài khoản'),
+                  _buildSectionHeader(LanguageService().tr('settings.account')),
                   if (_isLoggedIn && _currentUser != null) ...[
                     _buildAccountCard(),
                     const SizedBox(height: 12),
@@ -246,13 +248,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                   const SizedBox(height: AppSpacing.md),
 
-                  _buildSectionHeader('Phát nhạc'),
+                  _buildSectionHeader(LanguageService().tr('settings.playback')),
                   _buildGroupContainer(
                     children: [
                       _buildSwitchTile(
                         icon: Icons.high_quality_rounded,
-                        title: 'Chất lượng cao',
-                        subtitle: 'Phát nhạc ở chất lượng cao nhất',
+                        title: LanguageService().tr('settings.highQuality'),
+                        subtitle: LanguageService().tr('settings.highQualitySub'),
                         value: _highQualityStreaming,
                         onChanged: (value) =>
                             setState(() => _highQualityStreaming = value),
@@ -260,16 +262,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const Divider(height: 1, indent: 56),
                       _buildSwitchTile(
                         icon: Icons.lyrics_rounded,
-                        title: 'Hiển thị lời bài hát',
-                        subtitle: 'Hiển thị lời khi phát nhạc',
+                        title: LanguageService().tr('settings.showLyrics'),
+                        subtitle: LanguageService().tr('settings.showLyricsSub'),
                         value: _showLyrics,
                         onChanged: (value) => setState(() => _showLyrics = value),
                       ),
                       const Divider(height: 1, indent: 56),
                       _buildSwitchTile(
                         icon: Icons.play_circle_outline_rounded,
-                        title: 'Tự động phát',
-                        subtitle: 'Tự động phát bài hát tiếp theo',
+                        title: LanguageService().tr('settings.autoPlay'),
+                        subtitle: LanguageService().tr('settings.autoPlaySub'),
                         value: _autoPlay,
                         onChanged: (value) => setState(() => _autoPlay = value),
                       ),
@@ -277,7 +279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  _buildSectionHeader('Trợ lý AI'),
+                  _buildSectionHeader(LanguageService().tr('settings.aiAssistant')),
                   _buildGroupContainer(
                     children: [
                       AnimatedBuilder(
@@ -285,8 +287,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         builder: (context, _) {
                           return _buildSwitchTile(
                             icon: Icons.auto_awesome_rounded,
-                            title: 'Nút Trợ lý AI nổi',
-                            subtitle: 'Hiển thị nút trợ lý AI nổi trên các màn hình',
+                            title: LanguageService().tr('settings.floatingAi'),
+                            subtitle: LanguageService().tr('settings.floatingAiSub'),
                             value: AppSettingsService().isFloatingAiEnabled,
                             onChanged: (val) {
                               AppSettingsService().setFloatingAiEnabled(val);
@@ -298,13 +300,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  _buildSectionHeader('Tải xuống'),
+                  _buildSectionHeader(LanguageService().tr('settings.downloads')),
                   _buildGroupContainer(
                     children: [
                       _buildSwitchTile(
                         icon: Icons.wifi_rounded,
-                        title: 'Chỉ tải qua Wi-Fi',
-                        subtitle: 'Tải nhạc chỉ khi có kết nối Wi-Fi',
+                        title: LanguageService().tr('settings.wifiOnly'),
+                        subtitle: LanguageService().tr('settings.wifiOnlySub'),
                         value: _downloadOverWifiOnly,
                         onChanged: (value) =>
                             setState(() => _downloadOverWifiOnly = value),
@@ -313,23 +315,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  _buildSectionHeader('Bộ nhớ'),
+                  _buildSectionHeader(LanguageService().tr('settings.storage')),
                   _buildGroupContainer(
                     children: [
                       _buildActionTile(
                         icon: Icons.history_rounded,
-                        title: 'Xóa lịch sử phát',
-                        subtitle: 'Xóa toàn bộ lịch sử nghe nhạc',
+                        title: LanguageService().tr('settings.clearHistory'),
+                        subtitle: LanguageService().tr('settings.clearHistorySub'),
                         onTap: _clearPlayHistory,
                       ),
                       const Divider(height: 1, indent: 56),
                       _buildActionTile(
                         icon: Icons.cleaning_services_rounded,
-                        title: 'Xóa bộ nhớ cache',
-                        subtitle: 'Giải phóng bộ nhớ tạm trên máy',
+                        title: LanguageService().tr('settings.clearCache'),
+                        subtitle: LanguageService().tr('settings.clearCacheSub'),
                         onTap: () {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Đã xóa cache thành công')),
+                            SnackBar(
+                              content: Text(LanguageService().tr('settings.clearCacheSuccess')),
+                            ),
                           );
                         },
                       ),
@@ -370,20 +374,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       _buildActionTile(
                         icon: Icons.info_outline_rounded,
-                        title: 'Về ứng dụng',
-                        subtitle: 'Phiên bản 1.0.0',
+                        title: LanguageService().tr('settings.about'),
+                        subtitle: LanguageService().tr('settings.versionLabel'),
                         onTap: _showAboutDialog,
                       ),
                       const Divider(height: 1, indent: 56),
                       _buildActionTile(
                         icon: Icons.privacy_tip_outlined,
-                        title: 'Chính sách bảo mật',
+                        title: LanguageService().tr('settings.privacyPolicy'),
                         onTap: () {},
                       ),
                       const Divider(height: 1, indent: 56),
                       _buildActionTile(
                         icon: Icons.description_outlined,
-                        title: 'Điều khoản sử dụng',
+                        title: LanguageService().tr('settings.termsOfUse'),
                         onTap: () {},
                       ),
                     ],
@@ -396,7 +400,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: ElevatedButton.icon(
                         onPressed: _logout,
                         icon: const Icon(Icons.logout_rounded, color: Colors.white),
-                        label: const Text('Đăng xuất tài khoản', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        label: Text(
+                          LanguageService().tr('settings.logoutAccount'),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.accentPink.withOpacity(0.18),
                           foregroundColor: AppColors.accentPink,
@@ -516,7 +523,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     Flexible(
                       child: Text(
-                        _currentUser?.name ?? 'Người dùng',
+                        _currentUser?.name ?? LanguageService().tr('settings.defaultUser'),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -639,7 +646,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Row(
                     children: [
                       Text(
-                        isPremium ? 'Gói MusicFlow Premium' : 'Nâng cấp MusicFlow Premium',
+                        isPremium
+                            ? LanguageService().tr('settings.premiumActiveTitle')
+                            : LanguageService().tr('settings.premiumUpgradeTitle'),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 14,
@@ -651,8 +660,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 3),
                   Text(
                     isPremium
-                        ? 'Đang hoạt động · Quản lý hoặc đổi gói cước'
-                        : 'Mở khóa âm thanh 320k, AI DJ 24/7 & Tải 1GB',
+                        ? LanguageService().tr('settings.premiumActiveSub')
+                        : LanguageService().tr('settings.premiumUpgradeSub'),
                     style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 11,
@@ -692,13 +701,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Đăng nhập để sử dụng đầy đủ các tính năng',
+            LanguageService().tr('settings.loginPromptTitle'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: isDark ? Colors.white : AppColors.lightTextPrimary),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 4),
           Text(
-            'Playlist và thư viện cá nhân sẽ được đồng bộ',
+            LanguageService().tr('settings.loginPromptSub'),
             style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary, fontSize: 12),
             textAlign: TextAlign.center,
           ),
@@ -719,7 +728,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
             ),
-            child: const Text('Đăng nhập ngay'),
+            child: Text(LanguageService().tr('settings.loginNow')),
           ),
         ],
       ),

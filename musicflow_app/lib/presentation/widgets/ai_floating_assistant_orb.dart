@@ -4,6 +4,7 @@ import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/presentation/screens/ai_assistant/ai_assistant_screen.dart';
 
 import 'package:musicflow_app/core/services/app_settings_service.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/core/utils/app_toast.dart';
 
 class AiFloatingAssistantOrb extends StatefulWidget {
@@ -83,7 +84,10 @@ class _AiFloatingAssistantOrbState extends State<AiFloatingAssistantOrb>
     AppSettingsService().setFloatingAiEnabled(false);
     AppToast.showInfo(
       context,
-      'Đã ẩn nút Trợ lý AI. Bạn có thể bật lại trong Cài đặt.',
+      LanguageService().text(
+        'Đã ẩn nút Trợ lý AI. Bạn có thể bật lại trong Cài đặt.',
+        'AI Assistant button hidden. You can re-enable it in Settings.',
+      ),
     );
   }
 
@@ -124,17 +128,23 @@ class _AiFloatingAssistantOrbState extends State<AiFloatingAssistantOrb>
             builder: (ctx) => AlertDialog(
               backgroundColor: const Color(0xFF160E2E),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              title: const Text('Ẩn nút Trợ lý AI?', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-              content: const Text(
-                'Bạn có muốn ẩn nút trợ lý AI nổi trên màn hình không? Bạn có thể bật lại trong mục Cài đặt bất kỳ lúc nào.',
-                style: TextStyle(color: Colors.white70, fontSize: 13),
+              title: Text(
+                LanguageService().text('Ẩn nút Trợ lý AI?', 'Hide AI Assistant button?'),
+                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+              content: Text(
+                LanguageService().text(
+                  'Bạn có muốn ẩn nút trợ lý AI nổi trên màn hình không? Bạn có thể bật lại trong mục Cài đặt bất kỳ lúc nào.',
+                  'Do you want to hide the floating AI assistant button? You can re-enable it in Settings anytime.',
+                ),
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text(
-                    'Hủy',
-                    style: TextStyle(color: Colors.white60, fontWeight: FontWeight.w600),
+                  child: Text(
+                    LanguageService().text('Hủy', 'Cancel'),
+                    style: const TextStyle(color: Colors.white60, fontWeight: FontWeight.w600),
                   ),
                 ),
                 ElevatedButton(
@@ -148,9 +158,9 @@ class _AiFloatingAssistantOrbState extends State<AiFloatingAssistantOrb>
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                   ),
-                  child: const Text(
-                    'Ẩn nút',
-                    style: TextStyle(
+                  child: Text(
+                    LanguageService().text('Ẩn nút', 'Hide button'),
+                    style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
                       fontSize: 14,

@@ -231,6 +231,14 @@ class _OfficialAlbumDetailScreenState extends State<OfficialAlbumDetailScreen> {
                               width: 190,
                               height: 190,
                               fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                width: 190,
+                                height: 190,
+                                color: isDark
+                                    ? const Color(0xFF1B233D)
+                                    : Colors.grey.shade200,
+                                child: const Icon(Icons.album_rounded, size: 64),
+                              ),
                             )
                           : Container(
                               width: 190,
@@ -300,6 +308,14 @@ class _OfficialAlbumDetailScreenState extends State<OfficialAlbumDetailScreen> {
                               width: 48,
                               height: 48,
                               fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                width: 48,
+                                height: 48,
+                                color: isDark
+                                    ? const Color(0xFF1B233D)
+                                    : Colors.grey.shade200,
+                                child: const Icon(Icons.music_note_rounded),
+                              ),
                             )
                           : const Icon(Icons.music_note_rounded),
                     ),

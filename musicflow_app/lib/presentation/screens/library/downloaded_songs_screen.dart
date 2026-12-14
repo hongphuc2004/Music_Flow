@@ -8,6 +8,7 @@ import '../../../data/services/offline_song_service.dart';
 import '../../widgets/mini_player_wrapper.dart';
 import '../../widgets/song_options_menu.dart';
 import '../../../core/audio/global_audio_state.dart';
+import '../../../core/services/language_service.dart';
 
 class DownloadedSongsScreen extends StatefulWidget {
   final Function(Song)? onSongTap;
@@ -88,9 +89,9 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
     if (minutes >= 60) {
       final hours = minutes ~/ 60;
       final remMinutes = minutes % 60;
-      return '$hours giờ $remMinutes phút';
+      return LanguageService().text('$hours giờ $remMinutes phút', '${hours}h ${remMinutes}m');
     }
-    return '$minutes phút';
+    return LanguageService().text('$minutes phút', '$minutes min');
   }
 
   String _formatDuration(double? seconds) {
@@ -133,7 +134,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
             const Icon(Icons.delete_forever_rounded, color: Colors.redAccent, size: 22),
             const SizedBox(width: 8),
             Text(
-              'Xóa bản tải về?',
+              LanguageService().text('Xóa bản tải về?', 'Delete download?'),
               style: TextStyle(
                 color: isDark ? Colors.white : AppColors.lightTextPrimary,
                 fontWeight: FontWeight.bold,
@@ -143,7 +144,10 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
           ],
         ),
         content: Text(
-          'Bài hát "${song.title}" sẽ được gỡ khỏi bộ nhớ máy. Bạn vẫn có thể nghe trực tuyến khi có kết nối Internet.',
+          LanguageService().text(
+            'Bài hát "${song.title}" sẽ được gỡ khỏi bộ nhớ máy. Bạn vẫn có thể nghe trực tuyến khi có kết nối Internet.',
+            'Song "${song.title}" will be removed from device storage. You can still stream it online.',
+          ),
           style: TextStyle(
             color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
             fontSize: 13,
@@ -154,7 +158,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(
-              'Giữ lại',
+              LanguageService().text('Giữ lại', 'Keep'),
               style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
             ),
           ),
@@ -165,7 +169,10 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Xóa', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              LanguageService().text('Xóa', 'Delete'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -178,7 +185,12 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Đã xóa "${song.title}" khỏi bộ nhớ máy'),
+        content: Text(
+          LanguageService().text(
+            'Đã xóa "${song.title}" khỏi bộ nhớ máy',
+            'Removed "${song.title}" from device storage',
+          ),
+        ),
         duration: const Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
       ),
@@ -207,7 +219,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            'Bài hát đã tải',
+            LanguageService().text('Bài hát đã tải', 'Downloaded Songs'),
             style: theme.textTheme.titleLarge?.copyWith(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -221,7 +233,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
                   _isSearchVisible ? Icons.search_off_rounded : Icons.search_rounded,
                   color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
                 ),
-                tooltip: 'Tìm bài hát',
+                tooltip: LanguageService().text('Tìm bài hát', 'Search songs'),
                 onPressed: () {
                   setState(() {
                     _isSearchVisible = !_isSearchVisible;
@@ -237,7 +249,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
                   Icons.refresh_rounded,
                   color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
                 ),
-                tooltip: 'Làm mới',
+                tooltip: LanguageService().text('Làm mới', 'Refresh'),
                 onPressed: _loadDownloadedSongs,
               ),
             ],
@@ -289,7 +301,10 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Text(
-                    'Không tìm thấy bài hát đã tải nào khớp với "$_searchQuery"',
+                    LanguageService().text(
+                      'Không tìm thấy bài hát đã tải nào khớp với "$_searchQuery"',
+                      'No downloaded songs found matching "$_searchQuery"',
+                    ),
                     style: const TextStyle(color: Colors.white54, fontSize: 14),
                     textAlign: TextAlign.center,
                   ),
@@ -393,14 +408,14 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
                       color: const Color(0xFF10B981).withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.offline_pin_rounded, color: Color(0xFF10B981), size: 12),
-                        SizedBox(width: 4),
+                        const Icon(Icons.offline_pin_rounded, color: Color(0xFF10B981), size: 12),
+                        const SizedBox(width: 4),
                         Text(
-                          'NGOẠI TUYẾN / OFFLINE',
-                          style: TextStyle(
+                          LanguageService().text('NGOẠI TUYẾN', 'OFFLINE'),
+                          style: const TextStyle(
                             color: Color(0xFF10B981),
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
@@ -412,7 +427,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Bài hát đã tải',
+                    LanguageService().text('Bài hát đã tải', 'Downloaded Songs'),
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
@@ -429,7 +444,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        '${_downloadedSongs.length} bài hát',
+                        LanguageService().text('${_downloadedSongs.length} bài hát', '${_downloadedSongs.length} songs'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -480,7 +495,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
           autofocus: true,
           style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary, fontSize: 14),
           decoration: InputDecoration(
-            hintText: 'Tìm bài hát offline...',
+            hintText: LanguageService().text('Tìm bài hát offline...', 'Search offline songs...'),
             hintStyle: TextStyle(
               color: isDark ? AppColors.darkTextSecondary.withValues(alpha: 0.6) : AppColors.lightTextSecondary.withValues(alpha: 0.6),
               fontSize: 13,
@@ -548,7 +563,9 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
                 size: 20,
               ),
               label: Text(
-                isPlayingOffline ? 'Tạm dừng' : 'Phát offline',
+                isPlayingOffline
+                    ? LanguageService().text('Tạm dừng', 'Pause')
+                    : LanguageService().text('Phát offline', 'Play offline'),
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
               ),
               style: ElevatedButton.styleFrom(
@@ -574,7 +591,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
               onPressed: () => _playAll(shuffle: true),
               icon: const Icon(Icons.shuffle_rounded, size: 18, color: Color(0xFF10B981)),
               label: Text(
-                'Trộn bài',
+                LanguageService().text('Trộn bài', 'Shuffle'),
                 style: TextStyle(
                   color: isDark ? Colors.white : AppColors.lightTextPrimary,
                   fontSize: 13,
@@ -591,7 +608,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
           const Spacer(),
 
           Text(
-            '${songs.length} bài',
+            LanguageService().text('${songs.length} bài', '${songs.length} songs'),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -722,7 +739,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
           children: [
             IconButton(
               icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
-              tooltip: 'Xóa bài tải',
+              tooltip: LanguageService().text('Xóa bài tải', 'Delete download'),
               onPressed: () => _removeDownloadedSong(song),
             ),
             SongOptionsMenu(song: song),
@@ -765,7 +782,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                'Nghe nhạc ngoại tuyến',
+                LanguageService().text('Nghe nhạc ngoại tuyến', 'Offline Listening'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
@@ -774,7 +791,10 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Tính năng lưu bài hát nghe ngoại tuyến chỉ hỗ trợ trên ứng dụng MusicFlow Mobile (Android / iOS). Trên Web, bạn có thể thưởng thức toàn bộ bài hát trực tuyến.',
+                LanguageService().text(
+                  'Tính năng lưu bài hát nghe ngoại tuyến chỉ hỗ trợ trên ứng dụng MusicFlow Mobile (Android / iOS). Trên Web, bạn có thể thưởng thức toàn bộ bài hát trực tuyến.',
+                  'Offline downloads are only supported on MusicFlow Mobile (Android / iOS). On Web, you can enjoy all songs online.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -786,7 +806,10 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
               ElevatedButton.icon(
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                label: const Text('Quay lại Thư viện', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: Text(
+                  LanguageService().text('Quay lại Thư viện', 'Back to Library'),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
@@ -827,7 +850,7 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              'Chưa có bài hát tải về',
+              LanguageService().text('Chưa có bài hát tải về', 'No downloaded songs yet'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
@@ -836,7 +859,10 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Tải nhạc ngoại tuyến để có thể nghe ngay cả khi đi máy bay hoặc mất kết nối mạng Internet.',
+              LanguageService().text(
+                'Tải nhạc ngoại tuyến để có thể nghe ngay cả khi đi máy bay hoặc mất kết nối mạng Internet.',
+                'Download music for offline playback even on flights or without an internet connection.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -848,7 +874,10 @@ class _DownloadedSongsScreenState extends State<DownloadedSongsScreen> {
             ElevatedButton.icon(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.explore_rounded, size: 18),
-              label: const Text('Khám phá và tải nhạc', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: Text(
+                LanguageService().text('Khám phá và tải nhạc', 'Explore and download music'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,

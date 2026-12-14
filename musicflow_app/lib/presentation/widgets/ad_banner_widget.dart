@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/ad_model.dart';
 import 'package:musicflow_app/data/services/ad_service.dart';
 import 'package:musicflow_app/presentation/screens/premium/premium_screen.dart';
@@ -112,9 +113,9 @@ class _AdBannerWidgetState extends State<AdBannerWidget> {
                             color: const Color(0xFFFFB300).withOpacity(0.18),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: const Text(
-                            'TÀI TRỢ',
-                            style: TextStyle(
+                          child: Text(
+                            LanguageService().text('TÀI TRỢ', 'SPONSORED'),
+                            style: const TextStyle(
                               color: Color(0xFFFFB300),
                               fontSize: 9.5,
                               fontWeight: FontWeight.w800,
@@ -140,7 +141,10 @@ class _AdBannerWidgetState extends State<AdBannerWidget> {
                     Text(
                       ad.description.isNotEmpty
                           ? ad.description
-                          : 'Nâng cấp Gói PLUS để tắt quảng cáo.',
+                          : LanguageService().text(
+                              'Nâng cấp Gói PLUS để tắt quảng cáo.',
+                              'Upgrade to PLUS to remove ads.',
+                            ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

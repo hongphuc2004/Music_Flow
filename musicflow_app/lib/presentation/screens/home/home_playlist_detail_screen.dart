@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/playlist_model.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/data/services/playlist_api_service.dart';
@@ -45,7 +46,10 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
         widget.playlist.id,
       );
       if (!result.success || result.playlist == null) {
-        throw Exception(result.message ?? 'Không thể tải playlist hệ thống');
+        throw Exception(
+          result.message ??
+              LanguageService().text('Không thể tải playlist hệ thống', 'Could not load system playlist'),
+        );
       }
       setState(() {
         playlistDetail = result.playlist;
@@ -54,7 +58,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
       });
     } catch (e) {
       setState(() {
-        errorMessage = 'Đã xảy ra lỗi: $e';
+        errorMessage = LanguageService().text('Đã xảy ra lỗi: $e', 'An error occurred: $e');
         isLoading = false;
       });
     }
@@ -194,7 +198,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
               ElevatedButton(
                 onPressed: fetchSongs,
                 style: ElevatedButton.styleFrom(backgroundColor: albumColor),
-                child: const Text('Thử lại'),
+                child: Text(LanguageService().text('Thử lại', 'Retry')),
               ),
             ],
           ),
@@ -203,16 +207,16 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     }
 
     if (songs.isEmpty) {
-      return const SliverFillRemaining(
+      return SliverFillRemaining(
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.music_off, size: 64, color: Colors.grey),
-              SizedBox(height: 16),
+              const Icon(Icons.music_off, size: 64, color: Colors.grey),
+              const SizedBox(height: 16),
               Text(
-                'Chưa có bài hát nào trong playlist này',
-                style: TextStyle(color: Colors.grey, fontSize: 16),
+                LanguageService().text('Chưa có bài hát nào trong playlist này', 'No songs in this playlist yet'),
+                style: const TextStyle(color: Colors.grey, fontSize: 16),
               ),
             ],
           ),
@@ -266,14 +270,14 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
       child: Row(
         children: [
           Text(
-            '${songs.length} bài hát',
+            LanguageService().text('${songs.length} bài hát', '${songs.length} songs'),
             style: TextStyle(color: Colors.grey[400], fontSize: 14),
           ),
           const Spacer(),
           ElevatedButton.icon(
             onPressed: songs.isNotEmpty ? _playAll : null,
             icon: const Icon(Icons.play_arrow),
-            label: const Text('Phát tất cả'),
+            label: Text(LanguageService().text('Phát tất cả', 'Play All')),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.greenAccent,
               foregroundColor: Colors.black,

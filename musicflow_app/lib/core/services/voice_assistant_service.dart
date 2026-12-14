@@ -133,7 +133,7 @@ class VoiceAssistantService {
         cancelOnError: false,
         partialResults: true,
         listenMode: listenMode,
-        pauseFor: const Duration(seconds: 4),
+        pauseFor: const Duration(seconds: 2),
         listenFor: const Duration(seconds: 30),
       );
       return true;

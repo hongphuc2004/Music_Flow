@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../core/services/language_service.dart';
 import '../../data/models/comment_model.dart';
 
 class CommentReactionConfig {
@@ -323,9 +324,9 @@ class _SongCommentReactionsState extends State<SongCommentReactions> {
                   color: Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text(
-                  'Trả lời',
-                  style: TextStyle(
+                child: Text(
+                  LanguageService().text('Trả lời', 'Reply'),
+                  style: const TextStyle(
                     color: Colors.white54,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -697,11 +698,11 @@ class _Prompt077PickerPopupState extends State<_Prompt077PickerPopup>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Header: Frequently used / Thường dùng
-                const Padding(
-                  padding: EdgeInsets.only(left: 6, bottom: 6, top: 2),
+                Padding(
+                  padding: const EdgeInsets.only(left: 6, bottom: 6, top: 2),
                   child: Text(
-                    'THƯỜNG DÙNG',
-                    style: TextStyle(
+                    LanguageService().text('THƯỜNG DÙNG', 'FREQUENTLY USED'),
+                    style: const TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.8,

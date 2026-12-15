@@ -4,6 +4,9 @@ class LrcParser {
   static final RegExp _timestampRegExp = RegExp(
     r'\[(\d{1,2})\s*:\s*(\d{1,2})(?:[\.,](\d{1,3}))?\]',
   );
+  static final RegExp _wordTagRegExp = RegExp(
+    r'<(\d{1,2})\s*:\s*(\d{1,2})(?:[\.,](\d{1,3}))?>',
+  );
 
   static List<LrcLine> parse(String lrcContent) {
     if (lrcContent.trim().isEmpty) {
@@ -30,7 +33,34 @@ class LrcParser {
         continue;
       }
 
-      final text = line.replaceAll(_timestampRegExp, '').trim();
+      final rawBody = line.replaceAll(_timestampRegExp, '').trim();
+      final wordMatches = _wordTagRegExp.allMatches(rawBody).toList();
+      final List<LrcWord> words = [];
+      String text = rawBody;
+
+      if (wordMatches.isNotEmpty) {
+        final List<Duration> tagTimes = wordMatches.map((wm) {
+          final m = int.tryParse(wm.group(1) ?? '0') ?? 0;
+          final s = int.tryParse(wm.group(2) ?? '0') ?? 0;
+          final f = _fractionToMilliseconds(wm.group(3) ?? '0');
+          return Duration(minutes: m, seconds: s, milliseconds: f);
+        }).toList();
+
+        for (int i = 0; i < wordMatches.length; i++) {
+          final wStart = tagTimes[i];
+          final nextStart = i + 1 < wordMatches.length ? tagTimes[i + 1] : null;
+          final segEnd = i + 1 < wordMatches.length ? wordMatches[i + 1].start : rawBody.length;
+          final wText = rawBody.substring(wordMatches[i].end, segEnd).trim();
+          if (wText.isEmpty) continue;
+          final wEnd = nextStart != null && nextStart >= wStart
+              ? nextStart
+              : wStart + const Duration(milliseconds: 400);
+          words.add(LrcWord(startTime: wStart, endTime: wEnd, text: wText));
+        }
+        text = words.isNotEmpty
+            ? words.map((w) => w.text).join(' ')
+            : rawBody.replaceAll(_wordTagRegExp, '').trim();
+      }
 
       for (final match in matches) {
         final minute = int.tryParse(match.group(1) ?? '0') ?? 0;
@@ -46,6 +76,7 @@ class LrcParser {
               milliseconds: millisecond,
             ),
             text: text,
+            words: words,
           ),
         );
       }

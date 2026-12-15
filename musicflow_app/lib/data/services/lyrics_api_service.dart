@@ -43,7 +43,37 @@ class LyricsApiService {
             }
             final text = (map['text'] ?? '').toString();
             final ms = (seconds * 1000).round();
-            return LrcLine(timestamp: Duration(milliseconds: ms), text: text);
+
+            final rawWords = map['words'];
+            final List<LrcWord> words = [];
+            if (rawWords is List) {
+              for (final wItem in rawWords) {
+                if (wItem is! Map) continue;
+                final wText = (wItem['text'] ?? '').toString().trim();
+                if (wText.isEmpty) continue;
+                final wStartSec = (wItem['startTime'] is num)
+                    ? (wItem['startTime'] as num).toDouble()
+                    : double.tryParse('${wItem['startTime']}') ?? seconds;
+                final wEndSec = (wItem['endTime'] is num)
+                    ? (wItem['endTime'] as num).toDouble()
+                    : double.tryParse('${wItem['endTime']}') ?? (wStartSec + 0.3);
+                final wStartMs = (wStartSec * 1000).round();
+                final wEndMs = (wEndSec * 1000).round();
+                words.add(
+                  LrcWord(
+                    startTime: Duration(milliseconds: wStartMs),
+                    endTime: Duration(milliseconds: wEndMs < wStartMs ? wStartMs : wEndMs),
+                    text: wText,
+                  ),
+                );
+              }
+            }
+
+            return LrcLine(
+              timestamp: Duration(milliseconds: ms),
+              text: text,
+              words: words,
+            );
           }).where((l) => l.text.isNotEmpty).toList();
         }
 

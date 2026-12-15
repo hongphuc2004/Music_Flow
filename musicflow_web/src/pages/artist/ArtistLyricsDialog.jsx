@@ -44,7 +44,7 @@ import {
   CloudDownloadRounded as AutoFetchIcon,
 } from '@mui/icons-material';
 import { artistApi } from '../../services/artist.service';
-import { parseLyrics, findActiveLyricIndex, findActiveWordIndex } from '../../utils/lyrics';
+import { parseLyrics, findActiveLyricIndex, findActiveWordIndex, parseTtmlToEnhancedLrc, getKaraokeWords } from '../../utils/lyrics';
 import useAppToast from '../../components/common/js/useAppToast';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -782,28 +782,46 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
     }
   }, [activeIndex]);
 
-  // Handle .lrc file upload
+  // Handle .lrc / .ttml file upload
   const handleFileUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.name.endsWith('.lrc') && !file.name.endsWith('.txt')) {
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith('.lrc') && !lowerName.endsWith('.txt') && !lowerName.endsWith('.ttml')) {
       showToast({
         severity: 'warning',
         title: t('artistPortal.lyricsDialog.invalidFileTitle', 'Định dạng file'),
-        message: t('artistPortal.lyricsDialog.invalidFileMessage', 'Vui lòng chọn file có định dạng .lrc hoặc .txt'),
+        message: t('artistPortal.lyricsDialog.invalidFileMessage', 'Vui lòng chọn file có định dạng .lrc, .ttml hoặc .txt'),
       });
       return;
     }
 
     const reader = new FileReader();
     reader.onload = (event) => {
-      const content = event.target?.result || '';
-      setLrcText(content);
+      const content = String(event.target?.result || '');
+      const isTtml = lowerName.endsWith('.ttml') || content.trimStart().startsWith('<tt');
+
+      if (isTtml) {
+        const converted = parseTtmlToEnhancedLrc(content);
+        if (!converted) {
+          showToast({
+            severity: 'error',
+            title: t('artistPortal.lyricsDialog.invalidTtmlTitle', 'Lỗi đọc file TTML'),
+            message: t('artistPortal.lyricsDialog.invalidTtmlMessage', 'Không thể phân tích nội dung file TTML.'),
+          });
+          return;
+        }
+        setLrcText(converted.lrcData);
+        if (!plainText.trim()) setPlainText(converted.plainText);
+      } else {
+        setLrcText(content);
+      }
+
       setTabIndex(1);
       showToast({
         severity: 'success',
-        title: t('artistPortal.lyricsDialog.fileLoadedTitle', 'Đã tải file LRC'),
+        title: t('artistPortal.lyricsDialog.fileLoadedTitle', 'Đã tải file lời bài hát'),
         message: t('artistPortal.lyricsDialog.fileLoadedMessage', { defaultValue: 'Đã đọc thành công nội dung file "{{name}}"', name: file.name }),
       });
     };
@@ -943,7 +961,11 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
 
   // AI Alignment Button UI rendering
   const renderAiAlignmentButton = () => {
-    const isProcessing = alignmentState === 'PROCESSING' || Boolean(actionLoading);
+    const isProcessing =
+      alignmentState === 'PROCESSING' ||
+      actionLoading === true ||
+      actionLoading === 'alignment' ||
+      actionLoading === 'cancel_alignment';
     const isSucceeded = alignmentState === 'SUCCEEDED';
     const isWarning = alignmentState === 'WARNING';
 
@@ -1062,7 +1084,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
               variant="contained"
               startIcon={<AiIcon sx={{ color: '#00e5ff' }} />}
               onClick={handleTriggerAiAlignment}
-              disabled={isProcessing || !plainText || plainText.trim().length < 10}
+              disabled={isProcessing || Boolean(actionLoading) || !plainText || plainText.trim().length < 10}
               sx={{
                 borderRadius: 2,
                 textTransform: 'none',
@@ -1332,7 +1354,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                       <>
                         <input
                           type="file"
-                          accept=".lrc,.txt"
+                          accept=".lrc,.txt,.ttml"
                           ref={fileInputRef}
                           style={{ display: 'none' }}
                           onChange={handleFileUpload}
@@ -1344,7 +1366,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                           onClick={() => fileInputRef.current?.click()}
                           sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 750, fontSize: 12 }}
                         >
-                          Upload file .lrc
+                          Upload .lrc / .ttml
                         </Button>
                       </>
                     )}
@@ -1714,7 +1736,11 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                       <Stack spacing={1}>
                         {parsedLrc.lines.map((line, idx) => {
                           const isActive = idx === activeIndex;
-                          const hasWordTimestamps = Array.isArray(line.words) && line.words.length > 0;
+                          const karaokeWords =
+                            previewLyricsMode === 'karaoke' && isActive
+                              ? getKaraokeWords(line, parsedLrc.lines[idx + 1] || null)
+                              : [];
+                          const hasWordTimestamps = karaokeWords.length > 0;
 
                           return (
                             <Box
@@ -1754,7 +1780,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                                 <Box sx={{ flex: 1 }}>
                                   {previewLyricsMode === 'karaoke' && isActive && hasWordTimestamps ? (
                                     <Box sx={{ display: 'inline' }}>
-                                      {Array.isArray(line?.words) && line.words.filter(Boolean).map((w, wIdx) => {
+                                      {karaokeWords.filter(Boolean).map((w, wIdx) => {
                                         const wStart = Number(w?.startTime) || 0;
                                         const wEnd = Number(w?.endTime) || (wStart + 0.3);
                                         const isPastWord = currentTime >= wEnd || (activeWordIndex >= 0 && wIdx < activeWordIndex);

@@ -12,6 +12,9 @@
 // Regex to capture timestamp tags like [00:12.50] or [01:02.500]
 const TIMESTAMP_TAG_REGEX = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
 
+// Regex to capture Enhanced LRC word-level tags like <00:12.50>
+const WORD_TAG_REGEX = /<(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?>/g;
+
 // Metadata header tags like [ti:Title], [ar:Artist], [al:Album], etc.
 const METADATA_TAG_REGEX = /^\[(ti|ar|al|by|offset|length|re|ve):([^\]]*)\]$/i;
 
@@ -33,11 +36,42 @@ function parseTimeToSeconds(minStr, secStr, fracStr = "0") {
   return Number((mins * 60 + secs + frac).toFixed(3));
 }
 
+function parseEnhancedWords(rawText, lineStart) {
+  const text = String(rawText || "");
+  const matches = [...text.matchAll(WORD_TAG_REGEX)];
+  if (matches.length === 0) {
+    return { cleanText: text.trim(), words: [], lineEnd: null };
+  }
+
+  const tags = matches.map((m) => ({
+    time: parseTimeToSeconds(m[1], m[2], m[3]),
+    index: m.index,
+    endIndex: m.index + m[0].length,
+  }));
+
+  const words = [];
+  for (let i = 0; i < tags.length; i += 1) {
+    const start = tags[i].time;
+    const nextStart = i + 1 < tags.length ? tags[i + 1].time : null;
+    const wordText = text.slice(tags[i].endIndex, nextStart !== null ? tags[i + 1].index : text.length).trim();
+    if (!wordText) continue;
+
+    const end = nextStart !== null ? Math.max(start, nextStart) : Number((start + 0.4).toFixed(3));
+    words.push({ text: wordText, startTime: start, endTime: end });
+  }
+
+  const cleanText = words.length > 0 ? words.map((w) => w.text).join(" ") : text.replace(WORD_TAG_REGEX, "").trim();
+  const lastTagTime = tags[tags.length - 1].time;
+  const lineEnd = lastTagTime >= lineStart ? lastTagTime : null;
+
+  return { cleanText, words, lineEnd };
+}
+
 /**
- * Parse raw LRC string into structured syncedLines and plainText.
+ * Parse raw LRC (standard or Enhanced LRC <mm:ss.xx>) into structured syncedLines and plainText.
  * @param {string} rawLrc 
  * @param {number|null} audioDuration — Optional audio duration in seconds
- * @returns {{ isSynced: boolean, syncedLines: Array<{ startTime: number, text: string }>, plainText: string, warnings: string[], errors: string[] }}
+ * @returns {{ isSynced: boolean, syncedLines: Array<{ startTime: number, endTime?: number|null, text: string, words?: Array }>, plainText: string, warnings: string[], errors: string[] }}
  */
 function parseLrc(rawLrc, audioDuration = null) {
   const raw = typeof rawLrc === "string" ? rawLrc : "";
@@ -61,8 +95,11 @@ function parseLrc(rawLrc, audioDuration = null) {
     const matches = [...trimmedLine.matchAll(TIMESTAMP_TAG_REGEX)];
 
     if (matches.length > 0) {
-      // Remove all timestamp tags to extract the lyric text
-      const lyricText = trimmedLine.replace(TIMESTAMP_TAG_REGEX, "").trim();
+      // Remove all [mm:ss.xx] line timestamp tags, keeping <mm:ss.xx> for word parsing
+      const rawLineBody = trimmedLine.replace(TIMESTAMP_TAG_REGEX, "").trim();
+      const firstLineStart = parseTimeToSeconds(matches[0][1], matches[0][2], matches[0][3]);
+      const enhanced = parseEnhancedWords(rawLineBody, firstLineStart);
+      const lyricText = enhanced.cleanText;
 
       matches.forEach((match) => {
         const startTime = parseTimeToSeconds(match[1], match[2], match[3]);
@@ -80,7 +117,9 @@ function parseLrc(rawLrc, audioDuration = null) {
 
         syncedLines.push({
           startTime,
+          endTime: enhanced.lineEnd,
           text: lyricText || "...",
+          words: enhanced.words,
         });
       });
 

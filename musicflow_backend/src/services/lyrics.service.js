@@ -112,6 +112,32 @@ function legacyLegacyText(text) {
   return typeof text === "string" ? text : "";
 }
 
+function mergePreservedWords(parsedLines, existingSyncedLines) {
+  const existing = Array.isArray(existingSyncedLines) ? existingSyncedLines : [];
+  return (parsedLines || []).map((line, idx) => {
+    const matchedDraft =
+      existing.find((d) => Math.abs((d.startTime || 0) - (line.startTime || 0)) < 0.25) ||
+      existing.find(
+        (d) =>
+          d.text &&
+          d.text.trim() === line.text.trim() &&
+          Math.abs((d.startTime || 0) - (line.startTime || 0)) < 2.0
+      );
+    return {
+      lineIndex: idx,
+      startTime: line.startTime,
+      endTime: line.endTime || matchedDraft?.endTime || line.startTime + 3.0,
+      text: line.text,
+      words:
+        Array.isArray(line.words) && line.words.length > 0
+          ? line.words
+          : Array.isArray(matchedDraft?.words)
+          ? matchedDraft.words
+          : [],
+    };
+  });
+}
+
 /**
  * Save draft lyrics without affecting client playback.
  */
@@ -122,16 +148,17 @@ async function saveDraftLyrics(songId, userId, userRole, payload = {}) {
   const cleanPlain = String(plainLyrics || "").trim();
   const cleanLrc = String(lrcData || "").trim();
 
-  // Parse draft LRC if synced mode
+  let songLyrics = await SongLyrics.findOne({ songId });
+
+  // Parse draft LRC if synced mode, preserving existing word-level timing
   let syncedLines = [];
   let warnings = [];
   if (lyricsType === "synced" && cleanLrc) {
     const parsed = parseLrc(cleanLrc, song.duration);
-    syncedLines = parsed.syncedLines;
+    syncedLines = mergePreservedWords(parsed.syncedLines, songLyrics?.syncedLines);
     warnings = parsed.warnings;
   }
 
-  let songLyrics = await SongLyrics.findOne({ songId });
   if (!songLyrics) {
     songLyrics = new SongLyrics({
       songId: song._id,
@@ -205,18 +232,7 @@ async function publishLyrics(songId, userId, userRole, payload = {}) {
       throw err;
     }
     publishedLrc = cleanLrc;
-    publishedSynced = parsed.syncedLines.map((line, idx) => {
-      const matchedDraft = existingSyncedLines.find(
-        (d) => Math.abs((d.startTime || 0) - (line.startTime || 0)) < 0.05 || (d.text && d.text.trim() === line.text.trim())
-      );
-      return {
-        lineIndex: idx,
-        startTime: line.startTime,
-        endTime: line.endTime || matchedDraft?.endTime || line.startTime + 3.0,
-        text: line.text,
-        words: Array.isArray(matchedDraft?.words) ? matchedDraft.words : (Array.isArray(line.words) ? line.words : []),
-      };
-    });
+    publishedSynced = mergePreservedWords(parsed.syncedLines, existingSyncedLines);
     publishedPlain = cleanPlain || parsed.plainText || "";
     warnings = parsed.warnings;
   }

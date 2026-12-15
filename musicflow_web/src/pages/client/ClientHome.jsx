@@ -60,6 +60,7 @@ import ClientAdBannerCard from '../../components/common/ui/client/ClientAdBanner
 import PremiumBadge from '../../components/common/ui/PremiumBadge';
 import PreviewDurationMarker from '../../components/common/ui/client/PreviewDurationMarker';
 import { useLanguage } from '../../context/LanguageContext';
+import { findActiveLyricIndex, getKaraokeWords } from '../../utils/lyrics.js';
 
 
 
@@ -75,11 +76,102 @@ function formatFollowerCount(count) {
 }
 
 
+function KaraokeLine({ words, audioRef, fallbackTime, isPlaying, onWordClick }) {
+  const wordRefs = useRef([]);
+  const lastPctRef = useRef([]);
+
+  useEffect(() => {
+    lastPctRef.current = [];
+  }, [words]);
+
+  const applyProgress = useMemo(
+    () => (t) => {
+      for (let i = 0; i < words.length; i += 1) {
+        const el = wordRefs.current[i];
+        if (!el) continue;
+        const w = words[i];
+        const wStart = Number(w.startTime) || 0;
+        const wEnd = Number(w.endTime) || wStart + 0.3;
+        const wDur = Math.max(0.08, wEnd - wStart);
+
+        let pct = 0;
+        if (t >= wEnd) pct = 100;
+        else if (t > wStart) pct = Math.min(100, Math.max(0, ((t - wStart) / wDur) * 100));
+
+        const rounded = Math.round(pct * 2) / 2;
+        if (lastPctRef.current[i] !== rounded) {
+          lastPctRef.current[i] = rounded;
+          el.style.backgroundPosition = `${100 - rounded}% 0%`;
+        }
+      }
+    },
+    [words]
+  );
+
+  useEffect(() => {
+    if (!isPlaying) {
+      applyProgress(fallbackTime);
+    }
+  }, [isPlaying, fallbackTime, applyProgress]);
+
+  useEffect(() => {
+    if (!isPlaying || !audioRef?.current) return undefined;
+
+    let rafId;
+    const tick = () => {
+      if (audioRef.current) {
+        applyProgress(audioRef.current.currentTime || 0);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [isPlaying, audioRef, applyProgress]);
+
+  return (
+    <Box sx={{ display: 'inline-block' }}>
+      {words.map((w, wIdx) => (
+        <Box
+          key={wIdx}
+          component="span"
+          ref={(el) => {
+            wordRefs.current[wIdx] = el;
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onWordClick(Number(w.startTime) || 0);
+          }}
+          sx={{
+            mr: 1,
+            display: 'inline-block',
+            fontWeight: 800,
+            fontSize: { xs: '1.1rem', sm: '1.25rem' },
+            lineHeight: 1.4,
+            backgroundImage:
+              'linear-gradient(90deg, #00e5ff 0%, #00e5ff 48%, rgba(255, 255, 255, 0.45) 52%, rgba(255, 255, 255, 0.45) 100%)',
+            backgroundSize: '200% 100%',
+            backgroundPosition: '100% 0%',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+            cursor: 'pointer',
+            '&:hover': {
+              filter: 'brightness(1.2)',
+            },
+          }}
+        >
+          {w.text}
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
 function ClientHome() {
   const { isLoggedIn } = useClientSession();
   const navigate = useNavigate();
   const { t } = useLanguage();
   const {
+    audioRef,
     playSong,
     currentSong,
     isPlaying,
@@ -91,7 +183,6 @@ function ClientHome() {
     hasSyncedLyrics,
     lyricsLoading,
     activeLyricIndex,
-    activeWordIndex,
     playPrevious,
     playNext,
     handleNext,
@@ -116,6 +207,26 @@ function ClientHome() {
   const [lyricsMode, setLyricsMode] = useState(() => localStorage.getItem('musicflow_lyrics_mode') || 'karaoke');
   const lyricItemRefs = useRef([]);
   const lyricsContainerRef = useRef(null);
+  const [rafActiveIndex, setRafActiveIndex] = useState(-1);
+
+  useEffect(() => {
+    if (!isPlaying || !hasSyncedLyrics || !lyricsLines.length || !audioRef?.current) {
+      return undefined;
+    }
+
+    let rafId;
+    const syncLine = () => {
+      if (audioRef.current) {
+        const nextIdx = findActiveLyricIndex(lyricsLines, audioRef.current.currentTime || 0);
+        setRafActiveIndex((prev) => (prev === nextIdx ? prev : nextIdx));
+      }
+      rafId = requestAnimationFrame(syncLine);
+    };
+    rafId = requestAnimationFrame(syncLine);
+    return () => cancelAnimationFrame(rafId);
+  }, [isPlaying, hasSyncedLyrics, lyricsLines, audioRef]);
+
+  const effectiveActiveIndex = isPlaying ? rafActiveIndex : activeLyricIndex;
 
   const displayDuration = (Number.isFinite(duration) && duration > 0) ? duration : (currentSong?.duration || 0);
 
@@ -429,9 +540,9 @@ function ClientHome() {
 
   // Synced Lyrics Autoscroll Effect
   useEffect(() => {
-    if (!hasSyncedLyrics || activeLyricIndex < 0) return;
+    if (!hasSyncedLyrics || effectiveActiveIndex < 0) return;
     const container = lyricsContainerRef.current;
-    const activeLineElement = lyricItemRefs.current[activeLyricIndex];
+    const activeLineElement = lyricItemRefs.current[effectiveActiveIndex];
     if (!container || !activeLineElement) return;
 
     const containerRect = container.getBoundingClientRect();
@@ -450,7 +561,7 @@ function ClientHome() {
         behavior: 'smooth',
       });
     }
-  }, [activeLyricIndex, hasSyncedLyrics, lyricsLines]);
+  }, [effectiveActiveIndex, hasSyncedLyrics, lyricsLines]);
 
   const [selectedMood, setSelectedMood] = useState(null);
   const [activeTabFilter, setActiveTabFilter] = useState('all');
@@ -979,11 +1090,14 @@ function ClientHome() {
                     >
                       <Stack spacing={1.75} sx={{ py: 1.5 }}>
                         {lyricsLines.map((line, index) => {
-                          const isActive = hasSyncedLyrics && index === activeLyricIndex;
-                          const isPast = hasSyncedLyrics && activeLyricIndex >= 0 && index < activeLyricIndex;
-                          const hasWordTimestamps = Array.isArray(line.words) && line.words.length > 0;
+                          const isActive = hasSyncedLyrics && index === effectiveActiveIndex;
+                          const isPast = hasSyncedLyrics && effectiveActiveIndex >= 0 && index < effectiveActiveIndex;
                           const lineStartTime = Number(line.startTime ?? line.time) || 0;
-                          const renderAsKaraoke = lyricsMode === 'karaoke' && isActive && hasWordTimestamps;
+                          const karaokeWords =
+                            lyricsMode === 'karaoke' && isActive
+                              ? getKaraokeWords(line, lyricsLines[index + 1] || null)
+                              : [];
+                          const renderAsKaraoke = lyricsMode === 'karaoke' && isActive && karaokeWords.length > 0;
 
                           return (
                             <Box
@@ -999,66 +1113,31 @@ function ClientHome() {
                               }}
                             >
                               {renderAsKaraoke ? (
-                                <Box sx={{ display: 'inline-block' }}>
-                                  {line.words.map((w, wIdx) => {
-                                    const wStart = Number(w.startTime) || 0;
-                                    const wEnd = Number(w.endTime) || (wStart + 0.3);
-                                    const isPastWord = currentTime >= wEnd || (activeWordIndex >= 0 && wIdx < activeWordIndex);
-                                    const isCurrentWord = wIdx === activeWordIndex || (currentTime >= wStart && currentTime < wEnd);
-                                    const wDur = Math.max(0.08, wEnd - wStart);
-                                    const fillRatio = isPastWord ? 1 : isCurrentWord ? Math.min(1, Math.max(0, (currentTime - wStart) / wDur)) : 0;
-                                    const fillPercent = Math.round(fillRatio * 100);
-
-                                    return (
-                                      <Typography
-                                        key={wIdx}
-                                        component="span"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          seekTo(wStart);
-                                        }}
-                                        sx={{
-                                          mr: 1,
-                                          display: 'inline-block',
-                                          fontWeight: isCurrentWord ? 950 : isPastWord ? 900 : 700,
-                                          fontSize: isCurrentWord ? { xs: '1.25rem', sm: '1.45rem' } : { xs: '1.1rem', sm: '1.3rem' },
-                                          background: isPastWord
-                                            ? '#00e5ff'
-                                            : isCurrentWord
-                                            ? `linear-gradient(90deg, #00e5ff 0%, #00e5ff ${fillPercent}%, rgba(255, 255, 255, 0.45) ${fillPercent}%, rgba(255, 255, 255, 0.45) 100%)`
-                                            : 'rgba(255, 255, 255, 0.45)',
-                                          WebkitBackgroundClip: 'text',
-                                          WebkitTextFillColor: isPastWord ? '#00e5ff' : 'transparent',
-                                          textShadow: isPastWord || isCurrentWord
-                                            ? '0 0 20px rgba(0, 229, 255, 0.85), 0 0 35px rgba(108, 99, 255, 0.5)'
-                                            : 'none',
-                                          transform: isCurrentWord ? 'scale(1.08)' : 'scale(1)',
-                                          transformOrigin: 'left center',
-                                          transition: 'transform 0.12s cubic-bezier(0.16, 1, 0.3, 1)',
-                                          cursor: 'pointer',
-                                          '&:hover': {
-                                            filter: 'brightness(1.2)',
-                                          },
-                                        }}
-                                      >
-                                        {w.text}
-                                      </Typography>
-                                    );
-                                  })}
-                                </Box>
+                                <KaraokeLine
+                                  words={karaokeWords}
+                                  audioRef={audioRef}
+                                  fallbackTime={currentTime}
+                                  isPlaying={isPlaying}
+                                  onWordClick={seekTo}
+                                />
                               ) : (
                                 <Typography
                                   variant="h5"
                                   sx={{
-                                    fontWeight: isActive ? 950 : 600,
-                                    fontSize: isActive ? { xs: '1.25rem', sm: '1.45rem' } : { xs: '0.9rem', sm: '1.02rem' },
+                                    fontWeight: lyricsMode === 'karaoke' ? 800 : (isActive ? 950 : 600),
+                                    fontSize:
+                                      lyricsMode === 'karaoke'
+                                        ? { xs: '1.1rem', sm: '1.25rem' }
+                                        : isActive
+                                        ? { xs: '1.25rem', sm: '1.45rem' }
+                                        : { xs: '0.9rem', sm: '1.02rem' },
+                                    lineHeight: 1.4,
                                     color: isActive ? '#00e5ff' : isPast ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.58)',
-                                    textShadow: isActive
-                                      ? '0 0 20px rgba(0, 229, 255, 0.85), 0 0 40px rgba(108, 99, 255, 0.5)'
-                                      : 'none',
-                                    transform: isActive ? 'scale(1.04)' : 'scale(1)',
-                                    transformOrigin: 'left center',
-                                    transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                                    textShadow:
+                                      lyricsMode !== 'karaoke' && isActive
+                                        ? '0 0 20px rgba(0, 229, 255, 0.85), 0 0 40px rgba(108, 99, 255, 0.5)'
+                                        : 'none',
+                                    transition: lyricsMode === 'karaoke' ? 'color 0.15s ease' : 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                                   }}
                                 >
                                   {line.text}

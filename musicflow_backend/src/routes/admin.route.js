@@ -1250,12 +1250,13 @@ router.post(
       let duration = null;
       let audioMetadata = { format: "mp3", bitrate: null, hasHighQualitySource: false };
       if (audioFile) {
-        const { probeAudioMetadata } = require("../services/song.service");
-        audioMetadata = await probeAudioMetadata(audioFile.path);
+        const { probeAudioMetadata, mergeCloudinaryAudioMetadata } = require("../services/song.service");
+        const probedMetadata = await probeAudioMetadata(audioFile.path, audioFile.mimetype);
         const audioUpload = await cloudinary.uploader.upload(audioFile.path, {
           resource_type: "video",
           folder: cloudinaryFolder("audio"),
         });
+        audioMetadata = mergeCloudinaryAudioMetadata(probedMetadata, audioUpload);
         finalAudioUrl = audioUpload.secure_url;
         audioPublicId = audioUpload.public_id;
         duration = audioUpload.duration;
@@ -1464,8 +1465,8 @@ router.put(
       }
 
       if (audioFile) {
-        const { probeAudioMetadata } = require("../services/song.service");
-        const audioMetadata = await probeAudioMetadata(audioFile.path);
+        const { probeAudioMetadata, mergeCloudinaryAudioMetadata } = require("../services/song.service");
+        const probedMetadata = await probeAudioMetadata(audioFile.path, audioFile.mimetype);
         const audioUpload = await cloudinary.uploader.upload(audioFile.path, {
           resource_type: "video",
           folder: cloudinaryFolder("audio"),
@@ -1474,7 +1475,7 @@ router.put(
         song.audioPublicId = audioUpload.public_id;
         song.duration = audioUpload.duration;
         song.fileSize = audioFile.size || 0;
-        song.audioMetadata = audioMetadata;
+        song.audioMetadata = mergeCloudinaryAudioMetadata(probedMetadata, audioUpload);
       }
 
       if (imageFile) {

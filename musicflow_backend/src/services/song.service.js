@@ -28,13 +28,27 @@ const mm = require("music-metadata");
 
 const TRACK_PLAY_COOLDOWN_MS = 3 * 60 * 1000;
 
+const HQ_MIN_BITRATE_BPS = 256000;
+
+const isHighQualityAudio = (format = "", bitrate = null) => {
+  const lowerFormat = String(format || "").toLowerCase();
+  const isLossless =
+    lowerFormat.includes("wav") ||
+    lowerFormat.includes("flac") ||
+    lowerFormat.includes("alac") ||
+    lowerFormat.includes("aiff");
+  const isHQBitrate = typeof bitrate === "number" && bitrate >= HQ_MIN_BITRATE_BPS;
+  return Boolean(isLossless || isHQBitrate);
+};
+
 /**
  * Thăm dò siêu dữ liệu tập tin âm thanh (format, bitrate, và độ sẵn sàng HQ).
- * 
- * @param {string} filePath 
+ *
+ * @param {string} filePath
+ * @param {string|null} mimeType
  * @returns {Promise<{ format: string, bitrate: number|null, hasHighQualitySource: boolean }>}
  */
-const probeAudioMetadata = async (filePath) => {
+const probeAudioMetadata = async (filePath, mimeType = null) => {
   let format = "mp3";
   let bitrate = null;
   let hasHighQualitySource = false;
@@ -44,24 +58,38 @@ const probeAudioMetadata = async (filePath) => {
   }
 
   try {
-    const metadata = await mm.parseFile(filePath);
+    let metadata = await mm.parseFile(filePath, { duration: true });
+    if ((!metadata?.format?.bitrate || !metadata?.format?.container) && mimeType) {
+      const streamMeta = await mm.parseStream(
+        fs.createReadStream(filePath),
+        { mimeType },
+        { duration: true }
+      );
+      if (streamMeta?.format) metadata = streamMeta;
+    }
+
     if (metadata && metadata.format) {
-      format = metadata.format.container || "mp3";
+      format = metadata.format.container || format;
       bitrate = metadata.format.bitrate || null;
-      
-      const lowerFormat = format.toLowerCase();
-      const isLossless = lowerFormat.includes("wav") || lowerFormat.includes("flac") || lowerFormat.includes("alac");
-      const isHQBitrate = bitrate && bitrate >= 320000;
-      
-      if (isLossless || isHQBitrate) {
-        hasHighQualitySource = true;
-      }
+      hasHighQualitySource = isHighQualityAudio(format, bitrate);
     }
   } catch (err) {
     console.error("Error reading audio metadata via music-metadata:", err);
   }
 
   return { format, bitrate, hasHighQualitySource };
+};
+
+/** Fallback to Cloudinary bit_rate/format when local probe could not determine bitrate. */
+const mergeCloudinaryAudioMetadata = (probed, cloudUpload) => {
+  const format = probed?.format || cloudUpload?.format || "mp3";
+  const cloudBitrate = Number(cloudUpload?.bit_rate || cloudUpload?.audio?.bit_rate || 0) || null;
+  const bitrate = probed?.bitrate || cloudBitrate;
+  return {
+    format,
+    bitrate,
+    hasHighQualitySource: Boolean(probed?.hasHighQualitySource || isHighQualityAudio(format, bitrate)),
+  };
 };
 
 // ---------------------------------------------------------------------------
@@ -591,10 +619,11 @@ const uploadSong = async (body, files, userId, userRole) => {
 
   try {
     // Thăm dò siêu dữ liệu tập tin âm thanh trước khi upload
-    const audioMetadata = await probeAudioMetadata(audioFile.path);
+    const probedMetadata = await probeAudioMetadata(audioFile.path, audioFile.mimetype);
 
     // Upload audio
     const audio = await uploadAudioToCloudinary(audioFile.path);
+    const audioMetadata = mergeCloudinaryAudioMetadata(probedMetadata, audio);
     safeUnlink(audioFile.path);
 
     // Upload image (file > url > default)
@@ -705,12 +734,12 @@ const updateSong = async (songId, body, files, userId, userRole) => {
 
   try {
     if (audioFile) {
-      const audioMetadata = await probeAudioMetadata(audioFile.path);
+      const probedMetadata = await probeAudioMetadata(audioFile.path, audioFile.mimetype);
       const audio = await uploadAudioToCloudinary(audioFile.path);
       song.audioUrl = audio.secure_url;
       song.audioPublicId = audio.public_id;
       song.duration = audio.duration;
-      song.audioMetadata = audioMetadata;
+      song.audioMetadata = mergeCloudinaryAudioMetadata(probedMetadata, audio);
     }
 
     if (imageFile) {
@@ -1679,6 +1708,8 @@ module.exports = {
   uploadSong,
   updateSong,
   probeAudioMetadata,
+  mergeCloudinaryAudioMetadata,
+  isHighQualityAudio,
   togglePublic,
   togglePremium,
   deleteSong,

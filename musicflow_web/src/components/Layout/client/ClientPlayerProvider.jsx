@@ -977,6 +977,7 @@ export function ClientPlayerProvider({ children }) {
   ]);
 
   const actionsValue = useMemo(() => ({
+    audioRef,
     playSong,
     playPrevious,
     playNext,

@@ -129,12 +129,18 @@ async function processUserRequest({
     };
   }
 
-  // 2. Execute Mistral Enrichment (Single attempt)
+  // 2. Execute Mistral Enrichment with 1.8s latency cap so slow enrichment never stalls Gemini
+  const MISTRAL_MAX_WAIT_MS = 1800;
   try {
-    const enrichResult = await mistralEnricher.enrichPrompt({
-      userPrompt: rawPrompt,
-      model,
-    });
+    const enrichResult = await Promise.race([
+      mistralEnricher.enrichPrompt({
+        userPrompt: rawPrompt,
+        model,
+      }),
+      new Promise((resolve) =>
+        setTimeout(() => resolve({ success: false, errorType: "latency_cap_timeout", message: "Mistral exceeded 1.8s cap" }), MISTRAL_MAX_WAIT_MS)
+      ),
+    ]);
 
     // 3. Check Success & Schema Validity
     if (enrichResult.success && enrichResult.data) {

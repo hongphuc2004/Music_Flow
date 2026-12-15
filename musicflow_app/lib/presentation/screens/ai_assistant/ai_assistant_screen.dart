@@ -23,7 +23,8 @@ class AiAssistantScreen extends StatefulWidget {
   State<AiAssistantScreen> createState() => _AiAssistantScreenState();
 }
 
-class _AiAssistantScreenState extends State<AiAssistantScreen> {
+class _AiAssistantScreenState extends State<AiAssistantScreen>
+    with WidgetsBindingObserver {
   final TextEditingController _textController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final GlobalAudioState _globalAudioState = GlobalAudioState();
@@ -61,11 +62,22 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadInitialData();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      AssistantApiService.getQuota().then((q) {
+        if (mounted && q != null) setState(() => _quota = q);
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _textController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -375,12 +387,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     final itemBg = isDark ? Colors.white.withOpacity(0.04) : AppColors.lightBackground;
     final itemBorder = isDark ? Colors.white.withOpacity(0.06) : AppColors.lightBorder;
 
+    String? deletingId;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => Container(
-        height: MediaQuery.of(context).size.height * 0.65,
+      builder: (_) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => Container(
+          height: MediaQuery.of(context).size.height * 0.65,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(
           color: sheetBg,
@@ -474,24 +488,54 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            trailing: IconButton(
-                              icon: Icon(
-                                Icons.delete_outline_rounded,
-                                color: isDark ? Colors.white38 : Colors.black38,
-                                size: 18,
-                              ),
-                              onPressed: () async {
-                                final success = await AssistantApiService.deleteConversation(conv.id);
-                                if (success && mounted) {
-                                  setState(() {
-                                    _conversations.removeWhere((c) => c.id == conv.id);
-                                    if (_activeConversationId == conv.id) {
-                                      _startNewConversation();
-                                    }
-                                  });
-                                }
-                              },
-                            ),
+                            trailing: deletingId == conv.id
+                                ? const Padding(
+                                    padding: EdgeInsets.all(12),
+                                    child: SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    ),
+                                  )
+                                : IconButton(
+                                    icon: Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: isDark ? Colors.white38 : Colors.black38,
+                                      size: 18,
+                                    ),
+                                    onPressed: () async {
+                                      setSheetState(() => deletingId = conv.id);
+                                      final success = await AssistantApiService.deleteConversation(conv.id);
+                                      if (!mounted) return;
+                                      if (success) {
+                                        setSheetState(() {
+                                          deletingId = null;
+                                          _conversations.removeWhere((c) => c.id == conv.id);
+                                        });
+                                        setState(() {
+                                          if (_activeConversationId == conv.id) {
+                                            _startNewConversation();
+                                          }
+                                        });
+                                        AppToast.showSuccess(
+                                          context,
+                                          LanguageService().text(
+                                            'Đã xóa cuộc trò chuyện',
+                                            'Conversation deleted',
+                                          ),
+                                        );
+                                      } else {
+                                        setSheetState(() => deletingId = null);
+                                        AppToast.showError(
+                                          context,
+                                          LanguageService().text(
+                                            'Không thể xóa cuộc trò chuyện',
+                                            'Failed to delete conversation',
+                                          ),
+                                        );
+                                      }
+                                    },
+                                  ),
                             onTap: () {
                               Navigator.pop(context);
                               _selectConversation(conv.id);
@@ -503,6 +547,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -580,6 +625,34 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildFormattedMessageText(String text, TextStyle baseStyle) {
+    final List<TextSpan> spans = [];
+    final RegExp boldRegExp = RegExp(r'\*\*(.+?)\*\*');
+    int lastEnd = 0;
+
+    for (final match in boldRegExp.allMatches(text)) {
+      if (match.start > lastEnd) {
+        spans.add(TextSpan(text: text.substring(lastEnd, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: match.group(1) ?? '',
+          style: baseStyle.copyWith(fontWeight: FontWeight.w800),
+        ),
+      );
+      lastEnd = match.end;
+    }
+
+    if (lastEnd < text.length) {
+      spans.add(TextSpan(text: text.substring(lastEnd)));
+    }
+
+    if (spans.isEmpty) {
+      return Text(text.replaceAll('**', ''), style: baseStyle);
+    }
+    return Text.rich(TextSpan(style: baseStyle, children: spans));
   }
 
   @override
@@ -913,9 +986,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         : null,
                     boxShadow: (!isDark && isAssistant) ? AppShadows.cardShadow : null,
                   ),
-                  child: Text(
+                  child: _buildFormattedMessageText(
                     msg.content,
-                    style: TextStyle(
+                    TextStyle(
                       color: isAssistant
                           ? (isDark ? Colors.white : AppColors.lightTextPrimary)
                           : Colors.white,

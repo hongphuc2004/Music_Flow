@@ -1588,14 +1588,30 @@ class AssistantService {
         });
       }
 
-      // 2. Fetch latest 30 messages (chronological order) & extract context memory
-      const recentMessages = (
-        await AssistantMessage.find({ conversationId: conversation._id })
-          .sort({ createdAt: -1, _id: -1 })
-          .limit(30)
-          .lean()
-      ).reverse();
+      // 2. Parallelize history, user tier/profile, and prompt orchestration (no sequential waterfall)
+      const aiQuotaService = require("./aiQuota.service");
+      const personalizationService = require("./personalization.service");
+      const aiOrchestrator = require("./aiOrchestrator.service");
 
+      const [recentRaw, actorDoc, userProfile, orchestration] = await Promise.all([
+        AssistantMessage.find({ conversationId: conversation._id })
+          .sort({ createdAt: -1, _id: -1 })
+          .limit(12)
+          .lean(),
+        actorType === "User" && actorId
+          ? User.findById(actorId).populate("premiumPlan").lean()
+          : actorType === "Artist" && actorId
+          ? Artist.findById(actorId).lean()
+          : Promise.resolve(null),
+        actorType === "User" && actorId
+          ? personalizationService.getUserMusicProfile(actorId)
+          : Promise.resolve(null),
+        process.env.GEMINI_API_KEY
+          ? aiOrchestrator.processUserRequest({ userPrompt: cleanPrompt })
+          : Promise.resolve(null),
+      ]);
+
+      const recentMessages = recentRaw.reverse();
       const recentContext = extractRecentContextFromHistory(recentMessages);
 
       let assistantText = "";
@@ -1604,18 +1620,11 @@ class AssistantService {
       let songs = [];
       let metadata = {};
 
-      // Determine user tier for targeted model routing & fetch user profile memory
-      const aiQuotaService = require("./aiQuota.service");
-      const personalizationService = require("./personalization.service");
       let userTier = "basic";
-      let userProfile = null;
-      if (actorType === "User" && actorId) {
-        const userDoc = await User.findById(actorId).populate("premiumPlan").lean();
-        userTier = aiQuotaService.getUserTier(userDoc);
-        userProfile = await personalizationService.getUserMusicProfile(actorId);
-      } else if (actorType === "Artist" && actorId) {
-        const artistDoc = await Artist.findById(actorId).lean();
-        const isPro = Boolean(artistDoc && artistDoc.isPro && artistDoc.proExpiry && new Date(artistDoc.proExpiry) > new Date());
+      if (actorType === "User" && actorDoc) {
+        userTier = aiQuotaService.getUserTier(actorDoc);
+      } else if (actorType === "Artist" && actorDoc) {
+        const isPro = Boolean(actorDoc.isPro && actorDoc.proExpiry && new Date(actorDoc.proExpiry) > new Date());
         userTier = isPro ? "premium" : "basic";
       }
 
@@ -1631,18 +1640,15 @@ class AssistantService {
         contextMemorySummary += `[Context Memory - Current Song/Item: ${recentContext.lastSong.title}] `;
       }
 
-      // 3. AI Preprocessing via Mistral Orchestrator & Gemini Model Router
+      // 3. AI Execution via Gemini Model Router
       if (process.env.GEMINI_API_KEY) {
         const geminiRouter = require("./geminiRouter.service");
-        const aiOrchestrator = require("./aiOrchestrator.service");
         const systemInstruction = buildSystemInstruction(actorRole, {
           aiMemory: userProfile?.aiMemory,
           mode,
         });
 
-        // Preprocess prompt via Orchestrator (Bypass / Mistral Enricher / Fallback)
-        const orchestration = await aiOrchestrator.processUserRequest({ userPrompt: cleanPrompt });
-        let promptForGemini = orchestration.promptForGemini || cleanPrompt;
+        let promptForGemini = orchestration?.promptForGemini || cleanPrompt;
         if (contextMemorySummary) {
           promptForGemini = `${contextMemorySummary}\n${promptForGemini}`;
         }
@@ -1925,10 +1931,18 @@ class AssistantService {
                 // and Gemini returned text suggesting failure without calling any tool,
                 // reset and let the Smart Fallback Engine handle it with real DB queries.
                 const geminiNotFoundIndicators = /(chưa tìm thấy|không tìm thấy|không có trong|chưa có bài|rất tiếc|xin lỗi.*không.*tìm|sorry.*find|not found)/i;
-                const isMusicIntent = /(phat|bat|mo|nghe|tim|kiem|co bai|co nhac|nhac cua|bai cua|bai hat|ca khuc|ca si|nghe si|nhac|the loai|playlist)/i.test(normalizeText(cleanPrompt));
-                const isImageReq = /(draw|create image|generate image|artwork|tam hinh|tam anh|buc tranh|buc anh|buc hinh)/i.test(normalizeText(cleanPrompt)) || (/\b(tao|sinh|ve)\b.*?\b(anh|hinh|tranh)\b/i.test(normalizeText(cleanPrompt)) && !/\b(playlist|danh sach|nhac|bai hat|ca khuc|am nhac)\b/i.test(normalizeText(cleanPrompt)));
-                if (geminiNotFoundIndicators.test(assistantText) && isMusicIntent) {
-                  console.log("[Post-Gemini Validation] Gemini returned 'not found' text without tool call for music intent. Resetting to fallback engine.");
+                const normalizedUserPrompt = normalizeText(cleanPrompt);
+                const isMusicIntent = /(phat|bat|mo|nghe|tim|kiem|co bai|co nhac|nhac cua|bai cua|bai hat|ca khuc|ca si|nghe si|nhac|the loai|playlist|goi y|de xuat|tam trang|buon|vui|chill)/i.test(normalizedUserPrompt);
+                const isSongMeaningPrompt = /(noi ve gi|y nghia|thong diep|cau chuyen)/i.test(normalizedUserPrompt);
+                const isMusicRecommendWithoutDb =
+                  isMusicIntent &&
+                  !isSongMeaningPrompt &&
+                  (!Array.isArray(songs) || songs.length === 0) &&
+                  (isMoodOrPlaylistRequest(cleanPrompt) ||
+                    /(goi y|de xuat|tim cho|bai nao|nhac nao|hop tam trang|playlist|danh sach)/i.test(normalizedUserPrompt));
+                const isImageReq = /(draw|create image|generate image|artwork|tam hinh|tam anh|buc tranh|buc anh|buc hinh)/i.test(normalizedUserPrompt) || (/\b(tao|sinh|ve)\b.*?\b(anh|hinh|tranh)\b/i.test(normalizedUserPrompt) && !/\b(playlist|danh sach|nhac|bai hat|ca khuc|am nhac)\b/i.test(normalizedUserPrompt));
+                if ((geminiNotFoundIndicators.test(assistantText) && isMusicIntent) || isMusicRecommendWithoutDb) {
+                  console.log("[Post-Gemini Validation] Gemini responded without tool/DB songs for music/mood intent. Resetting to fallback engine.");
                   assistantText = "";
                   metadata = {};
                 } else if (isImageReq) {
@@ -2024,28 +2038,26 @@ class AssistantService {
         }
       }
 
-      // Save messages sequentially to guarantee userMsg is created before assistantMsg
-      const userMsg = await AssistantMessage.create({
-        conversationId: conversation._id,
-        role: "user",
-        content: cleanPrompt,
-      });
-
       if (songs && songs.length > 0 && (!metadata.songs || metadata.songs.length === 0)) {
         metadata.songs = songs;
       }
 
-      const assistantMsg = await AssistantMessage.create({
-        conversationId: conversation._id,
-        role: "model",
-        content: assistantText,
-        metadata,
-        createdAt: new Date(Date.now() + 10),
-      });
-
-      // Update conversation properties
       conversation.lastMessage = assistantText;
-      await conversation.save();
+      const [userMsg, assistantMsg] = await Promise.all([
+        AssistantMessage.create({
+          conversationId: conversation._id,
+          role: "user",
+          content: cleanPrompt,
+        }),
+        AssistantMessage.create({
+          conversationId: conversation._id,
+          role: "model",
+          content: assistantText,
+          metadata,
+          createdAt: new Date(Date.now() + 10),
+        }),
+        conversation.save(),
+      ]);
 
       return {
         conversation,

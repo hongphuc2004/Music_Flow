@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/core/audio/audio_player_service.dart';
 import 'package:musicflow_app/core/audio/global_audio_state.dart';
@@ -74,6 +75,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   bool _isEstimatedLyrics = false;
   String _rawLyricsContent = '';
   List<LrcLine> _lyricsLines = const [];
+  bool _isKaraokeLyricsMode = true;
   Duration _lastUiPosition = Duration.zero;
   DateTime _lastUiPositionAt = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -100,9 +102,24 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
   }
 
+  Future<void> _loadLyricsModePreference() async {
+    final prefs = await SharedPreferences.getInstance();
+    final mode = prefs.getString('musicflow_lyrics_mode') ?? 'karaoke';
+    if (mounted) {
+      setState(() => _isKaraokeLyricsMode = mode != 'line');
+    }
+  }
+
+  Future<void> _setLyricsMode(bool isKaraoke) async {
+    setState(() => _isKaraokeLyricsMode = isKaraoke);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('musicflow_lyrics_mode', isKaraoke ? 'karaoke' : 'line');
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadLyricsModePreference();
     _currentSong = widget.song;
     _currentIndex = widget.currentIndex;
 
@@ -859,39 +876,105 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
           ),
 
-          // Live audio visualizer wave + LỜI NHẠC
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.secondary.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.secondary.withOpacity(0.25)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RiveAudioVisualizer(
-                  isPlaying: _isPlaying,
-                  width: 12,
-                  height: 10,
-                  barCount: 3,
-                  barWidth: 2.0,
-                  spacing: 1.5,
-                  color: AppColors.secondary,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  LanguageService().text('LỜI NHẠC', 'LYRICS'),
-                  style: const TextStyle(
-                    color: AppColors.secondary,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
+          // Mode selector (Karaoke / Từng câu) when synced, otherwise LYRICS badge
+          if (_isLyricsSynced)
+            Container(
+              padding: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.35),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white.withOpacity(0.12)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: () => _setLyricsMode(true),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: _isKaraokeLyricsMode
+                            ? const Color(0xFF00E5FF)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.mic_rounded,
+                            size: 12,
+                            color: _isKaraokeLyricsMode ? Colors.black : Colors.white70,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            'Karaoke',
+                            style: TextStyle(
+                              color: _isKaraokeLyricsMode ? Colors.black : Colors.white70,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  GestureDetector(
+                    onTap: () => _setLyricsMode(false),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: !_isKaraokeLyricsMode
+                            ? AppColors.primary
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        LanguageService().text('Từng câu', 'Line'),
+                        style: TextStyle(
+                          color: !_isKaraokeLyricsMode ? Colors.white : Colors.white70,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.secondary.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.secondary.withOpacity(0.25)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RiveAudioVisualizer(
+                    isPlaying: _isPlaying,
+                    width: 12,
+                    height: 10,
+                    barCount: 3,
+                    barWidth: 2.0,
+                    spacing: 1.5,
+                    color: AppColors.secondary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    LanguageService().text('LỜI NHẠC', 'LYRICS'),
+                    style: const TextStyle(
+                      color: AppColors.secondary,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -925,6 +1008,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             lyrics: _lyricsLines,
             currentPosition: _position,
             isSynced: _isLyricsSynced,
+            isKaraokeMode: _isKaraokeLyricsMode,
             onLineTap: _isEstimatedLyrics
                 ? null
                 : (timestamp) => _audioService.seek(timestamp),

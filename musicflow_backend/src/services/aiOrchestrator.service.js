@@ -67,7 +67,12 @@ function shouldEnrichPrompt(userPrompt) {
     return true;
   }
 
-  // Rule 3: Explicit Music Queries without personal emotional story -> BYPASS
+  // Rule 3: Explicit Music Queries & Lyrics/Song Identification without personal emotional story -> BYPASS
+  const isLyricsOrSongIdQuery = /(điệp khúc|diep khuc|đoạn lời|doan loi|câu hát|cau hat|lời bài hát|loi bai hat|lyrics|lyric|bài gì|bai gi|bài nào|bai nao)/i.test(cleaned);
+  if (isLyricsOrSongIdQuery) {
+    return false;
+  }
+
   const isExplicitMusicQuery = EXPLICIT_MUSIC_PATTERNS.some((pattern) => pattern.test(cleaned));
   if (isExplicitMusicQuery) {
     return false;

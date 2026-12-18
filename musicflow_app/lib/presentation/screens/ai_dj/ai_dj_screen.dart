@@ -1037,18 +1037,14 @@ class _AiDjScreenState extends State<AiDjScreen> {
             children: [
               _buildConversationChips(),
               const SizedBox(height: AppSpacing.sm),
-              _buildBody(),
+              RepaintBoundary(child: _buildBody()),
               const SizedBox(height: AppSpacing.xs),
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: Row(
                   children: [
                     Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(30),
-                          boxShadow: _isLoading ? null : AppShadows.neonGlow(const Color(0xFF06B6D4)),
-                        ),
+                      child: RepaintBoundary(
                         child: TextField(
                           controller: _promptController,
                           enabled: !_isLoading,

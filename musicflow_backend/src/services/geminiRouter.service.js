@@ -33,6 +33,7 @@ const TIER_MODEL_POOLS = {
 
 // Store outside src/ so nodemon does NOT watch it and restart the server on every Gemini model fetch
 const LAST_KNOWN_GOOD_PATH = path.join(__dirname, "../../data/last_known_good_models.json");
+const ROUTER_STATE_PATH = path.join(__dirname, "../../data/gemini_router_state.json");
 
 // Helper to delay execution
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -86,6 +87,61 @@ function getNextMidnightLA() {
 // Local RPD usage tracking counter (modelCleanName -> localUsedCount)
 const modelRpdTracker = new Map();
 let nextResetDate = getNextMidnightLA();
+let persistTimer = null;
+
+function loadRouterState() {
+  try {
+    if (!fs.existsSync(ROUTER_STATE_PATH)) return;
+    const raw = JSON.parse(fs.readFileSync(ROUTER_STATE_PATH, "utf8"));
+    const savedReset = raw?.nextResetDate ? new Date(raw.nextResetDate) : null;
+    if (!savedReset || Number.isNaN(savedReset.getTime()) || new Date() >= savedReset) {
+      return;
+    }
+    nextResetDate = savedReset;
+    if (raw.rpdUsage && typeof raw.rpdUsage === "object") {
+      for (const [k, v] of Object.entries(raw.rpdUsage)) {
+        if (typeof v === "number" && v > 0) modelRpdTracker.set(k, v);
+      }
+    }
+    if (raw.exhausted && typeof raw.exhausted === "object") {
+      const now = new Date();
+      for (const [k, iso] of Object.entries(raw.exhausted)) {
+        const dt = new Date(iso);
+        if (!Number.isNaN(dt.getTime()) && now < dt) {
+          exhaustedModels.set(k, dt);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("Failed to load gemini router state:", err.message);
+  }
+}
+
+function schedulePersistRouterState() {
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    try {
+      const dir = path.dirname(ROUTER_STATE_PATH);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      const payload = {
+        nextResetDate: nextResetDate.toISOString(),
+        rpdUsage: Object.fromEntries(modelRpdTracker.entries()),
+        exhausted: Object.fromEntries(
+          Array.from(exhaustedModels.entries()).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v])
+        ),
+      };
+      fs.writeFileSync(ROUTER_STATE_PATH, JSON.stringify(payload, null, 2), "utf8");
+    } catch (err) {
+      console.warn("Failed to persist gemini router state:", err.message);
+    }
+  }, 500);
+  if (typeof persistTimer.unref === "function") {
+    persistTimer.unref();
+  }
+}
+
+loadRouterState();
 
 /**
  * Resets local RPD usage tracker if LA midnight has passed.
@@ -93,7 +149,9 @@ let nextResetDate = getNextMidnightLA();
 function checkAndResetRpdTracker() {
   if (new Date() >= nextResetDate) {
     modelRpdTracker.clear();
+    exhaustedModels.clear();
     nextResetDate = getNextMidnightLA();
+    schedulePersistRouterState();
     console.log("modelRpdTracker reset at America/Los_Angeles midnight:", nextResetDate.toISOString());
   }
 }
@@ -117,6 +175,7 @@ function incrementRpdUsage(modelName) {
   const cleanName = modelName.replace(/^models\//, "");
   const current = modelRpdTracker.get(cleanName) || 0;
   modelRpdTracker.set(cleanName, current + 1);
+  schedulePersistRouterState();
 }
 
 /**
@@ -130,6 +189,7 @@ function markRpdExhausted(modelName) {
   const resetTime = getNextMidnightLA();
   exhaustedModels.set(cleanName, resetTime);
   exhaustedModels.set(`models/${cleanName}`, resetTime);
+  schedulePersistRouterState();
 }
 
 /**

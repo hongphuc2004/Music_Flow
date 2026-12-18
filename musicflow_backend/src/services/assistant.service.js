@@ -16,10 +16,16 @@ const { executeAssistantToolCalls } = require("./assistantToolCalls.util");
 
 const promptBuilder = require("../ai/promptBuilder.service");
 const aiIntent = require("./aiIntent.service");
+const moodPlaylistService = require("./moodPlaylist.service");
 
-
-const DEFAULT_PLAYLIST_SONGS = 15;
-const MAX_PLAYLIST_SONGS_LIMIT = 50;
+const {
+  DEFAULT_PLAYLIST_SONGS,
+  MAX_PLAYLIST_SONGS_LIMIT,
+  analyzeMood,
+  findMatchedArtists,
+  findSongsByArtists,
+  artistNames,
+} = moodPlaylistService;
 
 const MOOD_TOPIC_MAP = promptBuilder.getMoodTopicMap();
 
@@ -57,412 +63,6 @@ function isPlaylistIntent(prompt = "") {
   const explicitPlaylist = /(tao playlist|goi y playlist|de xuat playlist|play playlist|phat nhac|goi y|goi y bai|goi y nhac|cho toi nhung bai|bai vui|bai hat vui|nhung bai)/.test(text);
 
   return strongIntent || explicitPlaylist || (actionMatch && hasMoodMatch) || hasMoodMatch;
-}
-
-function analyzeMood(prompt) {
-  const input = normalizeText(prompt);
-  let bestMood = "chill";
-  let bestScore = 0;
-  const matchedKeywords = [];
-
-  for (const [mood, data] of Object.entries(MOOD_TOPIC_MAP)) {
-    let score = input.includes(mood) ? 2 : 0;
-    for (const keyword of data.keywords) {
-      if (input.includes(normalizeText(keyword))) {
-        score += 1;
-        matchedKeywords.push(keyword);
-      }
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      bestMood = mood;
-    }
-  }
-
-  const words = input
-    .split(" ")
-    .filter((word) => word.length >= 3)
-    .slice(0, 8);
-  const mapped = MOOD_TOPIC_MAP[bestMood] || MOOD_TOPIC_MAP.chill;
-  const lowEnergy = ["sad", "sleep", "chill", "focus"];
-  const highEnergy = ["energetic", "party", "angry"];
-
-  return {
-    mood: bestMood,
-    score: bestScore,
-    keywords: unique([...matchedKeywords, ...words, ...mapped.keywords]).slice(0, 18),
-    topics: mapped.topics,
-    energy: highEnergy.includes(bestMood) ? "high" : lowEnergy.includes(bestMood) ? "low" : "medium",
-  };
-}
-
-function resolveStrictMoodTopics(allTopics, analysis) {
-  const mappedNames = (MOOD_TOPIC_MAP[analysis.mood]?.topics || []).map(normalizeText);
-  if (!mappedNames.length) return [];
-  const byName = new Map(allTopics.map((topic) => [normalizeText(topic.name), topic]));
-  return mappedNames.map((name) => byName.get(name)).filter(Boolean);
-}
-
-function mergeTopicsInOrder(primaryTopics = [], secondaryTopics = []) {
-  const seen = new Set();
-  const merged = [];
-  for (const topic of [...primaryTopics, ...secondaryTopics]) {
-    const id = topic?._id?.toString();
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    merged.push(topic);
-  }
-  return merged;
-}
-
-function topicMatches(topic, terms) {
-  const haystack = normalizeText(`${topic.name || ""} ${topic.description || ""}`);
-  return terms.some((term) => {
-    const normalized = normalizeText(term);
-    return normalized && haystack.includes(normalized);
-  });
-}
-
-async function findMatchedTopics(analysis, allTopics) {
-  const terms = unique([...analysis.topics, ...analysis.keywords, analysis.mood]);
-  const exactTopicNames = analysis.topics.map(normalizeText);
-
-  return allTopics.filter((topic) => {
-    const topicName = normalizeText(topic.name);
-    return exactTopicNames.includes(topicName) || topicMatches(topic, terms);
-  });
-}
-
-function rankTopicsByPromptTerms(matchedTopics, promptTerms) {
-  if (!matchedTopics.length) return [];
-  const termSet = new Set(promptTerms.map(normalizeText).filter(Boolean));
-
-  return [...matchedTopics]
-    .map((topic) => {
-      const topicName = normalizeText(topic.name || "");
-      const topicDesc = normalizeText(topic.description || "");
-      let score = 0;
-
-      for (const term of termSet) {
-        if (!term) continue;
-        if (topicName === term) score += 5;
-        if (topicName.includes(term)) score += 3;
-        if (topicDesc.includes(term)) score += 1;
-      }
-
-      return { topic, score };
-    })
-    .sort((a, b) => b.score - a.score)
-    .map((item) => item.topic);
-}
-
-function findExplicitTopicsFromPrompt(allTopics, promptTerms) {
-  if (!allTopics.length || !promptTerms.length) return [];
-  const termSet = new Set(promptTerms.map(normalizeText).filter(Boolean));
-
-  return allTopics.filter((topic) => {
-    const topicName = normalizeText(topic.name || "");
-    const topicDesc = normalizeText(topic.description || "");
-    for (const term of termSet) {
-      if (!term) continue;
-      if (topicName === term) return true;
-      if (topicName.includes(term)) return true;
-      if (topicDesc.includes(term)) return true;
-    }
-    return false;
-  });
-}
-
-async function findMatchedArtists(prompt) {
-  const normalizedPrompt = normalizeText(prompt);
-  const allArtists = await Artist.find({}).select("name avatar isVerified followersCount").lean();
-
-  // 1. Check alias dictionary
-  const { ARTIST_ALIASES } = require("./aiIntent.service");
-  for (const [alias, standardName] of Object.entries(ARTIST_ALIASES)) {
-    const normAlias = normalizeText(alias);
-    const aliasRegex = new RegExp(`(^|\\s)${escapeRegex(normAlias)}(\\s|$)`, "i");
-    if (aliasRegex.test(normalizedPrompt)) {
-      const found = allArtists.find(a => normalizeText(a.name) === normalizeText(standardName));
-      if (found) return [found];
-    }
-  }
-
-  // 2. Exact or word-boundary whole phrase match
-  const matchedExact = allArtists.filter((artist) => {
-    const artistName = normalizeText(artist.name);
-    if (!artistName) return false;
-    if (normalizedPrompt === artistName) return true;
-    const wordBoundaryRegex = new RegExp(`(^|\\s)${escapeRegex(artistName)}(\\s|$)`, "i");
-    return wordBoundaryRegex.test(normalizedPrompt);
-  });
-  if (matchedExact.length > 0) return matchedExact;
-
-  // 3. Token-based overlap
-  const terms = normalizedPrompt
-    .replace(/\b(nhac|bai|hat|cua|di|cho|minh|toi|nghe|playlist|tao|goi|y|ve|theo|ca|si|singer|artist|ban|giup|co|the|la|ai|gi|hoi|nay|khong|hinh|tam|buc|thien|nhien)\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .split(" ")
-    .filter((word) => word.length >= 2);
-
-  return allArtists.filter((artist) => {
-    const artistName = normalizeText(artist.name);
-    if (!artistName) return false;
-    if (normalizedPrompt.includes(artistName)) return true;
-    const artistNameTerms = artistName.split(" ").filter((w) => w.length >= 2);
-    if (terms.length >= 2 && terms.every((term) => artistName.includes(term))) return true;
-    const overlap = terms.filter((term) => artistNameTerms.includes(term)).length;
-    if (terms.length >= 2 && overlap >= 2) return true;
-    return artistNameTerms.length >= 2 && artistNameTerms.slice(0, 2).every((part) => normalizedPrompt.includes(part));
-  });
-}
-
-async function findSongsByArtists(artists, limit = DEFAULT_PLAYLIST_SONGS) {
-  if (!artists.length) return [];
-
-  return Song.find({
-    isPublic: true,
-    artists: { $in: artists.map((artist) => artist._id) },
-  })
-    .populate("artists", "name avatar")
-    .populate("topicIds", "name description")
-    .sort({ playCount: -1, likeCount: -1, createdAt: -1 })
-    .limit(limit)
-    .lean();
-}
-
-function extractArtistHintFromPrompt(prompt = "") {
-  const normalized = normalizeText(prompt);
-  const artistHint = normalized
-    .replace(/\b(tao|cho|toi|minh|mot|1|playlist|nhac|bai|hat|luon|di|ve|theo|ca|si|artist|singer|nghe)\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const terms = artistHint.split(" ").filter((w) => w.length >= 2);
-  return { artistHint, terms };
-}
-
-async function findSongsByArtistHint(prompt = "", limit = DEFAULT_PLAYLIST_SONGS) {
-  const { terms } = extractArtistHintFromPrompt(prompt);
-  if (terms.length < 2) return [];
-
-  const songs = await Song.find({ isPublic: true })
-    .populate("artists", "name avatar")
-    .populate("topicIds", "name description")
-    .lean();
-
-  const scored = songs
-    .map((song) => {
-      const artistText = normalizeText(artistNames(song).join(" "));
-      if (!artistText) return null;
-      const overlap = terms.filter((t) => artistText.includes(t)).length;
-      if (overlap < 2) return null;
-      const score = overlap * 10 + Math.min((song.playCount || 0) / 100, 5) + Math.min((song.likeCount || 0) / 50, 4);
-      return { song, score };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((item) => item.song);
-
-  return scored;
-}
-
-async function findSongsByMood(
-  analysis,
-  matchedTopics,
-  prioritizedTopics = [],
-  limit = DEFAULT_PLAYLIST_SONGS,
-  options = {}
-) {
-  const { strictTopicOnly = false } = options;
-  const matchedTopicIds = matchedTopics.map((topic) => topic._id);
-  const prioritizedTopicIdSet = new Set(
-    prioritizedTopics.map((topic) => topic?._id?.toString()).filter(Boolean)
-  );
-
-  let topicSongs = [];
-  if (matchedTopicIds.length > 0) {
-    topicSongs = await Song.find({
-      isPublic: true,
-      topicIds: { $in: matchedTopicIds },
-    })
-      .populate("artists", "name avatar")
-      .populate("topicIds", "name description")
-      .lean();
-  }
-
-  if (topicSongs.length === 0) {
-    topicSongs = await Song.find({ isPublic: true })
-      .populate("artists", "name avatar")
-      .populate("topicIds", "name description")
-      .sort({ playCount: -1, likeCount: -1, createdAt: -1 })
-      .limit(30)
-      .lean();
-  }
-
-  const scoredSongs = topicSongs.map((song) => {
-    const topicNames = (song.topicIds || []).map((topic) => normalizeText(topic.name));
-    const title = normalizeText(song.title);
-    const lyrics = normalizeText(song.lyrics);
-    let score = 8;
-
-    for (const topic of matchedTopics) {
-      if (topicNames.includes(normalizeText(topic.name))) score += 4;
-    }
-    const hasPriorityTopic = (song.topicIds || []).some((topic) =>
-      prioritizedTopicIdSet.has(topic?._id?.toString())
-    );
-    if (hasPriorityTopic) {
-      score += 8;
-    }
-    if (!strictTopicOnly) {
-      for (const keyword of analysis.keywords) {
-        const term = normalizeText(keyword);
-        if (term && title.includes(term)) score += 3;
-        if (term && lyrics.includes(term)) score += 1;
-      }
-    }
-
-    score += Math.min((song.playCount || 0) / 100, 3);
-    score += Math.min((song.likeCount || 0) / 50, 2);
-
-    // Apply adaptive/personalization score if user profile options are supplied
-    if (options.userProfile && !options.userProfile.isColdStart) {
-      const adaptiveService = require("./adaptiveRecommendation.service");
-      const recommendationService = require("./recommendation.service");
-      const adaptiveDetails = adaptiveService.calculateAdaptiveScore(song, {
-        userProfile: options.userProfile,
-        recentProfile: options.recentProfile || null,
-      });
-      score += (adaptiveDetails.finalScore > 0)
-        ? adaptiveDetails.finalScore
-        : recommendationService.calculateSongScore(song, { userProfile: options.userProfile });
-    }
-
-    return { ...song, _score: score, _hasPriorityTopic: hasPriorityTopic ? 1 : 0 };
-  });
-
-
-
-  scoredSongs.sort((a, b) => {
-    if (b._hasPriorityTopic !== a._hasPriorityTopic) {
-      return b._hasPriorityTopic - a._hasPriorityTopic;
-    }
-    if (b._score !== a._score) return b._score - a._score;
-    return (b.playCount || 0) - (a.playCount || 0);
-  });
-
-  return scoredSongs.slice(0, limit).map(({ _score, _hasPriorityTopic, ...song }) => song);
-}
-
-async function findSongsByTopicsSequential(topics = [], limit = DEFAULT_PLAYLIST_SONGS, minTarget = DEFAULT_PLAYLIST_SONGS) {
-  const orderedTopics = topics.filter(Boolean);
-  if (!orderedTopics.length) return [];
-
-  const targetCount = limit || minTarget;
-  const chosen = [];
-  const seenSongIds = new Set();
-
-  for (const topic of orderedTopics) {
-    if (chosen.length >= targetCount) break;
-    const topicSongs = await Song.find({
-      isPublic: true,
-      topicIds: topic._id,
-    })
-      .populate("artists", "name avatar")
-      .populate("topicIds", "name description")
-      .sort({ playCount: -1, likeCount: -1, createdAt: -1 })
-      .lean();
-
-    for (const song of topicSongs) {
-      const songId = song?._id?.toString();
-      if (!songId || seenSongIds.has(songId)) continue;
-      seenSongIds.add(songId);
-      chosen.push(song);
-      if (chosen.length >= targetCount) break;
-    }
-  }
-
-  return chosen.slice(0, limit);
-}
-
-function shouldPrioritizeArtistFlow(prompt = "") {
-  const text = normalizeText(prompt);
-  const hasArtistPhrase =
-    /\b(ca si|artist|singer|nhac cua|bai cua|ve)\b/.test(text) ||
-    /\btheo\b/.test(text);
-  return hasArtistPhrase;
-}
-
-function hasArtistHintTokens(prompt = "") {
-  const { terms } = extractArtistHintFromPrompt(prompt);
-  return terms.length >= 2;
-}
-
-function artistNames(song) {
-  return (song.artists || [])
-    .map((artist) => typeof artist === "string" ? artist : artist?.name)
-    .filter(Boolean);
-}
-
-function createSongSnapshots(songs) {
-  return songs.map((song) => ({
-    songId: song._id,
-    title: song.title,
-    artists: artistNames(song),
-    imageUrl: song.imageUrl || "",
-    audioUrl: song.audioUrl || "",
-    duration: song.duration || null,
-  }));
-}
-
-function playlistTitle(prompt, analysis) {
-  const trimmed = prompt.trim().slice(0, 42);
-  if (trimmed.length >= 12) return `Mood: ${trimmed}`;
-  return `Mood ${analysis.mood}`;
-}
-
-function rankArtistsByPrompt(artists = [], prompt = "") {
-  const text = normalizeText(prompt);
-  const promptTerms = new Set(
-    text
-      .split(" ")
-      .map((w) => w.trim())
-      .filter((w) => w.length >= 2)
-  );
-
-  return [...artists]
-    .map((artist) => {
-      const name = normalizeText(artist.name || "");
-      const nameTerms = name.split(" ").filter((w) => w.length >= 2);
-      let score = 0;
-      if (name && text.includes(name)) score += 10;
-      for (const term of promptTerms) {
-        if (nameTerms.includes(term)) score += 2;
-        else if (name.includes(term)) score += 1;
-      }
-      return { artist, score, nameTermsCount: nameTerms.length };
-    })
-    .sort((a, b) => b.score - a.score);
-}
-
-function hasStrongArtistSignal(prompt = "", rankedMatches = []) {
-  if (!rankedMatches.length) return false;
-  const text = normalizeText(prompt);
-  const top = rankedMatches[0];
-  if (!top || !top.artist) return false;
-
-  const topName = normalizeText(top.artist.name || "");
-  const topNameParts = topName.split(" ").filter((w) => w.length >= 2);
-
-  const partialNameMatch =
-    topNameParts.length >= 2 &&
-    topNameParts
-      .slice(0, 2)
-      .every((part) => text.includes(part));
-
-  return top.score >= 4 || text.includes(topName) || partialNameMatch;
 }
 
 function buildPlaylistContextPrompt(currentPrompt = "", historyMessages = []) {
@@ -615,27 +215,6 @@ function pickRandomSong(songs = []) {
   return songs[randomIndex] || null;
 }
 
-function fallbackAssistantText(matchStatus, songCount, source = "", prompt = "") {
-  const normalizedPrompt = prompt?.trim();
-  if (source === "artist_match") {
-    return normalizedPrompt
-      ? `Mình có thể giúp bạn tìm bài hát của nghệ sĩ! Dưới đây là các ca khúc nổi bật theo yêu cầu "${normalizedPrompt}". Nếu bạn đang nghĩ tới một bài cụ thể, hãy chia sẻ thêm một đoạn lời bài hát hoặc giai điệu nhé! 🎵`
-      : "Mình có thể giúp bạn tìm bài hát của nghệ sĩ! Hãy chia sẻ thêm một đoạn lời bài hát hoặc giai điệu bạn nhớ nhé! 🎵";
-  }
-  if (matchStatus === "fallback") {
-    return "Mình chưa tìm thấy bài hát phù hợp theo đúng keyword/topic từ yêu cầu của bạn trong thư viện MusicFlow. Bạn có thể gửi cho mình một đoạn lời bài hát (lyrics) để mình tìm giúp bạn nhé!";
-  }
-  if (matchStatus === "partial") {
-    return normalizedPrompt
-      ? `Mình đã lọc theo "${normalizedPrompt}" và tìm được một phần bài hát phù hợp. Bạn có thể chia sẻ thêm gợi ý để mình tìm chính xác hơn nhé! 🎵`
-      : "Mình tìm được một vài bài hát theo keyword/topic bạn yêu cầu.";
-  }
-  return normalizedPrompt
-    ? `Mình đã lọc theo "${normalizedPrompt}" và tạo playlist phù hợp nhất có thể.`
-    : "Mình đã tạo playlist theo cảm xúc của bạn.";
-}
-
-
 // --- GEMINI INITIALIZATION & CANDIDATES ---
 
 function extractRecentContextFromHistory(messages = []) {
@@ -738,26 +317,35 @@ function resolveContextualReference(prompt = "", context = {}) {
   return null;
 }
 
+function stripTrailingLyricsQuestion(text = "") {
+  return String(text || "")
+    .replace(/\s*(?:,?\s*(?:cậu|bạn|ai|bot|ad|mọi người)\s+(?:có\s+)?(?:tìm|biết|nhận ra|giúp|cho\s+(?:tôi|mình|em|anh)\s+hỏi).*)$/i, "")
+    .replace(/\s*(?:,?\s*(?:tìm|cho\s+(?:tôi|mình|em|anh)\s+hỏi)\s+(?:được\s+)?(?:giúp|hộ)?\s*(?:tôi|mình|em|anh)?\s*(?:đó|đây)?\s*(?:là\s+bài|bài\s+gì|bài\s+nào|tên).*)$/i, "")
+    .replace(/\s*(?:đó\s+là\s+bài\s+(?:gì|nào)(?:\s+không)?|là\s+bài\s+gì\s*(?:á|thế|vậy|không)?|là\s+bài\s+nào|tên\s+là\s+gì|tên\s+gì|thuộc\s+bài\s+(?:nào|gì)|hả\s+(?:bạn|cậu)|\?)\s*$/i, "")
+    .replace(/[,.;:!?]+$/g, "")
+    .trim();
+}
+
 function extractLyricsSnippet(prompt = "") {
-  let text = prompt.trim();
+  const text = prompt.trim();
   const quoteMatch = text.match(/["'“]([^"'”]+)["'”]/);
   if (quoteMatch && quoteMatch[1].trim().length > 2) {
-    return quoteMatch[1].trim();
+    return stripTrailingLyricsQuestion(quoteMatch[1].trim()) || quoteMatch[1].trim();
   }
 
   if (text.includes(":")) {
-    const afterColon = text.split(":").slice(1).join(":").trim();
+    const afterColon = stripTrailingLyricsQuestion(text.split(":").slice(1).join(":").trim());
     if (afterColon.length > 2) {
       return afterColon;
     }
   }
 
-  let cleaned = text
-    .replace(/^(tôi|mình|em|anh)?\s*(nhớ|biết|nghe)?\s*(1|một)?\s*(đoạn|câu)?\s*(lyrics|lyric|lời|lời bài hát|lời bài|giai điệu của bài hát|giai điệu bài hát|giai điệu)\s*(là|thế này|như này|sau|này)?\s*:?\s*/i, "")
-    .replace(/^(bài gì|bài hát gì|bài nào|tìm bài|tìm bài hát|tìm bài có|có bài gì|có bài nào)?\s*(có|chứa|hát|lời)?\s*(câu|đoạn|lời|lyrics|giai điệu)?\s*:?\s*/i, "")
-    .replace(/^(lời bài hát có câu|lời có câu|câu hát là|đoạn hát là|đoạn lời là|giai điệu là)\s*:?\s*/i, "")
-    .replace(/\s*(là bài gì á|là bài gì thế|là bài gì|là bài nào|tên là gì|tên gì|thuộc bài nào|thuộc bài gì|hả bạn|hả cậu|\?)\s*$/i, "")
-    .trim();
+  const cleaned = stripTrailingLyricsQuestion(
+    text
+      .replace(/^(tôi|mình|em|anh)?\s*(có\s+)?(nhớ|biết|nghe)?\s*(1|một)?\s*(đoạn|câu)?\s*(điệp khúc|lyrics|lyric|lời|lời bài hát|lời bài|giai điệu của bài hát|giai điệu bài hát|giai điệu)\s*(là|thế này|như này|sau|này)?\s*:?\s*/i, "")
+      .replace(/^(bài gì|bài hát gì|bài nào|tìm bài|tìm bài hát|tìm bài có|có bài gì|có bài nào)?\s*(có|chứa|hát|lời)?\s*(câu|đoạn|điệp khúc|lời|lyrics|giai điệu)?\s*:?\s*/i, "")
+      .replace(/^(lời bài hát có câu|lời có câu|câu hát là|đoạn hát là|đoạn lời là|điệp khúc là|giai điệu là)\s*:?\s*/i, "")
+  );
 
   return cleaned || text;
 }
@@ -765,7 +353,7 @@ function extractLyricsSnippet(prompt = "") {
 function isLyricsSearchQuery(prompt = "") {
   const norm = normalizeText(prompt);
   return (
-    /\b(lyrics|lyric|loi bai hat|loi bai|doan loi|cau hat|doan hat|loi co cau|cau hat la|nho mot doan|nho 1 doan|bai gi co cau|bai nao co cau|bai hat co loi|bai hat co cau|tim bai theo loi|tim bai hat theo loi|giai dieu cua bai hat|giai dieu la|nhos giai dieu)\b/i.test(norm) ||
+    /\b(lyrics|lyric|loi bai hat|loi bai|doan loi|cau hat|doan hat|diep khuc|loi co cau|cau hat la|nho mot doan|nho 1 doan|nho 1 diep khuc|nho mot diep khuc|bai gi co cau|bai nao co cau|bai hat co loi|bai hat co cau|tim bai theo loi|tim bai hat theo loi|giai dieu cua bai hat|giai dieu la|nhos giai dieu)\b/i.test(norm) ||
     /\b(la bai gi|thuoc bai nao|thuoc bai gi)\b/i.test(norm) ||
     /^(tim|kiem|tra)\s+theo\s+loi\b/i.test(norm)
   );
@@ -827,10 +415,12 @@ function getToolsForRole(actorRole) {
           artist: { type: "STRING", description: "Tên ca sĩ / nghệ sĩ (nếu có, ví dụ: 'Phi Nhung', 'Khánh Phương', 'Sơn Tùng M-TP')." },
           genre: { type: "STRING", description: "Thể loại hoặc quốc gia (nếu có, ví dụ: 'nhạc Trung', 'Nhạc Hoa (C-Pop)', 'US-UK', 'V-Pop', 'Lofi', 'EDM', 'Sad', 'Rock')." },
           mood: { type: "STRING", description: "Tâm trạng / cảm xúc (nếu có, ví dụ: 'sad', 'buồn', 'chill', 'vui')." },
-          query: { type: "STRING", description: "Từ khóa tóm tắt ngắn gọn hoặc lời bài hát." },
+          isLyrics: { type: "BOOLEAN", description: "True nếu người dùng đang tìm bài hát thông qua một câu hát, điệp khúc hoặc đoạn lời bài hát (lyrics)." },
+          lyricsSnippet: { type: "STRING", description: "CHỈ trích chính xác câu hát/đoạn lời gốc mà người dùng nhớ; LOẠI BỎ hoàn toàn lời dẫn ('tôi nhớ 1 điệp khúc'), tên ca sĩ, và câu hỏi ('tìm giúp tôi bài gì', 'bài nào thế')." },
+          query: { type: "STRING", description: "Từ khóa tóm tắt ngắn gọn để tìm kiếm." },
           action: {
             type: "STRING",
-            description: "Hành động: 'play' nếu phát ngay bài hát, 'search' nếu hiển thị danh sách kết quả để chọn.",
+            description: "Hành động: 'search' nếu người dùng hỏi tìm tên bài hát hoặc muốn xem danh sách để chọn; CHỈ dùng 'play' khi người dùng yêu cầu phát/nghe ngay.",
             enum: ["play", "search"],
           },
         },
@@ -922,6 +512,10 @@ function getToolsForRole(actorRole) {
           count: {
             type: "NUMBER",
             description: "Số lượng bài hát người dùng muốn có trong playlist (ví dụ: 10, 20, 25...). Không bắt buộc; nếu người dùng không yêu cầu số lượng cụ thể thì để trống (hệ thống sẽ tự mặc định là 15 bài).",
+          },
+          empathyIntro: {
+            type: "STRING",
+            description: "Một câu tiếng Việt ngắn gọn, tự nhiên (không dùng markdown) đồng cảm với tâm trạng hoặc phản hồi trực tiếp yêu cầu của người dùng.",
           },
         },
         required: ["mood"],
@@ -1283,8 +877,8 @@ class AssistantService {
       }
     }
 
-    // 3. SEARCH_ARTIST
-    if (intent === aiIntent.INTENTS.SEARCH_ARTIST || (artist && intent !== aiIntent.INTENTS.PLAY_MUSIC && intent !== aiIntent.INTENTS.CREATE_PLAYLIST)) {
+    // 3. SEARCH_ARTIST (skip when searching by lyrics so artist acts as a ranking hint instead)
+    if (!isLyrics && !isLyricsSearchQuery(cleanPrompt) && (intent === aiIntent.INTENTS.SEARCH_ARTIST || (artist && intent !== aiIntent.INTENTS.PLAY_MUSIC && intent !== aiIntent.INTENTS.CREATE_PLAYLIST))) {
       const targetArtist = artist || cleanPrompt;
       const matchedArtists = await findMatchedArtists(targetArtist);
 
@@ -1460,34 +1054,118 @@ class AssistantService {
 
     // 6. SEARCH_SONG (By lyrics or title)
     if (isLyrics || isLyricsSearchQuery(cleanPrompt)) {
-      const snippet = lyricsSnippet || extractLyricsSnippet(cleanPrompt) || query;
+      const llmSnippet = typeof lyricsSnippet === "string" ? lyricsSnippet.trim() : "";
+      const snippet = llmSnippet || stripTrailingLyricsQuestion(extractLyricsSnippet(cleanPrompt) || query);
       const searchRes = await searchService.searchSongs({ query: snippet, limit: 10 });
-      const candidateSongs = searchRes?.songs || [];
+      let candidateSongs = searchRes?.songs || [];
+
+      // Fallback to MongoDB $text index if regex missed (e.g. user misremembered 1 word)
+      if (candidateSongs.length === 0 && snippet.split(/\s+/).length >= 3) {
+        try {
+          candidateSongs = await Song.find(
+            { isPublic: true, $text: { $search: snippet } },
+            { score: { $meta: "textScore" } }
+          )
+            .select("title artists topicIds imageUrl audioUrl duration lyrics playCount likeCount")
+            .populate("artists", "name avatar")
+            .populate("topicIds", "name description")
+            .sort({ score: { $meta: "textScore" } })
+            .limit(10)
+            .lean();
+        } catch {
+          // Ignore if $text index is unavailable in mocked/test environments
+        }
+      }
 
       const { extractCleanLyrics } = require("../utils/string.util");
       const normSnippet = normalizeText(snippet);
-      const foundSong = candidateSongs.find((s) => {
-        const normLyrics = normalizeText(extractCleanLyrics(s.lyrics || ""));
-        const normTitle = normalizeText(s.title || "");
-        if (!normLyrics && !normTitle) return false;
-        if (normLyrics.includes(normSnippet) || normTitle.includes(normSnippet)) return true;
-        const snippetWords = normSnippet.split(" ").filter(w => w.length >= 2);
-        if (snippetWords.length >= 3) {
-          const overlap = snippetWords.filter(w => normLyrics.includes(w)).length;
-          if (overlap / snippetWords.length >= 0.7) return true;
-        }
-        return false;
-      });
+      const snippetWords = unique(normSnippet.split(" ").filter((w) => w.length >= 2));
+      const rawSnippetWords = normSnippet.split(" ").filter((w) => w.length >= 2);
+      const normArtistHint = normalizeText(artist || "");
 
-      if (foundSong) {
-        const artistStr = artistNames(foundSong).join(", ");
-        assistantText = `Đoạn lời "${snippet}" thuộc bài hát "${foundSong.title}"${artistStr ? ` của ${artistStr}` : ""}. Mình đang phát bài hát này cho bạn thưởng thức nhé! 🎵`;
-        clientActions.push({
-          type: "PLAY_SONG",
-          payload: { songId: foundSong._id, song: foundSong, songs: [foundSong] },
-        });
-        songs = [foundSong];
-        metadata = { type: "play_song_by_lyrics", songId: foundSong._id, song: foundSong, query: snippet };
+      const matchedSongs = candidateSongs
+        .map((s) => {
+          const normLyrics = normalizeText(extractCleanLyrics(s.lyrics || ""));
+          const normTitle = normalizeText(s.title || "");
+          if (!normLyrics && !normTitle) return null;
+
+          let matchScore = 0;
+          if (normLyrics.includes(normSnippet)) {
+            matchScore += 100;
+          } else if (normTitle.includes(normSnippet)) {
+            matchScore += 90;
+          } else if (rawSnippetWords.length >= 4 && snippetWords.length >= 3) {
+            // Strict contiguous-window check: words must appear together in one tight window,
+            // never scattered across different verses of an unrelated song.
+            const lyricsWords = normLyrics.split(" ").filter(Boolean);
+            const windowSize = rawSnippetWords.length + 2;
+            let bestRatio = 0;
+            let hasConsecutiveBigram = false;
+
+            const bigrams = [];
+            for (let i = 0; i < rawSnippetWords.length - 1; i++) {
+              bigrams.push(`${rawSnippetWords[i]} ${rawSnippetWords[i + 1]}`);
+            }
+
+            for (let start = 0; start < lyricsWords.length; start++) {
+              const slice = lyricsWords.slice(start, start + windowSize);
+              const sliceSet = new Set(slice);
+              const hits = snippetWords.filter((w) => sliceSet.has(w)).length;
+              const ratio = hits / snippetWords.length;
+              if (ratio > bestRatio) {
+                bestRatio = ratio;
+                const sliceText = slice.join(" ");
+                hasConsecutiveBigram = bigrams.some((bg) => sliceText.includes(bg));
+              }
+              if (bestRatio === 1 && hasConsecutiveBigram) break;
+            }
+
+            if (bestRatio >= 0.85 && hasConsecutiveBigram) {
+              matchScore += Math.round(bestRatio * 75);
+            }
+          }
+
+          if (matchScore > 0 && normArtistHint) {
+            const songArtistsNorm = normalizeText(artistNames(s).join(" "));
+            if (songArtistsNorm.includes(normArtistHint)) matchScore += 25;
+          }
+
+          return matchScore > 0 ? { song: s, matchScore } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.matchScore - a.matchScore)
+        .map((item) => item.song);
+
+      const wantsPlay =
+        action === "play" ||
+        intent === aiIntent.INTENTS.PLAY_MUSIC ||
+        isPlayIntent(cleanPrompt) ||
+        isSpecificSongIntent(cleanPrompt);
+
+      if (matchedSongs.length > 0) {
+        if (wantsPlay && matchedSongs.length === 1) {
+          const foundSong = matchedSongs[0];
+          const artistStr = artistNames(foundSong).join(", ");
+          assistantText = `Đoạn lời "${snippet}" thuộc bài hát "${foundSong.title}"${artistStr ? ` của ${artistStr}` : ""}. Mình đang phát bài hát này cho bạn thưởng thức nhé! 🎵`;
+          clientActions.push({
+            type: "PLAY_SONG",
+            payload: { songId: foundSong._id, song: foundSong, songs: [foundSong] },
+          });
+          songs = [foundSong];
+          metadata = { type: "play_song_by_lyrics", songId: foundSong._id, song: foundSong, query: snippet };
+        } else {
+          const topSongs = matchedSongs.slice(0, 5);
+          const titles = topSongs
+            .map((s, idx) => `${idx + 1}. ${s.title}${artistNames(s).length ? ` - ${artistNames(s).join(", ")}` : ""}`)
+            .join("\n");
+          assistantText = `Với đoạn lời "${snippet}", mình tìm thấy ${topSongs.length === 1 ? "bài hát khớp nhất" : `${topSongs.length} bài hát có ca từ tương ứng`} trong thư viện:\n\n${titles}\n\nBạn muốn nghe bài nào hoặc muốn mình tìm kỹ hơn theo ca sĩ/giai điệu không? 🎵`;
+          clientActions.push({
+            type: "SHOW_SEARCH_RESULTS",
+            payload: { query: snippet, songs: topSongs },
+          });
+          songs = topSongs;
+          metadata = { type: "search_lyrics_results", query: snippet, songs: topSongs, count: topSongs.length };
+        }
       } else {
         assistantText = `Hiện tại trong thư viện MusicFlow chưa có bài hát nào chứa đoạn lời "${snippet}". Bạn có thể thử một đoạn lời khác hoặc chia sẻ thêm tên ca sĩ để mình tìm giúp bạn nhé! 🎵`;
         metadata = {
@@ -1751,13 +1429,26 @@ class AssistantService {
                       toolSongs = result.songs;
                       toolMetadata = result.metadata;
                     } else if (name === "search_music" || name === "search_songs_natural") {
-                      const derivedIntent = args.intent || (args.action === "play" ? aiIntent.INTENTS.PLAY_MUSIC : (args.genre ? aiIntent.INTENTS.SEARCH_GENRE : (args.artist ? aiIntent.INTENTS.SEARCH_ARTIST : aiIntent.INTENTS.SEARCH_SONG)));
+                      const hasLyricsArg = Boolean(args.isLyrics || (typeof args.lyricsSnippet === "string" && args.lyricsSnippet.trim()));
+                      const derivedIntent = args.intent || (
+                        args.action === "play"
+                          ? aiIntent.INTENTS.PLAY_MUSIC
+                          : hasLyricsArg
+                            ? aiIntent.INTENTS.SEARCH_SONG
+                            : args.genre
+                              ? aiIntent.INTENTS.SEARCH_GENRE
+                              : args.artist
+                                ? aiIntent.INTENTS.SEARCH_ARTIST
+                                : aiIntent.INTENTS.SEARCH_SONG
+                      );
                       const result = await this.executeMusicAction({
                         intent: derivedIntent,
                         songTitle: args.songTitle || args.title,
                         artistName: args.artist,
                         genre: args.genre,
                         mood: args.mood,
+                        isLyrics: hasLyricsArg,
+                        lyricsSnippet: args.lyricsSnippet,
                         action: args.action,
                         query: args.query || cleanPrompt,
                         cleanPrompt,
@@ -1801,6 +1492,7 @@ class AssistantService {
                           mood: args.mood,
                           artistHint: args.artist,
                           count: args.count || aiIntent.extractRequestedCount(cleanPrompt),
+                          djIntro: args.empathyIntro,
                           userId: actorId,
                           conversationId: conversation._id,
                           activeModelName: modelName,
@@ -2085,257 +1777,19 @@ class AssistantService {
     mood,
     artistHint,
     count = null,
+    djIntro = "",
     userId,
     conversationId,
-    activeModelName = null,
-    userTier = "basic",
   }) {
-    const aiIntent = require("./aiIntent.service");
-    const requestedCount = count || aiIntent.extractRequestedCount(prompt) || aiIntent.extractRequestedCount(artistHint ? `${prompt} ${artistHint}` : prompt);
-    const targetLimit = requestedCount
-      ? Math.max(1, Math.min(Number(requestedCount), MAX_PLAYLIST_SONGS_LIMIT))
-      : DEFAULT_PLAYLIST_SONGS;
-
-    const allTopics = await Topic.find({}).lean();
-    const mockPrompt = artistHint ? `${prompt} ${artistHint}` : prompt;
-    const analysis = analyzeMood(mockPrompt);
-    // Overwrite mood from Gemini tool choice if available
-    if (mood) {
-      analysis.mood = mood;
-    }
-
-    const promptTerms = extractPromptTerms(mockPrompt);
-    const explicitTopics = findExplicitTopicsFromPrompt(allTopics, promptTerms);
-    const strictMoodTopics = resolveStrictMoodTopics(allTopics, analysis);
-    const hasMoodSignal = analysis.score > 0;
-    const matchedTopics = hasMoodSignal
-      ? strictMoodTopics
-      : explicitTopics.length > 0
-        ? explicitTopics
-        : await findMatchedTopics(analysis, allTopics);
-
-    const orderedTopics = mergeTopicsInOrder(explicitTopics, matchedTopics);
-    const prioritizedTopics = rankTopicsByPromptTerms(matchedTopics, promptTerms);
-    const matchedArtists = await findMatchedArtists(mockPrompt);
-    const rankedArtistMatches = rankArtistsByPrompt(matchedArtists, mockPrompt);
-    const rankedArtists = rankedArtistMatches.map((item) => item.artist);
-    const primaryArtist = rankedArtists[0] || null;
-    const allowArtistFlow =
-      shouldPrioritizeArtistFlow(mockPrompt) ||
-      hasStrongArtistSignal(mockPrompt, rankedArtistMatches) ||
-      hasArtistHintTokens(mockPrompt);
-
-    let songs = [];
-    let source = "topic_only";
-
-    // 1. Fetch user memory profile for personalization
-    let userProfile = null;
-    let recentProfile = null;
-    if (userId) {
-      const personalizationService = require("./personalization.service");
-      const adaptiveService = require("./adaptiveRecommendation.service");
-      [userProfile, recentProfile] = await Promise.all([
-        personalizationService.getUserMusicProfile(userId),
-        adaptiveService.getRecentInterestProfile(userId),
-      ]);
-    }
-
-    // 2. Artist flow if artist intent is detected
-    if (allowArtistFlow && primaryArtist) {
-      songs = await findSongsByArtists([primaryArtist], targetLimit);
-      source = songs.length > 0 ? "artist_match" : "topic_only";
-    }
-
-    if (allowArtistFlow && songs.length === 0) {
-      songs = await findSongsByArtistHint(mockPrompt, targetLimit);
-      if (songs.length > 0) {
-        source = "artist_match";
-      }
-    }
-
-    // 3. Mood & Topic Flow (scored via findSongsByMood)
-    if (!allowArtistFlow || songs.length === 0) {
-      const moodSongs = await findSongsByMood(
-        analysis,
-        matchedTopics,
-        prioritizedTopics,
-        targetLimit,
-        { strictTopicOnly: hasMoodSignal, userProfile, recentProfile }
-      );
-      if (moodSongs.length > 0) {
-        if (songs.length === 0) {
-          songs = moodSongs;
-          source = songs.length < targetLimit ? "topic_partial" : "topic_match";
-        } else {
-          const seen = new Set(songs.map((s) => s?._id?.toString()).filter(Boolean));
-          for (const s of moodSongs) {
-            const sid = s?._id?.toString();
-            if (!sid || seen.has(sid)) continue;
-            songs.push(s);
-            seen.add(sid);
-            if (songs.length >= targetLimit) break;
-          }
-          source = "artist_then_topic";
-        }
-      }
-    }
-
-    // 4. Sequential fallback/supplement if still under targetLimit
-    if (songs.length < targetLimit && orderedTopics.length > 0) {
-      const topicSongs = await findSongsByTopicsSequential(
-        orderedTopics,
-        targetLimit,
-        targetLimit
-      );
-      if (songs.length === 0) {
-        songs = topicSongs;
-        source = songs.length > 0 ? "topic_sequence" : "topic_only";
-      } else if (topicSongs.length > 0) {
-        const seen = new Set(songs.map((s) => s?._id?.toString()).filter(Boolean));
-        for (const song of topicSongs) {
-          const id = song?._id?.toString();
-          if (!id || seen.has(id)) continue;
-          songs.push(song);
-          seen.add(id);
-          if (songs.length >= targetLimit) break;
-        }
-        if (source === "artist_match") source = "artist_then_topic";
-      }
-    }
-
-    // 5. Intelligent Library Fill if user explicitly asked for count and DB topics didn't reach it
-    if (songs.length < targetLimit) {
-      const remainingNeeded = targetLimit - songs.length;
-      const seenIds = new Set(songs.map((s) => s?._id?.toString()).filter(Boolean));
-      const fillerSongs = await Song.find({
-        isPublic: true,
-        _id: { $nin: Array.from(seenIds) },
-      })
-        .populate("artists", "name avatar")
-        .populate("topicIds", "name description")
-        .sort({ playCount: -1, likeCount: -1, createdAt: -1 })
-        .limit(remainingNeeded)
-        .lean();
-
-      if (fillerSongs.length > 0) {
-        songs.push(...fillerSongs);
-      }
-    }
-
-    if (allowArtistFlow && songs.length === 0) {
-      songs = [];
-      source = "artist_match";
-    }
-
-    const matchStatus = songs.length === 0
-      ? "fallback"
-      : songs.length < targetLimit
-        ? "partial"
-        : "matched";
-
-    // Text generation for playlist
-    let assistantText = "";
-    if (process.env.GEMINI_API_KEY) {
-      const songList = songs
-        .map((song, index) => `${index + 1}. ${song.title} - ${artistNames(song).join(", ") || "Unknown artist"}`)
-        .join("\n");
-      const aiDataLoader = require("../ai/aiDataLoader.service");
-      const djInstruction = aiDataLoader.getPrompt("music-dj");
-      const promptText = [
-        djInstruction,
-        `Yêu cầu user: ${prompt}`,
-        `Mood phân tích: ${analysis.mood}`,
-        `Ca sĩ mục tiêu (nếu có): ${primaryArtist?.name || "không"}`,
-        `Số lượng bài yêu cầu: ${targetLimit}`,
-        `Số lượng bài thực tế trong playlist: ${songs.length}`,
-        `Trạng thái match: ${matchStatus}`,
-        `Playlist:\n${songList}`,
-      ].join("\n");
-
-
-      try {
-        if (activeModelName) {
-          // Direct execution: reuse active model from orchestration context to prevent nested routers
-          const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-          const model = genAI.getGenerativeModel({ model: activeModelName });
-          const result = await model.generateContent(promptText);
-          assistantText = result.response.text().trim();
-        } else {
-          // No activeModelName: wrap in model router
-          const geminiRouter = require("./geminiRouter.service");
-          assistantText = await geminiRouter.executeWithModelRouter({
-            requiresTools: false,
-            userTier,
-            task: async (modelName) => {
-              const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-              const model = genAI.getGenerativeModel({ model: modelName });
-              const result = await model.generateContent(promptText);
-              return result.response.text().trim();
-            }
-          });
-        }
-      } catch (err) {
-        console.warn("Failed playlist text generation via Gemini:", err.message);
-      }
-    }
-
-    if (!assistantText) {
-      assistantText = fallbackAssistantText(matchStatus, songs.length, source, prompt);
-    }
-
-    const matchedTopicIds = matchedTopics.map((topic) => topic._id);
-    const matchedArtistIds = matchedArtists.map((artist) => artist._id);
-
-    const dbSource = ["artist_match", "topic_match", "topic_partial", "fallback"].includes(source)
-      ? source
-      : (source === "topic_sequence" || source === "artist_then_topic")
-        ? "topic_match"
-        : "fallback";
-
-    const generatedTitle = primaryArtist
-      ? `Tuyển tập ${primaryArtist.name}`
-      : analysis.mood
-        ? `Playlist Cảm Xúc: ${analysis.mood.charAt(0).toUpperCase() + analysis.mood.slice(1)}`
-        : `Playlist MusicFlow - ${new Date().toLocaleDateString("vi-VN")}`;
-
-    let playlist = await MoodPlaylist.create({
-      conversationId,
-      userId,
-      title: generatedTitle,
-      description: assistantText,
-      imageUrl: "",
+    return moodPlaylistService.generatePlaylist({
       prompt,
-      mood: analysis.mood,
-      energy: analysis.energy,
-      inputKeywords: analysis.keywords,
-
-      matchedTopicIds,
-      matchedArtistIds,
-      matchStatus,
-      source: dbSource,
-      songs: songs.map((song) => song._id),
-      songSnapshots: createSongSnapshots(songs),
+      mood,
+      artistHint,
+      count,
+      djIntro,
+      userId,
+      conversationId,
     });
-
-
-    // Nạp đầy đủ thông tin các bài hát cho giao diện người dùng
-    playlist = await MoodPlaylist.findById(playlist._id)
-      .populate({
-        path: "songs",
-        populate: [
-          { path: "artists", select: "name avatar" },
-          { path: "topicIds", select: "name description" },
-        ],
-      })
-      .populate("matchedTopicIds", "name description")
-      .populate("matchedArtistIds", "name avatar");
-
-    return {
-      playlist,
-      songs,
-      assistantText,
-      matchStatus,
-    };
   }
 }
 

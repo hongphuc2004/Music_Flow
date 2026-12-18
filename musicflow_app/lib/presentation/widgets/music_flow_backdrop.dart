@@ -15,29 +15,35 @@ class MusicFlowBackdrop extends StatelessWidget {
       // Soft, light gradients for Light Mode
       return Stack(
         children: [
-          Container(color: AppColors.lightBackground),
-          Positioned(
-            top: -100,
-            right: -50,
-            child: _GlowOrb(
-              size: 280,
-              color: AppColors.primary.withOpacity(0.04),
-            ),
-          ),
-          Positioned(
-            top: 120,
-            left: -80,
-            child: _GlowOrb(
-              size: 240,
-              color: AppColors.secondary.withOpacity(0.03),
-            ),
-          ),
-          Positioned(
-            bottom: -50,
-            right: -50,
-            child: _GlowOrb(
-              size: 240,
-              color: AppColors.accentPink.withOpacity(0.02),
+          RepaintBoundary(
+            child: Stack(
+              children: [
+                Container(color: AppColors.lightBackground),
+                Positioned(
+                  top: -100,
+                  right: -50,
+                  child: _GlowOrb(
+                    size: 280,
+                    color: AppColors.primary.withOpacity(0.04),
+                  ),
+                ),
+                Positioned(
+                  top: 120,
+                  left: -80,
+                  child: _GlowOrb(
+                    size: 240,
+                    color: AppColors.secondary.withOpacity(0.03),
+                  ),
+                ),
+                Positioned(
+                  bottom: -50,
+                  right: -50,
+                  child: _GlowOrb(
+                    size: 240,
+                    color: AppColors.accentPink.withOpacity(0.02),
+                  ),
+                ),
+              ],
             ),
           ),
           child,
@@ -48,29 +54,35 @@ class MusicFlowBackdrop extends StatelessWidget {
     // Luxurious dark neon glows for Dark Mode
     return Stack(
       children: [
-        Container(color: AppColors.darkBackground),
-        Positioned(
-          top: -120,
-          right: -60,
-          child: _GlowOrb(
-            size: 320,
-            color: AppColors.primary.withOpacity(0.10),
-          ),
-        ),
-        Positioned(
-          top: 160,
-          left: -100,
-          child: _GlowOrb(
-            size: 260,
-            color: AppColors.secondary.withOpacity(0.08),
-          ),
-        ),
-        Positioned(
-          bottom: -80,
-          right: -80,
-          child: _GlowOrb(
-            size: 300,
-            color: AppColors.accentPink.withOpacity(0.05),
+        RepaintBoundary(
+          child: Stack(
+            children: [
+              Container(color: AppColors.darkBackground),
+              Positioned(
+                top: -120,
+                right: -60,
+                child: _GlowOrb(
+                  size: 320,
+                  color: AppColors.primary.withOpacity(0.10),
+                ),
+              ),
+              Positioned(
+                top: 160,
+                left: -100,
+                child: _GlowOrb(
+                  size: 260,
+                  color: AppColors.secondary.withOpacity(0.08),
+                ),
+              ),
+              Positioned(
+                bottom: -80,
+                right: -80,
+                child: _GlowOrb(
+                  size: 300,
+                  color: AppColors.accentPink.withOpacity(0.05),
+                ),
+              ),
+            ],
           ),
         ),
         child,

@@ -204,7 +204,7 @@ function ClientHome() {
   const [displayedSongCount, setDisplayedSongCount] = useState(8);
   const [loadingMoreSongs, setLoadingMoreSongs] = useState(false);
   const [scrubTime, setScrubTime] = useState(null);
-  const [lyricsMode, setLyricsMode] = useState(() => localStorage.getItem('musicflow_lyrics_mode') || 'karaoke');
+  const [lyricsMode, setLyricsMode] = useState(() => localStorage.getItem('musicflow_lyrics_mode') || 'line');
   const lyricItemRefs = useRef([]);
   const lyricsContainerRef = useRef(null);
   const [rafActiveIndex, setRafActiveIndex] = useState(-1);
@@ -1017,29 +1017,6 @@ function ClientHome() {
                         <Button
                           size="small"
                           onClick={() => {
-                            setLyricsMode('karaoke');
-                            try { localStorage.setItem('musicflow_lyrics_mode', 'karaoke'); } catch (e) { void e; }
-                          }}
-                          sx={{
-                            py: 0.2,
-                            px: 1.2,
-                            fontSize: '0.72rem',
-                            fontWeight: 800,
-                            textTransform: 'none',
-                            borderRadius: 1.5,
-                            minWidth: 'auto',
-                            bgcolor: lyricsMode === 'karaoke' ? '#00e5ff' : 'transparent',
-                            color: lyricsMode === 'karaoke' ? '#000' : 'rgba(255,255,255,0.7)',
-                            '&:hover': {
-                              bgcolor: lyricsMode === 'karaoke' ? '#00e5ff' : 'rgba(255,255,255,0.1)',
-                            },
-                          }}
-                        >
-                          🎙️ Karaoke
-                        </Button>
-                        <Button
-                          size="small"
-                          onClick={() => {
                             setLyricsMode('line');
                             try { localStorage.setItem('musicflow_lyrics_mode', 'line'); } catch (e) { void e; }
                           }}
@@ -1059,6 +1036,29 @@ function ClientHome() {
                           }}
                         >
                           🎵 Từng câu
+                        </Button>
+                        <Button
+                          size="small"
+                          onClick={() => {
+                            setLyricsMode('karaoke');
+                            try { localStorage.setItem('musicflow_lyrics_mode', 'karaoke'); } catch (e) { void e; }
+                          }}
+                          sx={{
+                            py: 0.2,
+                            px: 1.2,
+                            fontSize: '0.72rem',
+                            fontWeight: 800,
+                            textTransform: 'none',
+                            borderRadius: 1.5,
+                            minWidth: 'auto',
+                            bgcolor: lyricsMode === 'karaoke' ? '#00e5ff' : 'transparent',
+                            color: lyricsMode === 'karaoke' ? '#000' : 'rgba(255,255,255,0.7)',
+                            '&:hover': {
+                              bgcolor: lyricsMode === 'karaoke' ? '#00e5ff' : 'rgba(255,255,255,0.1)',
+                            },
+                          }}
+                        >
+                          🎙️ Karaoke
                         </Button>
                       </Stack>
                     )}

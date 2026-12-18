@@ -556,11 +556,13 @@ const searchSongs = async ({
 
   const filter = conditions.length === 1 ? conditions[0] : { $and: conditions };
 
-  // 1. Fast Keyword Search (0 Tokens, 5ms)
+  // 1. Fast Keyword Search (0 Tokens, bounded pool without heavy embedding vectors)
   const candidateSongs = await Song.find(filter)
-    .select(SONG_PUBLIC_SELECT + " aiAnalysis moderation lyrics playCount likeCount +embedding.values")
+    .select(SONG_PUBLIC_SELECT + " aiAnalysis moderation lyrics playCount likeCount")
     .populate(ARTIST_POPULATE)
     .populate(TOPIC_POPULATE)
+    .sort({ playCount: -1, likeCount: -1, createdAt: -1 })
+    .limit(60)
     .lean();
 
   // ---------------------------------------------------------------------------
@@ -575,7 +577,10 @@ const searchSongs = async ({
 
   if (needVectorHelp) {
     try {
-      const embedResult = await geminiEmbedding.getEmbedding(rawQuery);
+      const embedResult = await Promise.race([
+        geminiEmbedding.getEmbedding(rawQuery),
+        new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+      ]);
       queryVector = embedResult?.vector || null;
     } catch {
       queryVector = null;

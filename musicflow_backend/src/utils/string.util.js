@@ -130,7 +130,7 @@ const buildSearchRegexes = (rawQuery) => {
 
   const allTokensRegex = new RegExp(
     `^(?=.*${tokens.join(")(?=.*")}).*$`,
-    "i"
+    "is"
   );
   return [phraseRegex, allTokensRegex];
 };

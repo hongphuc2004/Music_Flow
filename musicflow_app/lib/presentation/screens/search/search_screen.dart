@@ -288,18 +288,11 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Row(
         children: [
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                boxShadow: _isSearchFocused ? AppShadows.neonGlow(AppColors.primary) : null,
-                borderRadius: BorderRadius.circular(30),
-              ),
+            child: RepaintBoundary(
               child: TextField(
                 controller: _searchController,
                 focusNode: _searchFocusNode,
-                onChanged: (value) {
-                  setState(() {});
-                  _onSearch(value);
-                },
+                onChanged: _onSearch,
                 onSubmitted: _performSearch,
                 style: TextStyle(
                   color: isDark ? Colors.white : AppColors.lightTextPrimary,
@@ -317,21 +310,26 @@ class _SearchScreenState extends State<SearchScreen> {
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (_searchController.text.isNotEmpty)
-                        IconButton(
-                          icon: Icon(
-                            Icons.clear_rounded,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                          ),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() {
-                              _hasSearched = false;
-                              _searchResults = [];
-                              _artistResults = [];
-                            });
-                          },
-                        ),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _searchController,
+                        builder: (context, value, _) {
+                          if (value.text.isEmpty) return const SizedBox.shrink();
+                          return IconButton(
+                            icon: Icon(
+                              Icons.clear_rounded,
+                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                            ),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {
+                                _hasSearched = false;
+                                _searchResults = [];
+                                _artistResults = [];
+                              });
+                            },
+                          );
+                        },
+                      ),
                       IconButton(
                         icon: const Icon(
                           Icons.mic_rounded,

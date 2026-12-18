@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { forwardRef, memo, useEffect, useImperativeHandle, useRef, useState, useCallback } from 'react';
 import {
   Alert,
   Avatar,
@@ -61,7 +61,7 @@ function _formatSongDuration(seconds) {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
+const PlaylistCard = memo(function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
   const { t } = useLanguage();
   if (!playlist) return null;
   const isFallback = playlist.matchStatus === 'fallback';
@@ -262,9 +262,9 @@ function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
       </Stack>
     </Paper>
   );
-}
+});
 
-function MessageBubble({ message, playlists, onPlaySong, onPlayAll, onSpeak, isSpeakingThis, onStopSpeak }) {
+const MessageBubble = memo(function MessageBubble({ message, playlists, onPlaySong, onPlayAll, onSpeak, isSpeakingThis, onStopSpeak }) {
   const isUser = message.role === 'user';
   const userAvatar = localStorage.getItem('userAvatar') || '';
   const linkedPlaylist = !isUser && message.playlistId
@@ -550,7 +550,7 @@ function MessageBubble({ message, playlists, onPlaySong, onPlayAll, onSpeak, isS
       </Stack>
     </Box>
   );
-}
+});
 
 function ThinkingBubble() {
   return (
@@ -610,12 +610,206 @@ function ThinkingBubble() {
   );
 }
 
+const AiMoodInputDock = memo(forwardRef(function AiMoodInputDock(
+  { isLoading, isVoiceListening, onSend, onToggleVoice, onStopVoice, isVoicePromptRef, t },
+  ref
+) {
+  const [prompt, setPrompt] = useState('');
+  const localInputRef = useRef(null);
+
+  useImperativeHandle(ref, () => ({
+    setPromptText: (text) => setPrompt(text || ''),
+    focusInput: () => localInputRef.current?.focus(),
+  }), []);
+
+  const submitCurrentPrompt = () => {
+    const trimmed = prompt.trim();
+    if (!trimmed || isLoading) return;
+    setPrompt('');
+    onSend(trimmed);
+  };
+
+  return (
+    <>
+      {/* Live Voice Status Banner */}
+      {isVoiceListening && (
+        <Box
+          sx={{
+            mb: 1.5,
+            p: 1.5,
+            borderRadius: 3,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.75,
+            background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(139, 92, 246, 0.15))',
+            border: '1px solid rgba(239, 68, 68, 0.4)',
+            boxShadow: '0 4px 20px rgba(239, 68, 68, 0.15)',
+          }}
+        >
+          <Box
+            sx={{
+              width: 36,
+              height: 36,
+              borderRadius: '50%',
+              bgcolor: 'error.main',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              animation: 'pulseVoice 1.4s infinite ease-in-out',
+              '@keyframes pulseVoice': {
+                '0%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(239, 68, 68, 0.6)' },
+                '50%': { transform: 'scale(1.12)', boxShadow: '0 0 0 10px rgba(239, 68, 68, 0)' },
+                '100%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(239, 68, 68, 0)' },
+              },
+            }}
+          >
+            <MicIcon sx={{ fontSize: 20 }} />
+          </Box>
+          <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+            <Typography variant="body2" sx={{ fontWeight: 800, color: 'text.primary', fontSize: 13.5 }}>
+              AI DJ đang lắng nghe cảm xúc của bạn...
+            </Typography>
+            <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 12 }}>
+              {prompt ? `"${prompt}"` : 'Hãy nói câu hát, tên ca sĩ hoặc tâm trạng hiện tại của bạn...'}
+            </Typography>
+          </Box>
+          <Button
+            size="small"
+            variant="contained"
+            color="error"
+            onClick={onStopVoice}
+            sx={{ borderRadius: 20, fontSize: 11.5, fontWeight: 700, textTransform: 'none', px: 2 }}
+          >
+            Hoàn tất
+          </Button>
+        </Box>
+      )}
+
+      {/* Main Text Input & Actions */}
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'flex-end',
+          gap: 1.25,
+          p: '6px 8px 6px 14px',
+          borderRadius: 4,
+          bgcolor: (theme) =>
+            theme.palette.mode === 'dark' ? 'rgba(27, 35, 61, 0.88)' : 'rgba(241, 245, 249, 0.95)',
+          border: '1.5px solid',
+          borderColor: (theme) =>
+            theme.palette.mode === 'dark' ? 'rgba(56, 189, 248, 0.3)' : 'rgba(14, 165, 233, 0.25)',
+          transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+          '&:focus-within': {
+            borderColor: '#22d3ee',
+            bgcolor: (theme) =>
+              theme.palette.mode === 'dark' ? 'rgba(30, 41, 70, 0.98)' : '#ffffff',
+            boxShadow: '0 0 20px rgba(34, 211, 238, 0.25)',
+          },
+        }}
+      >
+        <TextField
+          inputRef={localInputRef}
+          fullWidth
+          multiline
+          maxRows={4}
+          value={prompt}
+          onChange={(e) => {
+            setPrompt(e.target.value);
+            isVoicePromptRef.current = false;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              submitCurrentPrompt();
+            }
+          }}
+          disabled={isLoading}
+          placeholder={
+            isVoiceListening
+              ? t('aiMood.voiceListeningPlaceholder', 'Đang nhận diện giọng nói của bạn...')
+              : t('aiMood.inputPlaceholder', 'Ví dụ: Nhạc buồn lofi cho đêm mưa, hoặc bài hát có lời Điều anh hối tiếc nhất...')
+          }
+          variant="standard"
+          InputProps={{
+            disableUnderline: true,
+            sx: {
+              fontSize: 14.5,
+              py: 0.75,
+            },
+          }}
+        />
+
+        {/* Voice Mic Button */}
+        <Tooltip title={isVoiceListening ? t('aiMood.voiceStopTip', 'Đang nghe... Bấm để dừng') : t('aiMood.voiceStartTip', 'Trò chuyện bằng giọng nói')}>
+          <IconButton
+            onClick={onToggleVoice}
+            disabled={isLoading}
+            sx={{
+              width: 44,
+              height: 44,
+              borderRadius: 3,
+              flexShrink: 0,
+              background: isVoiceListening
+                ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
+                : (theme) => (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)'),
+              color: isVoiceListening ? '#fff' : 'text.primary',
+              boxShadow: isVoiceListening ? '0 0 16px rgba(239, 68, 68, 0.5)' : 'none',
+              transition: 'background 0.15s ease, transform 0.15s ease',
+              '&:hover': {
+                background: isVoiceListening
+                  ? 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)'
+                  : 'rgba(56, 189, 248, 0.18)',
+                color: isVoiceListening ? '#fff' : '#38bdf8',
+                transform: 'scale(1.06)',
+              },
+            }}
+          >
+            <MicIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+
+        {/* Send Button */}
+        <IconButton
+          onClick={submitCurrentPrompt}
+          disabled={!prompt.trim() || isLoading}
+          sx={{
+            width: 44,
+            height: 44,
+            background:
+              prompt.trim() && !isLoading
+                ? 'linear-gradient(135deg, #06b6d4 0%, #6c63ff 100%)'
+                : 'action.disabledBackground',
+            color: '#ffffff',
+            borderRadius: 3,
+            flexShrink: 0,
+            transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+            boxShadow: prompt.trim() && !isLoading ? '0 4px 16px rgba(6, 182, 212, 0.35)' : 'none',
+            '&:hover': {
+              background: 'linear-gradient(135deg, #0891b2 0%, #5b52f0 100%)',
+              transform: 'scale(1.08) rotate(-4deg)',
+              boxShadow: '0 6px 22px rgba(6, 182, 212, 0.5)',
+            },
+            '&.Mui-disabled': { color: 'action.disabled' },
+          }}
+        >
+          {isLoading ? (
+            <CircularProgress size={20} sx={{ color: '#fff' }} />
+          ) : (
+            <SendIcon fontSize="small" />
+          )}
+        </IconButton>
+      </Box>
+    </>
+  );
+}));
+
 export default function ClientAiMood() {
   const { isPlaying } = useClientPlayer();
   const { playSong, pauseSong, resumeSong } = useClientPlayerActions();
   const wasPlayingRef = useRef(false);
   const messagesContainerRef = useRef(null);
-  const inputRef = useRef(null);
+  const inputDockRef = useRef(null);
 
   const {
     conversations,
@@ -632,7 +826,6 @@ export default function ClientAiMood() {
   } = useAssistant();
 
   const { t } = useLanguage();
-  const [prompt, setPrompt] = useState('');
   const [isHistoryLoading, setIsHistoryLoading] = useState(true);
   const [error, setError] = useState('');
   const [historyPanelOpen, setHistoryPanelOpen] = useState(
@@ -723,7 +916,7 @@ export default function ClientAiMood() {
       lang: 'vi-VN',
       silenceTimeoutMs: 1400,
       onResult: (text) => {
-        setPrompt(text);
+        inputDockRef.current?.setPromptText(text);
         isVoicePromptRef.current = true;
       },
       onEnd: (cleanedText, rawText) => {
@@ -733,9 +926,9 @@ export default function ClientAiMood() {
         }
         const text = cleanedText || rawText || '';
         if (text) {
-          setPrompt(text);
+          inputDockRef.current?.setPromptText(text);
           isVoicePromptRef.current = true;
-          inputRef.current?.focus();
+          inputDockRef.current?.focusInput();
         }
       },
       onError: (err) => {
@@ -808,8 +1001,8 @@ export default function ClientAiMood() {
     // Khi người dùng bấm chọn 1 cuộc hội thoại cũ, giữ nguyên viewport trang web (không ép cuộn màn hình)
   };
 
-  const handleSend = async (overridePrompt, isVoiceOverride = false) => {
-    const text = (overridePrompt || prompt).trim();
+  const handleSend = useCallback(async (overridePrompt, isVoiceOverride = false) => {
+    const text = (overridePrompt || '').trim();
     if (!text || isLoading) return;
 
     const isVoice = isVoiceOverride || isVoicePromptRef.current;
@@ -817,7 +1010,6 @@ export default function ClientAiMood() {
     pendingUserPromptRef.current = true;
     pendingVoicePromptRef.current = isVoice;
 
-    setPrompt('');
     setError('');
     
     const data = await sendMessage(text);
@@ -834,28 +1026,28 @@ export default function ClientAiMood() {
         speakTTS(textToSpeak, msgId);
       }
     }
-  };
+  }, [isLoading, sendMessage, scrollToBottom, autoTTS, speakTTS]);
 
   const handleNewConversation = () => {
     startNewConversation('mood');
     setError('');
-    setPrompt('');
-    inputRef.current?.focus();
+    inputDockRef.current?.setPromptText('');
+    inputDockRef.current?.focusInput();
   };
 
   const handleDeleteConversation = async (convId) => {
     await deleteConversation(convId);
   };
 
-  const handlePlaySong = (song, queue) => {
+  const handlePlaySong = useCallback((song, queue) => {
     playSong(song, { queue: queue || [song] });
-  };
+  }, [playSong]);
 
-  const handlePlayAll = (songs) => {
+  const handlePlayAll = useCallback((songs) => {
     if (songs.length > 0) {
       playSong(songs[0], { queue: songs });
     }
-  };
+  }, [playSong]);
 
   const isEmpty = messages.length === 0 && playlists.length === 0 && !isHistoryLoading;
 
@@ -1429,175 +1621,16 @@ export default function ClientAiMood() {
                 </Stack>
               )}
 
-              {/* Live Voice Status Banner */}
-              {isVoiceListening && (
-                <Box
-                  sx={{
-                    mb: 1.5,
-                    p: 1.5,
-                    borderRadius: 3,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.75,
-                    background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(139, 92, 246, 0.15))',
-                    border: '1px solid rgba(239, 68, 68, 0.4)',
-                    boxShadow: '0 4px 20px rgba(239, 68, 68, 0.15)',
-                  }}
-                >
-                  <Box
-                    sx={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: '50%',
-                      bgcolor: 'error.main',
-                      color: '#fff',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      animation: 'pulseVoice 1.4s infinite ease-in-out',
-                      '@keyframes pulseVoice': {
-                        '0%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(239, 68, 68, 0.6)' },
-                        '50%': { transform: 'scale(1.12)', boxShadow: '0 0 0 10px rgba(239, 68, 68, 0)' },
-                        '100%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(239, 68, 68, 0)' },
-                      },
-                    }}
-                  >
-                    <MicIcon sx={{ fontSize: 20 }} />
-                  </Box>
-                  <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                    <Typography variant="body2" sx={{ fontWeight: 800, color: 'text.primary', fontSize: 13.5 }}>
-                      AI DJ đang lắng nghe cảm xúc của bạn...
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 12 }}>
-                      {prompt ? `"${prompt}"` : 'Hãy nói câu hát, tên ca sĩ hoặc tâm trạng hiện tại của bạn...'}
-                    </Typography>
-                  </Box>
-                  <Button
-                    size="small"
-                    variant="contained"
-                    color="error"
-                    onClick={stopVoiceListening}
-                    sx={{ borderRadius: 20, fontSize: 11.5, fontWeight: 700, textTransform: 'none', px: 2 }}
-                  >
-                    Hoàn tất
-                  </Button>
-                </Box>
-              )}
-
-              {/* Main Text Input & Actions */}
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  gap: 1.25,
-                  p: '6px 8px 6px 14px',
-                  borderRadius: 4,
-                  bgcolor: (theme) =>
-                    theme.palette.mode === 'dark' ? 'rgba(27, 35, 61, 0.88)' : 'rgba(241, 245, 249, 0.95)',
-                  border: '1.5px solid',
-                  borderColor: (theme) =>
-                    theme.palette.mode === 'dark' ? 'rgba(56, 189, 248, 0.3)' : 'rgba(14, 165, 233, 0.25)',
-                  transition: 'all 0.25s ease',
-                  '&:focus-within': {
-                    borderColor: '#22d3ee',
-                    bgcolor: (theme) =>
-                      theme.palette.mode === 'dark' ? 'rgba(30, 41, 70, 0.98)' : '#ffffff',
-                    boxShadow: '0 0 20px rgba(34, 211, 238, 0.25)',
-                  },
-                }}
-              >
-                <TextField
-                  inputRef={inputRef}
-                  fullWidth
-                  multiline
-                  maxRows={4}
-                  value={prompt}
-                  onChange={(e) => {
-                    setPrompt(e.target.value);
-                    isVoicePromptRef.current = false;
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                  disabled={isLoading}
-                  placeholder={
-                    isVoiceListening
-                      ? t('aiMood.voiceListeningPlaceholder', 'Đang nhận diện giọng nói của bạn...')
-                      : t('aiMood.inputPlaceholder', 'Ví dụ: Nhạc buồn lofi cho đêm mưa, hoặc bài hát có lời Điều anh hối tiếc nhất...')
-                  }
-                  variant="standard"
-                  InputProps={{
-                    disableUnderline: true,
-                    sx: {
-                      fontSize: 14.5,
-                      py: 0.75,
-                    },
-                  }}
-                />
-
-                {/* Voice Mic Button */}
-                <Tooltip title={isVoiceListening ? t('aiMood.voiceStopTip', 'Đang nghe... Bấm để dừng') : t('aiMood.voiceStartTip', 'Trò chuyện bằng giọng nói')}>
-                  <IconButton
-                    onClick={handleToggleVoice}
-                    disabled={isLoading}
-                    sx={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 3,
-                      flexShrink: 0,
-                      background: isVoiceListening
-                        ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
-                        : (theme) => (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)'),
-                      color: isVoiceListening ? '#fff' : 'text.primary',
-                      boxShadow: isVoiceListening ? '0 0 16px rgba(239, 68, 68, 0.5)' : 'none',
-                      transition: 'all 0.2s ease',
-                      '&:hover': {
-                        background: isVoiceListening
-                          ? 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)'
-                          : 'rgba(56, 189, 248, 0.18)',
-                        color: isVoiceListening ? '#fff' : '#38bdf8',
-                        transform: 'scale(1.06)',
-                      },
-                    }}
-                  >
-                    <MicIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-
-                {/* Send Button */}
-                <IconButton
-                  onClick={() => handleSend()}
-                  disabled={!prompt.trim() || isLoading}
-                  sx={{
-                    width: 44,
-                    height: 44,
-                    background:
-                      prompt.trim() && !isLoading
-                        ? 'linear-gradient(135deg, #06b6d4 0%, #6c63ff 100%)'
-                        : 'action.disabledBackground',
-                    color: '#ffffff',
-                    borderRadius: 3,
-                    flexShrink: 0,
-                    transition: 'all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                    boxShadow: prompt.trim() && !isLoading ? '0 4px 16px rgba(6, 182, 212, 0.35)' : 'none',
-                    '&:hover': {
-                      background: 'linear-gradient(135deg, #0891b2 0%, #5b52f0 100%)',
-                      transform: 'scale(1.08) rotate(-4deg)',
-                      boxShadow: '0 6px 22px rgba(6, 182, 212, 0.5)',
-                    },
-                    '&.Mui-disabled': { color: 'action.disabled' },
-                  }}
-                >
-                  {isLoading ? (
-                    <CircularProgress size={20} sx={{ color: '#fff' }} />
-                  ) : (
-                    <SendIcon fontSize="small" />
-                  )}
-                </IconButton>
-              </Box>
+              <AiMoodInputDock
+                ref={inputDockRef}
+                isLoading={isLoading}
+                isVoiceListening={isVoiceListening}
+                onSend={handleSend}
+                onToggleVoice={handleToggleVoice}
+                onStopVoice={stopVoiceListening}
+                isVoicePromptRef={isVoicePromptRef}
+                t={t}
+              />
 
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1, pl: 0.5, fontSize: 11.5 }}>
                 Nhấn <b>Enter</b> để gửi · <b>Shift+Enter</b> để xuống dòng · Nhấn biểu tượng <b>Micro</b> để nói

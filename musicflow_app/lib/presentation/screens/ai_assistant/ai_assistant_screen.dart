@@ -1274,34 +1274,36 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
 
           // Text Field
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white.withOpacity(0.06) : AppColors.lightBackground,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: isDark ? Colors.white.withOpacity(0.1) : AppColors.lightBorder,
-                ),
-              ),
-              child: TextField(
-                controller: _textController,
-                style: TextStyle(
-                  color: isDark ? Colors.white : AppColors.lightTextPrimary,
-                  fontSize: 14,
-                ),
-                decoration: InputDecoration(
-                  hintText: LanguageService().text(
-                    'Hỏi trợ lý AI hoặc yêu cầu nhạc...',
-                    'Ask AI assistant or request music...',
+            child: RepaintBoundary(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white.withOpacity(0.06) : AppColors.lightBackground,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: isDark ? Colors.white.withOpacity(0.1) : AppColors.lightBorder,
                   ),
-                  hintStyle: TextStyle(
-                    color: isDark ? Colors.white38 : AppColors.lightTextSecondary,
-                    fontSize: 13,
-                  ),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 ),
-                onSubmitted: _sendMessage,
+                child: TextField(
+                  controller: _textController,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : AppColors.lightTextPrimary,
+                    fontSize: 14,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: LanguageService().text(
+                      'Hỏi trợ lý AI hoặc yêu cầu nhạc...',
+                      'Ask AI assistant or request music...',
+                    ),
+                    hintStyle: TextStyle(
+                      color: isDark ? Colors.white38 : AppColors.lightTextSecondary,
+                      fontSize: 13,
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  onSubmitted: _sendMessage,
+                ),
               ),
             ),
           ),

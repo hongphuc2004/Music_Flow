@@ -52,100 +52,88 @@ class _MiniPlayerWrapperState extends State<MiniPlayerWrapper> {
   @override
   Widget build(BuildContext context) {
     final hasSong = _audioState.currentSong != null;
-    final navBarHeight = widget.showFloatingNavBar ? 84.0 : 0.0;
-    final miniPlayerHeight = hasSong ? 70.0 : 0.0;
-    final totalBottomPadding = miniPlayerHeight + navBarHeight;
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Main content with padding at bottom so content is never covered
-        Positioned.fill(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: totalBottomPadding),
-            child: widget.child,
-          ),
-        ),
-
-        // Persistent Mini Player & Floating Nav Bar pinned at the bottom
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Mini Player or Mini Ad Bar
-                ValueListenableBuilder<AdPlaybackState>(
-                  valueListenable: AdManager.instance.playbackStateNotifier,
-                  builder: (context, adState, _) {
-                    if (adState.isAdPlaying && adState.currentAd != null) {
-                      return _buildMiniAdBar(adState);
-                    }
-                    if (hasSong) {
-                      return MiniPlayer(
-                        isPlaying: _audioState.isPlaying,
-                        songTitle: _audioState.currentSong!.title,
-                        artist: _audioState.currentSong!.artists.join(', '),
-                        song: _audioState.currentSong,
-                        progress: _audioState.progress,
-                        currentPosition: _audioState.currentPosition,
-                        totalDuration:
-                            _audioState.currentSong!.durationAsDuration ??
-                            _audioState.totalDuration,
-                        playlist: _audioState.playlist,
-                        currentIndex: _audioState.currentIndex,
-                        onPlayPause: _audioState.togglePlayPause,
-                        onNext: _audioState.playNext,
-                        onPrevious: _audioState.playPrevious,
-                        onPlaylistItemTap: _audioState.playAtIndex,
-                        onClose: _audioState.stop,
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  },
-                ),
-
-                // Floating Navigation Bar
-                if (widget.showFloatingNavBar)
-                  MusicFlowFloatingNavBar(
-                    currentIndex: _tabService.currentTab,
-                    onTap: (index) {
-                      _tabService.switchTab(index, context: context);
+        Column(
+          children: [
+            Expanded(child: widget.child),
+            SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Mini Player or Mini Ad Bar
+                  ValueListenableBuilder<AdPlaybackState>(
+                    valueListenable: AdManager.instance.playbackStateNotifier,
+                    builder: (context, adState, _) {
+                      if (adState.isAdPlaying && adState.currentAd != null) {
+                        return _buildMiniAdBar(adState);
+                      }
+                      if (hasSong) {
+                        return MiniPlayer(
+                          isPlaying: _audioState.isPlaying,
+                          songTitle: _audioState.currentSong!.title,
+                          artist: _audioState.currentSong!.artists.join(', '),
+                          song: _audioState.currentSong,
+                          progress: _audioState.progress,
+                          currentPosition: _audioState.currentPosition,
+                          totalDuration:
+                              _audioState.currentSong!.durationAsDuration ??
+                              _audioState.totalDuration,
+                          playlist: _audioState.playlist,
+                          currentIndex: _audioState.currentIndex,
+                          onPlayPause: _audioState.togglePlayPause,
+                          onNext: _audioState.playNext,
+                          onPrevious: _audioState.playPrevious,
+                          onPlaylistItemTap: _audioState.playAtIndex,
+                          onClose: _audioState.stop,
+                        );
+                      }
+                      return const SizedBox.shrink();
                     },
-                    items: const [
-                      FloatingNavBarItem(
-                        icon: Icons.home_outlined,
-                        activeIcon: Icons.home_rounded,
-                        label: 'Home',
-                      ),
-                      FloatingNavBarItem(
-                        icon: Icons.trending_up_rounded,
-                        activeIcon: Icons.trending_up_rounded,
-                        label: 'Trending',
-                      ),
-                      FloatingNavBarItem(
-                        icon: Icons.search_rounded,
-                        activeIcon: Icons.search_rounded,
-                        label: 'Search',
-                      ),
-                      FloatingNavBarItem(
-                        icon: Icons.auto_awesome_outlined,
-                        activeIcon: Icons.auto_awesome_rounded,
-                        label: 'AI Assistant',
-                      ),
-                      FloatingNavBarItem(
-                        icon: Icons.library_music_outlined,
-                        activeIcon: Icons.library_music_rounded,
-                        label: 'Library',
-                      ),
-                    ],
                   ),
-              ],
+
+                  // Floating Navigation Bar
+                  if (widget.showFloatingNavBar)
+                    MusicFlowFloatingNavBar(
+                      currentIndex: _tabService.currentTab,
+                      onTap: (index) {
+                        _tabService.switchTab(index, context: context);
+                      },
+                      items: [
+                        FloatingNavBarItem(
+                          icon: Icons.home_outlined,
+                          activeIcon: Icons.home_rounded,
+                          label: LanguageService().tr('nav.home'),
+                        ),
+                        FloatingNavBarItem(
+                          icon: Icons.trending_up_rounded,
+                          activeIcon: Icons.trending_up_rounded,
+                          label: LanguageService().tr('nav.trending'),
+                        ),
+                        FloatingNavBarItem(
+                          icon: Icons.search_rounded,
+                          activeIcon: Icons.search_rounded,
+                          label: LanguageService().tr('nav.search'),
+                        ),
+                        FloatingNavBarItem(
+                          icon: Icons.auto_awesome_outlined,
+                          activeIcon: Icons.auto_awesome_rounded,
+                          label: LanguageService().tr('nav.aiAssistant'),
+                        ),
+                        FloatingNavBarItem(
+                          icon: Icons.library_music_outlined,
+                          activeIcon: Icons.library_music_rounded,
+                          label: LanguageService().tr('nav.library'),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
 
         // Global Ad Interruption Overlay (Hiển thị đè lên toàn màn hình khi có quảng cáo xen kẽ)
@@ -153,11 +141,10 @@ class _MiniPlayerWrapperState extends State<MiniPlayerWrapper> {
           child: ValueListenableBuilder<AdPlaybackState>(
             valueListenable: AdManager.instance.playbackStateNotifier,
             builder: (context, adState, _) {
-              final isPlaying = adState.isAdPlaying && adState.currentAd != null;
+              final isPlaying =
+                  adState.isAdPlaying && adState.currentAd != null;
               if (!isPlaying) {
-                return const IgnorePointer(
-                  child: SizedBox.shrink(),
-                );
+                return const IgnorePointer(child: SizedBox.shrink());
               }
               return const AdInterruptionOverlay();
             },
@@ -237,7 +224,11 @@ class _MiniPlayerWrapperState extends State<MiniPlayerWrapper> {
             if (adState.canSkip)
               TextButton.icon(
                 onPressed: () => AdManager.instance.skipAd(),
-                icon: const Icon(Icons.skip_next_rounded, size: 18, color: Colors.white),
+                icon: const Icon(
+                  Icons.skip_next_rounded,
+                  size: 18,
+                  color: Colors.white,
+                ),
                 label: Text(
                   LanguageService().text('Bỏ qua', 'Skip'),
                   style: const TextStyle(
@@ -248,7 +239,10 @@ class _MiniPlayerWrapperState extends State<MiniPlayerWrapper> {
                 ),
                 style: TextButton.styleFrom(
                   backgroundColor: Colors.white.withOpacity(0.15),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -261,7 +255,10 @@ class _MiniPlayerWrapperState extends State<MiniPlayerWrapper> {
                     MaterialPageRoute(builder: (_) => const PremiumScreen()),
                   );
                 },
-                tooltip: LanguageService().text('Nâng cấp tắt quảng cáo', 'Upgrade to remove ads'),
+                tooltip: LanguageService().text(
+                  'Nâng cấp tắt quảng cáo',
+                  'Upgrade to remove ads',
+                ),
                 icon: const Icon(
                   Icons.workspace_premium_rounded,
                   color: Color(0xFFFFB300),

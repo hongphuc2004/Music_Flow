@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:musicflow_app/core/services/language_service.dart';
-import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/data/models/artist_profile_model.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/data/services/artist_api_service.dart';
@@ -52,6 +51,7 @@ class ArtistHeaderSection extends StatefulWidget {
 class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
     with SingleTickerProviderStateMixin {
   bool _isActionPressed = false;
+  bool _expandedBio = false;
 
   late final AnimationController _avatarPopController;
   late final Animation<double> _avatarScaleAnimation;
@@ -72,35 +72,41 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
 
     _avatarScaleAnimation = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 1.09)
-            .chain(CurveTween(curve: Curves.easeOutBack)),
+        tween: Tween<double>(
+          begin: 1.0,
+          end: 1.09,
+        ).chain(CurveTween(curve: Curves.easeOutBack)),
         weight: 40,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.09, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeInOutCubic)),
+        tween: Tween<double>(
+          begin: 1.09,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeInOutCubic)),
         weight: 60,
       ),
     ]).animate(_avatarPopController);
 
-    _loadSuggestions();
+    if (widget.isFollowing) _loadSuggestions();
   }
 
   @override
   void didUpdateWidget(ArtistHeaderSection oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    // Trigger avatar bounce animation when switching from unfollowed -> followed
+    if (oldWidget.artist.id != widget.artist.id ||
+        oldWidget.artist.name != widget.artist.name) {
+      _expandedBio = false;
+      _suggestions = [];
+      _isLoadingSuggestions = false;
+      if (widget.isFollowing) _loadSuggestions();
+      return;
+    }
     if (!oldWidget.isFollowing && widget.isFollowing) {
       _avatarPopController.forward(from: 0.0);
       if (_suggestions.isEmpty && !_isLoadingSuggestions) {
         _loadSuggestions();
       }
-    }
-
-    if (oldWidget.artist.id != widget.artist.id ||
-        oldWidget.artist.name != widget.artist.name) {
-      _loadSuggestions();
     }
   }
 
@@ -115,11 +121,17 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
     setState(() => _isLoadingSuggestions = true);
 
     // 1. Fetch from Backend /api/artist/suggestions
+    final artist = widget.artist;
     List<ArtistSuggestion> results = await ArtistApiService.fetchSuggestions(
-      artistId: widget.artist.id,
-      artistName: widget.artist.name,
+      artistId: artist.id,
+      artistName: artist.name,
       limit: 3,
     );
+    if (!mounted ||
+        widget.artist.id != artist.id ||
+        widget.artist.name != artist.name) {
+      return;
+    }
 
     // 2. Fallback: If backend returned empty, generate from artist.songs collaborators
     if (results.isEmpty && widget.artist.songs.isNotEmpty) {
@@ -167,6 +179,7 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
 
     // 3. Fallback: If still empty, pick 2-3 popular artists from globally cached metadata
     if (results.isEmpty) {
+      results = [];
       final currentName = widget.artist.name.trim().toLowerCase();
       final seen = <String>{currentName};
       for (final entry in Song.artistAvatars.entries) {
@@ -215,10 +228,7 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
       decoration: BoxDecoration(
         color: _cardBg,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.08),
-          width: 1.0,
-        ),
+        border: Border.all(color: Colors.white.withOpacity(0.08), width: 1.0),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.45),
@@ -233,12 +243,17 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Cover Banner (Height: 124px)
               _buildCoverBanner(),
-
-              // Spacer for the avatar and right action buttons (avatar overlaps by 42px)
-              const SizedBox(height: 52),
-
+              Padding(
+                padding: const EdgeInsets.fromLTRB(112, 8, 14, 10),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _buildTopActionButtons(),
+                  ),
+                ),
+              ),
               // 2. Artist Details Body
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -254,7 +269,7 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
                             artist.name,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 21,
+                              fontSize: 26,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.4,
                             ),
@@ -286,37 +301,66 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
 
                     const SizedBox(height: 3),
 
-                    // Role / Subtitle
-                    Text(
-                      LanguageService().text(
-                        'Nghệ sĩ · MusicFlow',
-                        'Artist · MusicFlow',
-                      ),
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.52),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.1,
-                      ),
-                    ),
-
-                    // Bio
                     if (artist.bio.trim().isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        artist.bio.trim(),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.72),
-                          fontSize: 13.5,
-                          height: 1.5,
-                        ),
+                      const SizedBox(height: 8),
+                      LayoutBuilder(
+                        builder: (context, bounds) {
+                          final bio = artist.bio.trim();
+                          const style = TextStyle(
+                            color: Colors.white70,
+                            fontSize: 14,
+                            height: 1.5,
+                          );
+                          final painter = TextPainter(
+                            text: TextSpan(text: bio, style: style),
+                            textDirection: Directionality.of(context),
+                            textScaler: MediaQuery.textScalerOf(context),
+                            maxLines: 2,
+                          )..layout(maxWidth: bounds.maxWidth);
+                          final long = painter.didExceedMaxLines;
+                          painter.dispose();
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 220),
+                                alignment: Alignment.topLeft,
+                                child: Text(
+                                  bio,
+                                  style: style,
+                                  maxLines: _expandedBio ? null : 2,
+                                  overflow: _expandedBio
+                                      ? TextOverflow.visible
+                                      : TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (long)
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: const Color(0xffbfbaff),
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _expandedBio = !_expandedBio,
+                                  ),
+                                  child: Text(
+                                    _expandedBio
+                                        ? LanguageService().text(
+                                            'Thu gọn',
+                                            'Show less',
+                                          )
+                                        : LanguageService().text(
+                                            'Đọc thêm',
+                                            'Read more',
+                                          ),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
                     ],
-
-                    const SizedBox(height: 18),
-
+                    const SizedBox(height: 14),
                     // 3. Stats Row (Followers | Lượt nghe | Số bài hát) with Animated Counter
                     _buildStatsRow(artist),
 
@@ -335,30 +379,17 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
             ],
           ),
 
-          // 6. Overlapping Avatar (Top: 82px, Left: 20px) with pop bounce animation
           Positioned(
-            top: 82,
-            left: 20,
+            top: 116,
+            left: 16,
             child: ScaleTransition(
               scale: _avatarScaleAnimation,
               child: _buildAvatar(artist),
             ),
           ),
-
-          // 7. Action Buttons on Right (Top: 136px, Right: 18px)
-          Positioned(
-            top: 136,
-            right: 18,
-            child: _buildTopActionButtons(),
-          ),
-
           // Back button on cover (if onBack provided)
           if (widget.onBack != null)
-            Positioned(
-              top: 12,
-              left: 12,
-              child: _buildBackButton(),
-            ),
+            Positioned(top: 12, left: 12, child: _buildBackButton()),
         ],
       ),
     );
@@ -371,7 +402,7 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
       child: SizedBox(
-        height: 124,
+        height: 160,
         width: double.infinity,
         child: Stack(
           children: [
@@ -446,11 +477,7 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFFFB547),
-            Color(0xFFFF6B8B),
-            Color(0xFF7B61FF),
-          ],
+          colors: [Color(0xFF137E91), Color(0xFF31265C), Color(0xFF7B61FF)],
         ),
       ),
     );
@@ -484,10 +511,7 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
             child: Container(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: _cardBg,
-                  width: 3.0,
-                ),
+                border: Border.all(color: _cardBg, width: 3.0),
                 color: const Color(0xFF1E2433),
               ),
               child: ClipOval(
@@ -495,7 +519,8 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
                     ? Image.network(
                         artist.avatarUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _buildAvatarFallback(artist),
+                        errorBuilder: (_, __, ___) =>
+                            _buildAvatarFallback(artist),
                       )
                     : _buildAvatarFallback(artist),
               ),
@@ -512,10 +537,7 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
               decoration: BoxDecoration(
                 color: const Color(0xFF22C38E),
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: _cardBg,
-                  width: 2.5,
-                ),
+                border: Border.all(color: _cardBg, width: 2.5),
                 boxShadow: [
                   BoxShadow(
                     color: const Color(0xFF22C38E).withOpacity(0.4),
@@ -599,41 +621,50 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
 
   /// 3-column stats row: Followers (with sliding rolling counter), Lượt nghe, Số bài hát
   Widget _buildStatsRow(ArtistProfile artist) {
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () {
-            ArtistFollowersSheet.show(
-              context,
-              artistId: artist.id,
-              artistName: artist.name,
-            );
-          },
-          child: _buildStatItem(
-            _formatCount(artist.followers),
-            LanguageService().text('Người theo dõi', 'Followers'),
-            isAnimated: true,
+    final l = LanguageService();
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => ArtistFollowersSheet.show(
+                context,
+                artistId: artist.id,
+                artistName: artist.name,
+              ),
+              child: _buildStatItem(
+                _formatCount(artist.followers),
+                l.text('Người theo dõi', 'Followers'),
+                isAnimated: true,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(width: 26),
-        // following -> lượt nghe
-        _buildStatItem(
-          _formatCount(artist.monthlyListeners),
-          LanguageService().text('Lượt nghe', 'Listeners'),
-        ),
-        const SizedBox(width: 26),
-        // post -> số bài hát
-        _buildStatItem(
-          _formatCount(artist.totalSongs),
-          LanguageService().text('Số bài hát', 'Songs'),
-        ),
-      ],
+          Expanded(
+            child: _buildStatItem(
+              _formatCount(artist.monthlyListeners),
+              l.text('Người nghe', 'Listeners'),
+            ),
+          ),
+          Expanded(
+            child: _buildStatItem(
+              _formatCount(artist.totalSongs),
+              l.text('Bài hát', 'Songs'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildStatItem(String value, String label, {bool isAnimated = false}) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         if (isAnimated)
           AnimatedSwitcher(
@@ -641,19 +672,17 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
             transitionBuilder: (child, animation) {
               return ClipRect(
                 child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0.0, 0.6),
-                    end: Offset.zero,
-                  ).animate(
-                    CurvedAnimation(
-                      parent: animation,
-                      curve: Curves.easeOutCubic,
-                    ),
-                  ),
-                  child: FadeTransition(
-                    opacity: animation,
-                    child: child,
-                  ),
+                  position:
+                      Tween<Offset>(
+                        begin: const Offset(0.0, 0.6),
+                        end: Offset.zero,
+                      ).animate(
+                        CurvedAnimation(
+                          parent: animation,
+                          curve: Curves.easeOutCubic,
+                        ),
+                      ),
+                  child: FadeTransition(opacity: animation, child: child),
                 ),
               );
             },
@@ -681,6 +710,7 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
         const SizedBox(height: 2),
         Text(
           label,
+          textAlign: TextAlign.center,
           style: TextStyle(
             color: Colors.white.withOpacity(0.50),
             fontSize: 12,
@@ -694,71 +724,35 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
 
   /// Play All and Shuffle action controls
   Widget _buildPlaybackActions() {
+    final l = LanguageService();
     return Row(
       children: [
         Expanded(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.primary, AppColors.secondary],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withOpacity(0.35),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xffd7d2ff),
+              foregroundColor: _cardBg,
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
             ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: widget.onPlayAll,
-                borderRadius: BorderRadius.circular(16),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
-                      const SizedBox(width: 6),
-                      Text(
-                        LanguageService().text('Phát tất cả', 'Play all'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            onPressed: widget.onPlayAll,
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: Text(
+              l.text('Phát tất cả', 'Play all'),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
         ),
-        const SizedBox(width: 10),
-        Material(
-          color: Colors.white.withOpacity(0.06),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: Colors.white.withOpacity(0.08)),
+        const SizedBox(width: 12),
+        IconButton.outlined(
+          tooltip: l.text('Phát ngẫu nhiên', 'Shuffle'),
+          style: IconButton.styleFrom(
+            foregroundColor: Colors.white,
+            minimumSize: const Size.square(48),
+            side: const BorderSide(color: Colors.white30),
           ),
-          child: InkWell(
-            onTap: widget.onShuffle,
-            borderRadius: BorderRadius.circular(16),
-            child: const Padding(
-              padding: EdgeInsets.all(12),
-              child: Icon(
-                Icons.shuffle_rounded,
-                color: Colors.white70,
-                size: 20,
-              ),
-            ),
-          ),
+          onPressed: widget.onShuffle,
+          icon: const Icon(Icons.shuffle_rounded),
         ),
       ],
     );
@@ -780,10 +774,7 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
         children: [
           const SizedBox(height: 18),
           // Subtle separator
-          Container(
-            height: 1,
-            color: Colors.white.withOpacity(0.08),
-          ),
+          Container(height: 1, color: Colors.white.withOpacity(0.08)),
           const SizedBox(height: 14),
 
           // Section Title
@@ -828,7 +819,9 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
               ),
             )
           else if (_suggestions.isNotEmpty)
-            ..._suggestions.map((suggestion) => _buildSuggestionItem(suggestion))
+            ..._suggestions.map(
+              (suggestion) => _buildSuggestionItem(suggestion),
+            )
           else
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -970,15 +963,9 @@ class _ArtistHeaderSectionState extends State<ArtistHeaderSection>
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF9E86FF),
-            Color(0xFF3D8BFF),
-          ],
+          colors: [Color(0xFF9E86FF), Color(0xFF3D8BFF)],
         ),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.15),
-          width: 1.0,
-        ),
+        border: Border.all(color: Colors.white.withOpacity(0.15), width: 1.0),
       ),
       child: ClipOval(
         child: suggestion.avatarUrl.isNotEmpty

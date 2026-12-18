@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import '../../../core/theme/app_theme.dart';
@@ -8,7 +7,6 @@ import '../../../data/services/notification_api_service.dart';
 import '../../widgets/notification_bell_button.dart';
 import '../../widgets/notifications_sheet.dart';
 import 'home_shared.dart';
-
 
 class HomeTopBar extends StatefulWidget {
   final String displayName;
@@ -34,20 +32,13 @@ class _HomeTopBarState extends State<HomeTopBar> {
     final greeting = now.hour < 12
         ? l.text('Chào buổi sáng', 'Good morning')
         : now.hour < 18
-            ? l.text('Chào buổi chiều', 'Good afternoon')
-            : l.text('Chào buổi tối', 'Good evening');
+        ? l.text('Chào buổi chiều', 'Good afternoon')
+        : l.text('Chào buổi tối', 'Good evening');
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.black.withValues(alpha: 0.02),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
           Container(
@@ -83,9 +74,11 @@ class _HomeTopBarState extends State<HomeTopBar> {
                 const SizedBox(height: 2),
                 Text(
                   widget.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: HomePalette.textPrimary(context),
-                    fontSize: 18,
+                    fontSize: 23,
                     fontWeight: FontWeight.w900,
                     letterSpacing: -0.5,
                   ),
@@ -115,10 +108,14 @@ class _HomeTopBarState extends State<HomeTopBar> {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.04)
+                      : Colors.black.withValues(alpha: 0.03),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.06)
+                        : Colors.black.withValues(alpha: 0.04),
                   ),
                 ),
                 child: Icon(
@@ -145,96 +142,58 @@ class HomeMoodFilter extends StatelessWidget {
     required this.onMoodChanged,
   });
 
-  String _moodLabel(String mood) {
-    final l = LanguageService();
-    switch (mood) {
-      case '🎯 Tất cả':
-        return l.text('🎯 Tất cả', '🎯 All');
-      case '🌿 Thư giãn':
-        return l.text('🌿 Thư giãn', '🌿 Chill');
-      case '🔥 Sôi động':
-        return l.text('🔥 Sôi động', '🔥 Hype');
-      case '⚡ Tập trung':
-        return l.text('⚡ Tập trung', '⚡ Focus');
-      case '🎸 Mộc mạc':
-        return l.text('🎸 Mộc mạc', '🎸 Acoustic');
-      case '💤 Ngủ ngon':
-        return l.text('💤 Ngủ ngon', '💤 Sleep');
-      default:
-        return mood;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final moods = ['🎯 Tất cả', '🌿 Thư giãn', '🔥 Sôi động', '⚡ Tập trung', '🎸 Mộc mạc', '💤 Ngủ ngon'];
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return SizedBox(
-      height: 38,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: moods.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final mood = moods[index];
-          final isSelected = mood == selectedMood;
-
-          return Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => onMoodChanged(mood),
-              borderRadius: BorderRadius.circular(20),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  gradient: isSelected
-                      ? const LinearGradient(
-                          colors: [HomePalette.primary, HomePalette.secondary],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        )
-                      : null,
-                  color: isSelected
-                      ? null
-                      : isDark
-                          ? Colors.white.withValues(alpha: 0.04)
-                          : Colors.black.withValues(alpha: 0.03),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected
-                        ? Colors.transparent
-                        : isDark
-                            ? Colors.white.withValues(alpha: 0.06)
-                            : Colors.black.withValues(alpha: 0.04),
-                  ),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: HomePalette.primary.withValues(alpha: 0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          )
-                        ]
-                      : null,
-                ),
-                child: Center(
-                  child: Text(
-                    _moodLabel(mood),
-                    style: TextStyle(
-                      color: isSelected
-                          ? Colors.white
-                          : HomePalette.textPrimary(context).withValues(alpha: 0.8),
-                      fontSize: 13,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    ),
-                  ),
+    final l = LanguageService();
+    final moods = [
+      ('🎯 Tất cả', Icons.grid_view_rounded, l.text('Tất cả', 'All')),
+      ('🌿 Thư giãn', Icons.spa_outlined, l.text('Thư giãn', 'Chill')),
+      (
+        '🔥 Sôi động',
+        Icons.local_fire_department_outlined,
+        l.text('Sôi động', 'Hype'),
+      ),
+      ('⚡ Tập trung', Icons.headphones_rounded, l.text('Tập trung', 'Focus')),
+      ('🎸 Mộc mạc', Icons.music_note_outlined, l.text('Mộc mạc', 'Acoustic')),
+      ('💤 Ngủ ngon', Icons.bedtime_outlined, l.text('Ngủ ngon', 'Sleep')),
+    ];
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final selectedText = dark ? AppColors.darkBackground : Colors.white;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: 8,
+        children: [
+          for (final (key, icon, label) in moods)
+            ChoiceChip(
+              selected: key == selectedMood,
+              showCheckmark: false,
+              selectedColor: dark
+                  ? const Color(0xffd8d4ff)
+                  : const Color(0xff5146cf),
+              backgroundColor: HomePalette.card(context),
+              side: BorderSide.none,
+              shape: const StadiumBorder(),
+              avatar: Icon(
+                icon,
+                size: 17,
+                color: key == selectedMood
+                    ? selectedText
+                    : HomePalette.textSecondary(context),
+              ),
+              label: Text(
+                label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: key == selectedMood
+                      ? selectedText
+                      : HomePalette.textPrimary(context),
                 ),
               ),
+              onSelected: (_) => onMoodChanged(key),
             ),
-          );
-        },
+        ],
       ),
     );
   }
@@ -264,7 +223,7 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(viewportFraction: 0.9, initialPage: 0);
+    _pageController = PageController(keepPage: false);
     _startAutoPlay();
   }
 
@@ -277,7 +236,10 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
 
   void _startAutoPlay() {
     _autoPlayTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
-      if (widget.recommendedSongs.length <= 1) return;
+      if (MediaQuery.disableAnimationsOf(context) ||
+          widget.recommendedSongs.length <= 1) {
+        return;
+      }
       int nextPage = _currentPage + 1;
       if (nextPage >= widget.recommendedSongs.length || nextPage >= 4) {
         nextPage = 0;
@@ -304,7 +266,13 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
     return Column(
       children: [
         SizedBox(
-          height: 198,
+          height:
+              224 +
+              (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(
+                    0.0,
+                    16.0,
+                  ) *
+                  5,
           child: PageView.builder(
             controller: _pageController,
             onPageChanged: (page) {
@@ -325,14 +293,10 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
                   } else {
                     value = index == 0 ? 1.0 : 0.92;
                   }
-                  return Transform.scale(
-                    scale: value,
-                    child: child,
-                  );
+                  return Transform.scale(scale: value, child: child);
                 },
                 child: _HeroCard(
                   song: song,
-                  songs: widget.recommendedSongs,
                   onPlaySong: widget.onPlaySong,
                   onPlayRecommended: widget.onPlayRecommended,
                 ),
@@ -353,7 +317,9 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(3),
                 gradient: _currentPage == index
-                    ? const LinearGradient(colors: [HomePalette.primary, HomePalette.secondary])
+                    ? const LinearGradient(
+                        colors: [HomePalette.primary, HomePalette.secondary],
+                      )
                     : null,
                 color: _currentPage == index
                     ? null
@@ -369,188 +335,172 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
 
 class _HeroCard extends StatelessWidget {
   final Song song;
-  final List<Song> songs;
   final ValueChanged<Song> onPlaySong;
   final VoidCallback? onPlayRecommended;
 
   const _HeroCard({
     required this.song,
-    required this.songs,
     required this.onPlaySong,
     required this.onPlayRecommended,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final l = LanguageService();
     return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: Stack(
-        children: [
-          // Blurred background image
-          Positioned.fill(
-            child: song.imageUrl.isNotEmpty
-                ? Image.network(
-                    song.imageUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        Container(color: HomePalette.primary),
-                  )
-                : Container(color: HomePalette.primary),
-          ),
-          Positioned.fill(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
+      borderRadius: BorderRadius.circular(26),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final diameter = (constraints.maxWidth * .52).clamp(148.0, 270.0);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomLeft,
+                    end: Alignment.topRight,
+                    colors: [
+                      Color(0xff161138),
+                      Color(0xff45378c),
+                      Color(0xff4bbacb),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                right: -diameter * .12,
+                top: (constraints.maxHeight - diameter) / 2,
+                child: Container(
+                  width: diameter,
+                  height: diameter,
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white38),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black26,
+                        blurRadius: 24,
+                        offset: Offset(-4, 10),
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: HomeArtwork(
+                      imageUrl: song.imageUrl,
+                      size: diameter,
+                      borderRadius: 0,
+                      iconSize: 46,
+                    ),
+                  ),
+                ),
+              ),
+              const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      (isDark ? Colors.black : Colors.white).withValues(alpha: 0.55),
-                      (isDark ? Colors.black : Colors.white).withValues(alpha: 0.85),
+                      Color(0xb3120c37),
+                      Color(0x88120c37),
+                      Colors.transparent,
                     ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                    stops: [0, .46, .72],
                   ),
                 ),
               ),
-            ),
-          ),
-          // Glow effect on borders
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08),
-              ),
-            ),
-          ),
-          // Content
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      HomeTag(
-                        icon: Icons.auto_awesome,
-                        label: LanguageService().text('GỢI Ý TOP 1', 'TOP 1 PICK'),
-                        background: HomePalette.primary.withValues(alpha: 0.15),
-                        foreground: HomePalette.primary,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        song.title,
-                        style: TextStyle(
-                          color: HomePalette.textPrimary(context),
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        song.artists.join(', '),
-                        style: TextStyle(
-                          color: HomePalette.textSecondary(context),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
+              Padding(
+                padding: EdgeInsets.fromLTRB(20, 18, diameter * .44, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
                         children: [
-                          Expanded(
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: () => onPlaySong(song),
-                                borderRadius: BorderRadius.circular(14),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [HomePalette.primary, HomePalette.secondary],
-                                    ),
-                                    borderRadius: BorderRadius.circular(14),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: HomePalette.primary.withValues(alpha: 0.3),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        LanguageService().text('Phát', 'Play'),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
+                          const Icon(
+                            Icons.graphic_eq_rounded,
+                            color: Color(0xff86f5ed),
+                            size: 18,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: onPlayRecommended,
-                              icon: Icon(
-                                Icons.shuffle_rounded,
-                                size: 14,
-                                color: HomePalette.textPrimary(context).withValues(alpha: 0.8),
-                              ),
-                              label: Text(
-                                LanguageService().text('Trộn bài gợi ý', 'Shuffle picks'),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: HomePalette.textPrimary(context),
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: BorderSide(
-                                  color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.15),
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                              ),
+                          const SizedBox(width: 6),
+                          Text(
+                            l.text('DÀNH CHO BẠN', 'FOR YOU'),
+                            style: const TextStyle(
+                              color: Color(0xffb4faf3),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11,
+                              letterSpacing: 1.5,
                             ),
                           ),
                         ],
-                      )
-                    ],
-                  ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      song.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 25,
+                        height: 1.1,
+                        letterSpacing: -.6,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      song.artists.join(', '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xffe1def6),
+                        fontSize: 14,
+                      ),
+                    ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppColors.darkBackground,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                            ),
+                            onPressed: () => onPlaySong(song),
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 22,
+                            ),
+                            label: FittedBox(
+                              child: Text(l.text('Phát', 'Play'), maxLines: 1),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.filledTonal(
+                          tooltip: l.text(
+                            'Phát tất cả gợi ý',
+                            'Play all picks',
+                          ),
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.white24,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: onPlayRecommended,
+                          icon: const Icon(Icons.playlist_play_rounded),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 14),
-                HomeArtwork(
-                  imageUrl: song.imageUrl,
-                  size: 110,
-                  borderRadius: 20,
-                  iconSize: 38,
-                ),
-              ],
-            ),
-          )
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -592,7 +542,10 @@ class HomeQuickActions extends StatelessWidget {
           child: _QuickActionCard(
             icon: Icons.library_music_rounded,
             title: LanguageService().text('Danh sách phát', 'Playlists'),
-            subtitle: LanguageService().text('$playlistCount tuyển tập', '$playlistCount collections'),
+            subtitle: LanguageService().text(
+              '$playlistCount tuyển tập',
+              '$playlistCount collections',
+            ),
             color: HomePalette.secondary,
             onTap: playlistCount == 0 ? null : onOpenPlaylists,
           ),
@@ -602,7 +555,10 @@ class HomeQuickActions extends StatelessWidget {
           child: _QuickActionCard(
             icon: Icons.auto_awesome_motion_rounded,
             title: LanguageService().text('Gợi ý chọn lọc', 'Curated Picks'),
-            subtitle: LanguageService().text('$recommendedCount bài', '$recommendedCount songs'),
+            subtitle: LanguageService().text(
+              '$recommendedCount bài',
+              '$recommendedCount songs',
+            ),
             color: const Color(0xFFFF8A5B),
             onTap: recommendedCount == 0 ? null : onPlayRecommended,
           ),
@@ -639,10 +595,14 @@ class _QuickActionCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.black.withValues(alpha: 0.02),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.03)
+                : Colors.black.withValues(alpha: 0.02),
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : Colors.black.withValues(alpha: 0.04),
             ),
           ),
           child: Column(
@@ -689,11 +649,7 @@ class HomeAiDjBanner extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onVoiceTap;
 
-  const HomeAiDjBanner({
-    super.key,
-    required this.onTap,
-    this.onVoiceTap,
-  });
+  const HomeAiDjBanner({super.key, required this.onTap, this.onVoiceTap});
 
   @override
   Widget build(BuildContext context) {
@@ -734,14 +690,14 @@ class HomeAiDjBanner extends StatelessWidget {
                       color: const Color(0xFF6C63FF).withValues(alpha: 0.25),
                       blurRadius: 20,
                       offset: const Offset(0, 8),
-                    )
+                    ),
                   ]
                 : [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 12,
                       offset: const Offset(0, 6),
-                    )
+                    ),
                   ],
           ),
           child: Row(
@@ -753,9 +709,16 @@ class HomeAiDjBanner extends StatelessWidget {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white.withValues(alpha: 0.15) : const Color(0xFF6C63FF).withValues(alpha: 0.12),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.15)
+                                : const Color(
+                                    0xFF6C63FF,
+                                  ).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Row(
@@ -764,13 +727,20 @@ class HomeAiDjBanner extends StatelessWidget {
                               Icon(
                                 Icons.auto_awesome,
                                 size: 12,
-                                color: isDark ? Colors.white : const Color(0xFF6C63FF),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF6C63FF),
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                LanguageService().text('TRỢ LÝ AI DJ', 'AI DJ ASSISTANT'),
+                                LanguageService().text(
+                                  'TRỢ LÝ AI DJ',
+                                  'AI DJ ASSISTANT',
+                                ),
                                 style: TextStyle(
-                                  color: isDark ? Colors.white : const Color(0xFF6C63FF),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF6C63FF),
                                   fontSize: 9,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 0.5,
@@ -783,7 +753,10 @@ class HomeAiDjBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      LanguageService().text('Tạo danh sách phát theo cảm xúc cùng Gemini AI', 'Create mood-based playlists with Gemini AI'),
+                      LanguageService().text(
+                        'Tạo danh sách phát theo cảm xúc cùng Gemini AI',
+                        'Create mood-based playlists with Gemini AI',
+                      ),
                       style: TextStyle(
                         color: isDark ? Colors.white : const Color(0xFF1A202C),
                         fontSize: 16,
@@ -793,9 +766,14 @@ class HomeAiDjBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      LanguageService().text('Nói chuyện hoặc dùng giọng nói để nhận danh sách nhạc ngay!', 'Chat or use voice to get an instant playlist!'),
+                      LanguageService().text(
+                        'Nói chuyện hoặc dùng giọng nói để nhận danh sách nhạc ngay!',
+                        'Chat or use voice to get an instant playlist!',
+                      ),
                       style: TextStyle(
-                        color: isDark ? Colors.white.withValues(alpha: 0.8) : const Color(0xFF4A5568),
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.8)
+                            : const Color(0xFF4A5568),
                         fontSize: 12,
                         height: 1.3,
                       ),
@@ -814,14 +792,15 @@ class HomeAiDjBanner extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.secondary.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.secondary.withValues(alpha: 0.5)),
+                      border: Border.all(
+                        color: AppColors.secondary.withValues(alpha: 0.5),
+                      ),
                     ),
                     child: const Icon(
                       Icons.mic_rounded,
                       color: AppColors.secondary,
                       size: 22,
                     ),
-
                   ),
                 ),
               const SizedBox(width: 8),
@@ -831,12 +810,7 @@ class HomeAiDjBanner extends StatelessWidget {
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 8,
-                    )
-                  ],
+                  boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 8)],
                 ),
                 child: Icon(
                   Icons.chat_bubble_outline_rounded,
@@ -851,4 +825,3 @@ class HomeAiDjBanner extends StatelessWidget {
     );
   }
 }
-

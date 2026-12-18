@@ -317,7 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Helper mapping Vietnamese mood keywords to search targets
   List<String> _resolveMoodKeywords(String moodLabel) {
-    final filterKey = moodLabel.split(' ').last.toLowerCase();
+    final filterKey = moodLabel.split(' ').skip(1).join(' ').toLowerCase();
     final Map<String, List<String>> keywordMap = {
       'thư giãn': ['thư giãn', 'chill', 'lofi', 'nhẹ nhàng', 'êm dịu'],
       'sôi động': ['sôi động', 'hype', 'party', 'edm', 'dance'],

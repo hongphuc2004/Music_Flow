@@ -5,6 +5,7 @@ import 'package:musicflow_app/data/models/lrc_line_model.dart';
 
 class SyncedLyricsView extends StatefulWidget {
   final List<LrcLine> lyrics;
+  final Color accent;
   final Duration currentPosition;
   final ValueChanged<Duration>? onLineTap;
   final bool isSynced;
@@ -13,6 +14,7 @@ class SyncedLyricsView extends StatefulWidget {
   const SyncedLyricsView({
     super.key,
     required this.lyrics,
+    this.accent = const Color(0xff93e9f5),
     required this.currentPosition,
     this.onLineTap,
     this.isSynced = true,
@@ -177,126 +179,95 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView>
       );
     }
 
-    return Stack(
-      children: [
-        ListView.builder(
-          controller: _scrollController,
-          physics: const BouncingScrollPhysics(),
-          cacheExtent: 5000.0,
-          padding: const EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 14,
-            bottom: 120,
-          ),
-          itemCount: widget.lyrics.length,
-          itemBuilder: (context, index) {
-            final line = widget.lyrics[index];
-            final isActive = index == _activeIndex;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.transparent,
+          Colors.white,
+          Colors.white,
+          Colors.transparent,
+        ],
+        stops: [0, .06, .88, 1],
+      ).createShader(bounds),
+      child: ListView.builder(
+        controller: _scrollController,
+        physics: const BouncingScrollPhysics(),
+        cacheExtent: 5000.0,
+        padding: const EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 14,
+          bottom: 120,
+        ),
+        itemCount: widget.lyrics.length,
+        itemBuilder: (context, index) {
+          final line = widget.lyrics[index];
+          final isActive = index == _activeIndex;
 
-            final nextLine = index + 1 < widget.lyrics.length ? widget.lyrics[index + 1] : null;
-            final karaokeWords = widget.isKaraokeMode && isActive && widget.isSynced
-                ? _getKaraokeWords(line, nextLine)
-                : const <LrcWord>[];
+          final nextLine = index + 1 < widget.lyrics.length
+              ? widget.lyrics[index + 1]
+              : null;
+          final karaokeWords =
+              widget.isKaraokeMode && isActive && widget.isSynced
+              ? _getKaraokeWords(line, nextLine)
+              : const <LrcWord>[];
 
-            return InkWell(
-              key: _getKeyForIndex(index),
-              onTap: !widget.isSynced || widget.onLineTap == null
-                  ? null
-                  : () => widget.onLineTap!(line.timestamp),
-              highlightColor: Colors.transparent,
-              splashColor: Colors.transparent,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 10,
-                ),
-                child: isActive && widget.isSynced && karaokeWords.isNotEmpty
-                    ? _buildKaraokeWordLine(karaokeWords, _smoothPosition)
-                    : AnimatedDefaultTextStyle(
-                        duration: const Duration(milliseconds: 220),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: widget.isSynced
-                              ? (isActive
-                                  ? const Color(0xFF00E5FF)
-                                  : Colors.white.withOpacity(0.42))
-                              : Colors.white.withOpacity(0.70),
-                          fontSize: _hasWordSync
-                              ? 18.5
-                              : (widget.isSynced ? (isActive ? 20.0 : 15.5) : 16),
-                          fontWeight: _hasWordSync
-                              ? FontWeight.w800
-                              : (widget.isSynced
-                                  ? (isActive ? FontWeight.w800 : FontWeight.w600)
-                                  : FontWeight.w500),
-                          letterSpacing: isActive ? -0.2 : 0.0,
-                          height: 1.38,
-                          shadows: isActive && widget.isSynced && !_hasWordSync
-                              ? [
-                                  Shadow(
-                                    color: Colors.black.withOpacity(0.85),
-                                    offset: const Offset(0, 2),
-                                    blurRadius: 10,
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Text(
-                          line.text.isEmpty ? '...' : line.text,
-                          textAlign: TextAlign.center,
-                          softWrap: true,
-                        ),
+          return InkWell(
+            key: _getKeyForIndex(index),
+            onTap: !widget.isSynced || widget.onLineTap == null
+                ? null
+                : () => widget.onLineTap!(line.timestamp),
+            highlightColor: Colors.transparent,
+            splashColor: Colors.transparent,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              margin: const EdgeInsets.symmetric(vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              alignment: Alignment.centerLeft,
+              decoration: BoxDecoration(
+                color: isActive
+                    ? widget.accent.withValues(alpha: .10)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: isActive && widget.isSynced && karaokeWords.isNotEmpty
+                  ? _buildKaraokeWordLine(karaokeWords, _smoothPosition)
+                  : AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 220),
+                      textAlign: TextAlign.start,
+                      style: TextStyle(
+                        color: widget.isSynced
+                            ? (isActive ? widget.accent : Colors.white60)
+                            : Colors.white.withValues(alpha: .86),
+                        fontSize: widget.isSynced ? 20 : 18,
+                        fontWeight: isActive
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                        letterSpacing: -.2,
+                        height: 1.38,
+                        shadows: isActive && widget.isSynced && !_hasWordSync
+                            ? [
+                                Shadow(
+                                  color: Colors.black.withOpacity(0.85),
+                                  offset: const Offset(0, 2),
+                                  blurRadius: 10,
+                                ),
+                              ]
+                            : null,
                       ),
-              ),
-            );
-          },
-        ),
-
-        // Top edge subtle fade vignette
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 32,
-          child: IgnorePointer(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withOpacity(0.45),
-                    Colors.black.withOpacity(0.0),
-                  ],
-                ),
-              ),
+                      child: Text(
+                        line.text.isEmpty ? '...' : line.text,
+                        textAlign: TextAlign.start,
+                        softWrap: true,
+                      ),
+                    ),
             ),
-          ),
-        ),
-
-        // Bottom edge soft fade vignette
-        Positioned(
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: 52,
-          child: IgnorePointer(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [
-                    Colors.black.withOpacity(0.75),
-                    Colors.black.withOpacity(0.0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+          );
+        },
+      ),
     );
   }
 
@@ -328,7 +299,9 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView>
       estimated.add(
         LrcWord(
           startTime: Duration(milliseconds: wStartMs),
-          endTime: Duration(milliseconds: wEndMs <= wStartMs ? wStartMs + 50 : wEndMs),
+          endTime: Duration(
+            milliseconds: wEndMs <= wStartMs ? wStartMs + 50 : wEndMs,
+          ),
           text: token,
         ),
       );
@@ -337,10 +310,10 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView>
   }
 
   Widget _buildKaraokeWordLine(List<LrcWord> words, Duration position) {
-    const activeColor = Color(0xFF00E5FF);
-    final dimColor = Colors.white.withOpacity(0.45);
+    final activeColor = widget.accent;
+    const dimColor = Colors.white60;
     const baseStyle = TextStyle(
-      fontSize: 18.5,
+      fontSize: 20,
       fontWeight: FontWeight.w800,
       letterSpacing: -0.2,
       height: 1.38,
@@ -348,7 +321,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView>
     );
 
     return Wrap(
-      alignment: WrapAlignment.center,
+      alignment: WrapAlignment.start,
       spacing: 6,
       runSpacing: 4,
       children: words.map((w) {
@@ -379,5 +352,3 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView>
     );
   }
 }
-
-

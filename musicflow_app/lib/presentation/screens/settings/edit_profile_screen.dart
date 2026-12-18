@@ -48,7 +48,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       final token = await AuthService.getToken();
       if (token == null || token.isEmpty) {
-        throw Exception(LanguageService().text('Bạn chưa đăng nhập', 'You are not logged in'));
+        throw Exception(
+          LanguageService().text('Bạn chưa đăng nhập', 'You are not logged in'),
+        );
       }
 
       final response = await http.get(
@@ -60,7 +62,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
 
       if (response.statusCode != 200) {
-        throw Exception(LanguageService().text('Không thể tải thông tin cá nhân', 'Unable to load profile'));
+        throw Exception(
+          LanguageService().text(
+            'Không thể tải thông tin cá nhân',
+            'Unable to load profile',
+          ),
+        );
       }
 
       final decoded = jsonDecode(response.body);
@@ -69,7 +76,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           : null;
 
       if (userJson is! Map<String, dynamic>) {
-        throw Exception(LanguageService().text('Dữ liệu người dùng không hợp lệ', 'Invalid user data'));
+        throw Exception(
+          LanguageService().text(
+            'Dữ liệu người dùng không hợp lệ',
+            'Invalid user data',
+          ),
+        );
       }
 
       final user = User.fromJson(userJson);
@@ -81,7 +93,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       } else {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(LanguageService().text('Không thể tải thông tin người dùng', 'Unable to load user info'))),
+          SnackBar(
+            content: Text(
+              LanguageService().text(
+                'Không thể tải thông tin người dùng',
+                'Unable to load user info',
+              ),
+            ),
+          ),
         );
       }
     } finally {
@@ -94,6 +113,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   void _applyUser(User user) {
+    if (!mounted) return;
     _user = user;
     _nameController.text = user.name;
     _emailController.text = user.email;
@@ -108,7 +128,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         imageQuality: 80,
       );
 
-      if (image != null) {
+      if (image != null && mounted) {
         setState(() {
           _selectedAvatarFile = File(image.path);
         });
@@ -120,7 +140,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(LanguageService().text('Tên hiển thị không được để trống', 'Display name cannot be empty'))),
+        SnackBar(
+          content: Text(
+            LanguageService().text(
+              'Tên hiển thị không được để trống',
+              'Display name cannot be empty',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -129,13 +156,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _isSaving = true;
     });
 
-    final token = await AuthService.getToken();
-    if (token == null || token.isEmpty) {
-      setState(() => _isSaving = false);
-      return;
-    }
-
     try {
+      final token = await AuthService.getToken();
+      if (!mounted || token == null || token.isEmpty) return;
+
       final request = http.MultipartRequest(
         'PUT',
         Uri.parse(ApiConfig.usersUpdateEndpoint),
@@ -168,7 +192,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(LanguageService().text('Cập nhật thông tin thành công', 'Profile updated successfully'))),
+            SnackBar(
+              content: Text(
+                LanguageService().text(
+                  'Cập nhật thông tin thành công',
+                  'Profile updated successfully',
+                ),
+              ),
+            ),
           );
           Navigator.pop(context, updatedUser);
           return;
@@ -183,15 +214,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(errorMsg),
-          duration: const Duration(seconds: 4),
-        ),
+        SnackBar(content: Text(errorMsg), duration: const Duration(seconds: 4)),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(LanguageService().text('Lỗi kết nối: $e', 'Connection error: $e'))),
+        SnackBar(
+          content: Text(
+            LanguageService().text('Lỗi kết nối: $e', 'Connection error: $e'),
+          ),
+        ),
       );
     } finally {
       if (mounted) {
@@ -247,7 +279,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            LanguageService().text('Cập nhật thông tin cá nhân', 'Edit Profile'),
+            LanguageService().text('Chỉnh sửa hồ sơ', 'Edit profile'),
             style: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
           ),
         ),
@@ -259,31 +291,99 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: isDark
+                              ? const [Color(0xff352764), Color(0xff132b3f)]
+                              : const [Color(0xffe9e5ff), Color(0xffddf6fc)],
+                        ),
+                        borderRadius: BorderRadius.circular(26),
+                      ),
+                      child: Column(
+                        children: [
+                          IgnorePointer(
+                            ignoring: _isSaving,
+                            child: _AvatarPicker(
+                              avatarUrl: _user?.avatar ?? '',
+                              selectedFile: _selectedAvatarFile,
+                              onPick: _pickAvatar,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: _nameController,
+                            builder: (_, value, _) => Text(
+                              value.text.trim().isEmpty
+                                  ? LanguageService().tr('settings.defaultUser')
+                                  : value.text.trim(),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (_selectedAvatarFile != null)
+                            TextButton.icon(
+                              icon: const Icon(Icons.undo_rounded),
+                              onPressed: _isSaving
+                                  ? null
+                                  : () => setState(
+                                      () => _selectedAvatarFile = null,
+                                    ),
+                              label: Text(
+                                LanguageService().text(
+                                  'Hoàn tác đổi ảnh',
+                                  'Undo photo change',
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     _ProfileCard(
                       child: Column(
                         children: [
-                          _AvatarPicker(
-                            avatarUrl: _user?.avatar ?? '',
-                            selectedFile: _selectedAvatarFile,
-                            onPick: _pickAvatar,
-                          ),
-                          const SizedBox(height: 28),
                           _ProfileInputField(
                             controller: _nameController,
-                            label: LanguageService().text('Tên hiển thị', 'Display Name'),
+                            label: LanguageService().text(
+                              'Tên hiển thị',
+                              'Display Name',
+                            ),
                             textInputAction: TextInputAction.next,
                           ),
                           const SizedBox(height: AppSpacing.md),
                           _ProfileInputField(
                             controller: _emailController,
-                            label: LanguageService().text('Địa chỉ Email', 'Email Address'),
+                            label: LanguageService().text(
+                              'Địa chỉ Email',
+                              'Email Address',
+                            ),
                             readOnly: true,
                             keyboardType: TextInputType.emailAddress,
                           ),
                           const SizedBox(height: 32),
-                          _SaveProfileButton(
-                            isLoading: _isSaving,
-                            onTap: _isSaving ? null : _saveProfile,
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: _nameController,
+                            builder: (_, value, _) {
+                              final name = value.text.trim();
+                              final changed =
+                                  name != _user?.name.trim() ||
+                                  _selectedAvatarFile != null;
+                              return _SaveProfileButton(
+                                isLoading: _isSaving,
+                                onTap: _isSaving || !changed || name.isEmpty
+                                    ? null
+                                    : _saveProfile,
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -304,7 +404,8 @@ class AnimatedAvatarRing extends StatefulWidget {
   State<AnimatedAvatarRing> createState() => _AnimatedAvatarRingState();
 }
 
-class _AnimatedAvatarRingState extends State<AnimatedAvatarRing> with SingleTickerProviderStateMixin {
+class _AnimatedAvatarRingState extends State<AnimatedAvatarRing>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
 
   @override
@@ -313,7 +414,17 @@ class _AnimatedAvatarRingState extends State<AnimatedAvatarRing> with SingleTick
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 5),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -363,9 +474,15 @@ class _ProfileCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurfaceGlass : AppColors.lightSurfaceGlass,
+        color: isDark
+            ? AppColors.darkSurfaceGlass
+            : AppColors.lightSurfaceGlass,
         borderRadius: AppRadius.mediumBorder,
-        border: Border.all(color: isDark ? AppColors.darkBorderGlass : AppColors.lightBorderGlass),
+        border: Border.all(
+          color: isDark
+              ? AppColors.darkBorderGlass
+              : AppColors.lightBorderGlass,
+        ),
         boxShadow: isDark
             ? [
                 BoxShadow(
@@ -421,9 +538,7 @@ class _AvatarPicker extends StatelessWidget {
                       backgroundColor: AppColors.primary.withOpacity(0.18),
                       backgroundImage: hasSelectedFile
                           ? FileImage(selectedFile!) as ImageProvider
-                          : (hasRemoteAvatar
-                              ? NetworkImage(avatarUrl)
-                              : null),
+                          : (hasRemoteAvatar ? NetworkImage(avatarUrl) : null),
                       child: !hasSelectedFile && !hasRemoteAvatar
                           ? const Icon(
                               Icons.person_rounded,
@@ -456,13 +571,14 @@ class _AvatarPicker extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        Text(
-          LanguageService().text('Thay đổi ảnh đại diện', 'Change avatar'),
-          style: TextStyle(
-            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
+        TextButton(
+          onPressed: onPick,
+          child: Text(
+            LanguageService().text('Thay đổi ảnh đại diện', 'Change avatar'),
+            style: TextStyle(
+              color: isDark ? Colors.white : AppColors.lightTextPrimary,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
@@ -501,11 +617,19 @@ class _ProfileInputField extends StatelessWidget {
       ),
       decoration: InputDecoration(
         labelText: label,
+        prefixIcon: Icon(
+          readOnly ? Icons.lock_outline_rounded : Icons.person_outline_rounded,
+          size: 20,
+        ),
         labelStyle: TextStyle(
-          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+          color: isDark
+              ? AppColors.darkTextSecondary
+              : AppColors.lightTextSecondary,
         ),
         filled: true,
-        fillColor: isDark ? Colors.white.withOpacity(0.02) : Colors.black.withOpacity(0.01),
+        fillColor: isDark
+            ? Colors.white.withOpacity(0.02)
+            : Colors.black.withOpacity(0.01),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
@@ -514,12 +638,12 @@ class _ProfileInputField extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColors.primary,
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
       ),
     );
   }
@@ -544,14 +668,18 @@ class _SaveProfileButton extends StatelessWidget {
             : null,
         color: onTap == null ? Colors.grey[800] : null,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: onTap != null ? AppShadows.neonGlow(AppColors.primary) : null,
+        boxShadow: onTap != null
+            ? AppShadows.neonGlow(AppColors.primary)
+            : null,
       ),
       child: ElevatedButton(
         onPressed: onTap,
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
         ),
         child: isLoading
             ? const SizedBox(

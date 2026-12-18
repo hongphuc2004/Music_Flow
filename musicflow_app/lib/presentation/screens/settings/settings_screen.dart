@@ -9,6 +9,8 @@ import '../login/login_screen.dart';
 import '../../../core/theme/theme_service.dart';
 import '../../../core/services/language_service.dart';
 import 'edit_profile_screen.dart';
+import 'profile_widgets.dart';
+import '../../../core/audio/global_audio_state.dart';
 import '../premium/premium_screen.dart';
 import '../../../core/services/app_settings_service.dart';
 
@@ -29,7 +31,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _highQualityStreaming = true;
   bool _downloadOverWifiOnly = true;
   bool _showLyrics = true;
-  bool _autoPlay = true;
 
   @override
   void initState() {
@@ -108,7 +109,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.accentPink,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: AppRadius.smallBorder),
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadius.smallBorder,
+              ),
             ),
             child: Text(lang.tr('settings.logout')),
           ),
@@ -143,7 +146,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.accentPink,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: AppRadius.smallBorder),
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadius.smallBorder,
+              ),
             ),
             child: Text(lang.tr('settings.delete')),
           ),
@@ -234,7 +239,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: CircularProgressIndicator(color: AppColors.primary),
               )
             : ListView(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
                 children: [
                   _buildSectionHeader(LanguageService().tr('settings.account')),
                   if (_isLoggedIn && _currentUser != null) ...[
@@ -248,13 +256,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                   const SizedBox(height: AppSpacing.md),
 
-                  _buildSectionHeader(LanguageService().tr('settings.playback')),
+                  _buildSectionHeader(
+                    LanguageService().tr('settings.playback'),
+                  ),
                   _buildGroupContainer(
                     children: [
                       _buildSwitchTile(
                         icon: Icons.high_quality_rounded,
                         title: LanguageService().tr('settings.highQuality'),
-                        subtitle: LanguageService().tr('settings.highQualitySub'),
+                        subtitle: LanguageService().tr(
+                          'settings.highQualitySub',
+                        ),
                         value: _highQualityStreaming,
                         onChanged: (value) =>
                             setState(() => _highQualityStreaming = value),
@@ -263,23 +275,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _buildSwitchTile(
                         icon: Icons.lyrics_rounded,
                         title: LanguageService().tr('settings.showLyrics'),
-                        subtitle: LanguageService().tr('settings.showLyricsSub'),
+                        subtitle: LanguageService().tr(
+                          'settings.showLyricsSub',
+                        ),
                         value: _showLyrics,
-                        onChanged: (value) => setState(() => _showLyrics = value),
+                        onChanged: (value) =>
+                            setState(() => _showLyrics = value),
                       ),
                       const Divider(height: 1, indent: 56),
                       _buildSwitchTile(
                         icon: Icons.play_circle_outline_rounded,
                         title: LanguageService().tr('settings.autoPlay'),
                         subtitle: LanguageService().tr('settings.autoPlaySub'),
-                        value: _autoPlay,
-                        onChanged: (value) => setState(() => _autoPlay = value),
+                        value: GlobalAudioState().isAutoplayEnabled,
+                        onChanged: (value) {
+                          GlobalAudioState().setAutoplayEnabled(value);
+                          setState(() {});
+                        },
                       ),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  _buildSectionHeader(LanguageService().tr('settings.aiAssistant')),
+                  _buildSectionHeader(
+                    LanguageService().tr('settings.aiAssistant'),
+                  ),
                   _buildGroupContainer(
                     children: [
                       AnimatedBuilder(
@@ -288,7 +308,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           return _buildSwitchTile(
                             icon: Icons.auto_awesome_rounded,
                             title: LanguageService().tr('settings.floatingAi'),
-                            subtitle: LanguageService().tr('settings.floatingAiSub'),
+                            subtitle: LanguageService().tr(
+                              'settings.floatingAiSub',
+                            ),
                             value: AppSettingsService().isFloatingAiEnabled,
                             onChanged: (val) {
                               AppSettingsService().setFloatingAiEnabled(val);
@@ -300,7 +322,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  _buildSectionHeader(LanguageService().tr('settings.downloads')),
+                  _buildSectionHeader(
+                    LanguageService().tr('settings.downloads'),
+                  ),
                   _buildGroupContainer(
                     children: [
                       _buildSwitchTile(
@@ -321,18 +345,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _buildActionTile(
                         icon: Icons.history_rounded,
                         title: LanguageService().tr('settings.clearHistory'),
-                        subtitle: LanguageService().tr('settings.clearHistorySub'),
+                        subtitle: LanguageService().tr(
+                          'settings.clearHistorySub',
+                        ),
                         onTap: _clearPlayHistory,
                       ),
                       const Divider(height: 1, indent: 56),
                       _buildActionTile(
                         icon: Icons.cleaning_services_rounded,
                         title: LanguageService().tr('settings.clearCache'),
-                        subtitle: LanguageService().tr('settings.clearCacheSub'),
+                        subtitle: LanguageService().tr(
+                          'settings.clearCacheSub',
+                        ),
                         onTap: () {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(LanguageService().tr('settings.clearCacheSuccess')),
+                              content: Text(
+                                LanguageService().tr(
+                                  'settings.clearCacheSuccess',
+                                ),
+                              ),
                             ),
                           );
                         },
@@ -341,16 +373,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  _buildSectionHeader(LanguageService().tr('settings.appearance')),
+                  _buildSectionHeader(
+                    LanguageService().tr('settings.appearance'),
+                  ),
                   _buildGroupContainer(
                     children: [
-                      _buildSwitchTile(
-                        icon: Icons.dark_mode_outlined,
-                        title: LanguageService().tr('settings.darkMode'),
-                        subtitle: LanguageService().tr('settings.darkModeSub'),
-                        value: ThemeService().isDarkMode,
-                        onChanged: (value) {
-                          ThemeService().toggleTheme(value);
+                      AppearancePicker(
+                        dark: ThemeService().isDarkMode,
+                        onChanged: (dark) {
+                          ThemeService().toggleTheme(dark);
                           setState(() {});
                         },
                       ),
@@ -358,9 +389,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _buildActionTile(
                         icon: Icons.language_rounded,
                         title: LanguageService().tr('settings.language'),
-                        subtitle: LanguageService().isEnglish ? 'English' : 'Tiếng Việt',
+                        subtitle: LanguageService().isEnglish
+                            ? 'English'
+                            : 'Tiếng Việt',
                         onTap: () async {
-                          final next = LanguageService().isEnglish ? 'vi' : 'en';
+                          final next = LanguageService().isEnglish
+                              ? 'vi'
+                              : 'en';
                           await LanguageService().setLanguage(next);
                           if (mounted) setState(() {});
                         },
@@ -399,18 +434,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: ElevatedButton.icon(
                         onPressed: _logout,
-                        icon: const Icon(Icons.logout_rounded, color: Colors.white),
+                        icon: const Icon(
+                          Icons.logout_rounded,
+                          color: Colors.white,
+                        ),
                         label: Text(
                           LanguageService().tr('settings.logoutAccount'),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.accentPink.withOpacity(0.18),
+                          backgroundColor: AppColors.accentPink.withOpacity(
+                            0.18,
+                          ),
                           foregroundColor: AppColors.accentPink,
                           minimumSize: const Size(double.infinity, 50),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
-                            side: const BorderSide(color: AppColors.accentPink, width: 1),
+                            side: const BorderSide(
+                              color: AppColors.accentPink,
+                              width: 1,
+                            ),
                           ),
                         ),
                       ),
@@ -424,18 +470,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildSectionHeader(String title) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 12, 6, 8),
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 10),
       child: Text(
         title,
-        style: TextStyle(
-          color: isDark ? AppColors.darkTextSecondary.withOpacity(0.8) : AppColors.lightTextSecondary.withOpacity(0.8),
-          fontSize: 13,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.5,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.3,
         ),
       ),
     );
@@ -443,135 +485,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildGroupContainer({required List<Widget> children}) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurfaceGlass : AppColors.lightSurfaceGlass,
-        borderRadius: AppRadius.mediumBorder,
-        border: Border.all(color: isDark ? AppColors.darkBorderGlass : AppColors.lightBorderGlass),
+    return Material(
+      clipBehavior: Clip.antiAlias,
+      color: theme.brightness == Brightness.dark
+          ? AppColors.darkSurface
+          : AppColors.lightSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: theme.dividerColor.withValues(alpha: .12)),
       ),
-      child: Column(
-        children: children,
-      ),
+      child: Column(children: children),
     );
   }
 
   Widget _buildAccountCard() {
-    final hasAvatar = _currentUser?.avatar.trim().isNotEmpty == true;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isPremium = _currentUser?.hasActivePremium == true;
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurfaceGlass : AppColors.lightSurfaceGlass,
-        borderRadius: AppRadius.mediumBorder,
-        border: Border.all(
-          color: isPremium
-              ? const Color(0xFFF59E0B).withOpacity(0.4)
-              : (isDark ? AppColors.darkBorderGlass : AppColors.lightBorderGlass),
-        ),
-      ),
-      child: Row(
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: AppColors.primary,
-                backgroundImage: hasAvatar
-                    ? NetworkImage(_currentUser!.avatar)
-                    : null,
-                child: !hasAvatar
-                    ? Text(
-                        _currentUser?.name.substring(0, 1).toUpperCase() ?? 'U',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      )
-                    : null,
-              ),
-              if (isPremium)
-                Positioned(
-                  right: -4,
-                  bottom: -4,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF59E0B),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.workspace_premium_rounded,
-                      size: 14,
-                      color: Color(0xFF090D1A),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        _currentUser?.name ?? LanguageService().tr('settings.defaultUser'),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : AppColors.lightTextPrimary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (isPremium) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFF59E0B), Color(0xFFFFD700)],
-                          ),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          _currentUser!.planBadge,
-                          style: const TextStyle(
-                            color: Color(0xFF090D1A),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _currentUser?.email ?? '',
-                  style: TextStyle(
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.edit_rounded, color: AppColors.primary),
-            onPressed: _openEditProfile,
-          ),
-        ],
-      ),
+    final user = _currentUser!;
+    return ProfileSummary(
+      name: user.name,
+      email: user.email,
+      avatarUrl: user.avatar,
+      plan: user.hasActivePremium ? user.planBadge : null,
+      onEdit: _openEditProfile,
     );
   }
 
@@ -580,9 +514,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return InkWell(
       onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const PremiumScreen()),
-        );
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const PremiumScreen()));
       },
       borderRadius: BorderRadius.circular(18),
       child: Container(
@@ -592,14 +526,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: isPremium
-                ? [
-                    const Color(0xFF2E1C0A),
-                    const Color(0xFF1E1308),
-                  ]
-                : [
-                    const Color(0xFF251849),
-                    const Color(0xFF160E30),
-                  ],
+                ? [const Color(0xFF2E1C0A), const Color(0xFF1E1308)]
+                : [const Color(0xFF251849), const Color(0xFF160E30)],
           ),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
@@ -643,29 +571,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        isPremium
-                            ? LanguageService().tr('settings.premiumActiveTitle')
-                            : LanguageService().tr('settings.premiumUpgradeTitle'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    LanguageService().tr(
+                      isPremium
+                          ? 'settings.premiumActiveTitle'
+                          : 'settings.premiumUpgradeTitle',
+                    ),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     isPremium
                         ? LanguageService().tr('settings.premiumActiveSub')
                         : LanguageService().tr('settings.premiumUpgradeSub'),
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11,
-                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 11),
                   ),
                 ],
               ),
@@ -688,27 +611,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurfaceGlass : AppColors.lightSurfaceGlass,
+        color: isDark
+            ? AppColors.darkSurfaceGlass
+            : AppColors.lightSurfaceGlass,
         borderRadius: AppRadius.mediumBorder,
-        border: Border.all(color: isDark ? AppColors.darkBorderGlass : AppColors.lightBorderGlass),
+        border: Border.all(
+          color: isDark
+              ? AppColors.darkBorderGlass
+              : AppColors.lightBorderGlass,
+        ),
       ),
       child: Column(
         children: [
           Icon(
             Icons.account_circle_outlined,
             size: 44,
-            color: isDark ? AppColors.darkTextSecondary.withOpacity(0.5) : AppColors.lightTextSecondary.withOpacity(0.5),
+            color: isDark
+                ? AppColors.darkTextSecondary.withOpacity(0.5)
+                : AppColors.lightTextSecondary.withOpacity(0.5),
           ),
           const SizedBox(height: 12),
           Text(
             LanguageService().tr('settings.loginPromptTitle'),
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: isDark ? Colors.white : AppColors.lightTextPrimary),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: isDark ? Colors.white : AppColors.lightTextPrimary,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 4),
           Text(
             LanguageService().tr('settings.loginPromptSub'),
-            style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary, fontSize: 12),
+            style: TextStyle(
+              color: isDark
+                  ? AppColors.darkTextSecondary
+                  : AppColors.lightTextSecondary,
+              fontSize: 12,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
@@ -726,7 +666,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
+              ),
             ),
             child: Text(LanguageService().tr('settings.loginNow')),
           ),
@@ -745,19 +688,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return ListTile(
-      leading: Icon(icon, color: AppColors.primary, size: 22),
-      title: Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isDark ? Colors.white : AppColors.lightTextPrimary)),
-      subtitle: subtitle != null
-          ? Text(
+    return SwitchListTile(
+      secondary: _settingIcon(icon),
+      title: Text(
+        title,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+      ),
+      subtitle: subtitle == null
+          ? null
+          : Text(
               subtitle,
-              style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary, fontSize: 11),
-            )
-          : null,
-      trailing: Switch(
-        value: value,
-        onChanged: onChanged,
-        activeColor: AppColors.secondary,
+              style: TextStyle(
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
+                fontSize: 12,
+              ),
+            ),
+      value: value,
+      onChanged: onChanged,
+      activeTrackColor: AppColors.primary,
+      activeThumbColor: Colors.white,
+    );
+  }
+
+  Widget _settingIcon(IconData icon) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: .13),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(
+        icon,
+        color: dark ? const Color(0xffbebaff) : const Color(0xff5144ce),
+        size: 20,
       ),
     );
   }
@@ -773,22 +740,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return ListTile(
-      leading: Icon(icon, color: AppColors.primary, size: 22),
+      leading: _settingIcon(icon),
       title: Text(
         title,
         style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: textColor ?? (isDark ? Colors.white : AppColors.lightTextPrimary),
+          color:
+              textColor ?? (isDark ? Colors.white : AppColors.lightTextPrimary),
         ),
       ),
       subtitle: subtitle != null
           ? Text(
               subtitle,
-              style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary, fontSize: 11),
+              style: TextStyle(
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
+                fontSize: 11,
+              ),
             )
           : null,
-      trailing: Icon(Icons.chevron_right_rounded, color: isDark ? AppColors.darkTextSecondary.withOpacity(0.5) : AppColors.lightTextSecondary.withOpacity(0.5), size: 20),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        color: isDark
+            ? AppColors.darkTextSecondary.withOpacity(0.5)
+            : AppColors.lightTextSecondary.withOpacity(0.5),
+        size: 20,
+      ),
       onTap: onTap,
     );
   }

@@ -1,4 +1,4 @@
-import 'dart:ui';
+import '../../core/services/language_service.dart';
 import 'package:flutter/material.dart';
 import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
@@ -8,6 +8,7 @@ import 'rive/rive_audio_visualizer.dart';
 import 'package:musicflow_app/presentation/widgets/premium_badge.dart';
 
 class MiniPlayer extends StatefulWidget {
+  static const double barHeight = 76;
   final bool isPlaying;
   final String songTitle;
   final String artist;
@@ -118,76 +119,60 @@ class _MiniPlayerState extends State<MiniPlayer>
           onTapUp: _onTapUp,
           onTapCancel: _onTapCancel,
           onTap: () => _openFullPlayer(context),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-            child: ClipRRect(
-              borderRadius: AppRadius.mediumBorder,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
-                child: Container(
-                  height: 68,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.darkSurfaceGlass
-                        : AppColors.lightSurfaceGlass,
-                    borderRadius: AppRadius.mediumBorder,
-                    border: Border.all(
-                      color: isDark
-                          ? AppColors.darkBorderGlass
-                          : AppColors.lightBorderGlass,
-                      width: 1.0,
-                    ),
-                    boxShadow: isDark
-                        ? [
-                            BoxShadow(
-                              color: AppColors.primary.withOpacity(0.06),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            )
-                          ]
-                        : [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.04),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            )
-                          ],
-                  ),
-                  child: Column(
+          child: Container(
+            height: MiniPlayer.barHeight - 8,
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: isDark
+                    ? const [Color(0xff302755), Color(0xff19172e)]
+                    : const [Color(0xffedeaff), Color(0xfff1f7ff)],
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: .16),
+              ),
+            ),
+            child: Column(
+              children: [
+                Expanded(
+                  child: Row(
                     children: [
-                      // Smooth, thin progress indicator
-                      ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(AppRadius.medium),
-                        ),
-                        child: LinearProgressIndicator(
-                          value: widget.progress.clamp(0.0, 1.0),
-                          backgroundColor: isDark
-                              ? AppColors.darkBorder
-                              : AppColors.lightBorder,
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            AppColors.primary,
-                          ),
-                          minHeight: 2.5,
-                        ),
+                      Stack(
+                        children: [
+                          _buildAlbumArt(),
+                          if (widget.song?.isPremium == true)
+                            const Positioned(
+                              bottom: 0,
+                              left: 0,
+                              right: 0,
+                              child: FittedBox(child: PremiumBadge()),
+                            ),
+                        ],
                       ),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                          child: Row(
-                            children: [
-                              _buildAlbumArt(),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(child: _buildSongInfo()),
-                              _buildControls(),
-                            ],
-                          ),
+                        child: MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.35,
+                          child: _buildSongInfo(),
                         ),
                       ),
+                      _buildControls(),
                     ],
                   ),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 5),
+                  child: LinearProgressIndicator(
+                    value: widget.progress.clamp(0.0, 1.0),
+                    color: isDark ? AppColors.secondary : AppColors.primary,
+                    backgroundColor: AppColors.primary.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(2),
+                    minHeight: 3,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -197,7 +182,10 @@ class _MiniPlayerState extends State<MiniPlayer>
 
   Widget _buildSwipeBackground(IconData icon, Alignment alignment) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
       decoration: BoxDecoration(
         color: AppColors.primary.withOpacity(0.15),
         borderRadius: AppRadius.mediumBorder,
@@ -296,10 +284,6 @@ class _MiniPlayerState extends State<MiniPlayer>
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (widget.song?.isPremium == true) ...[
-              const SizedBox(width: 6),
-              const PremiumBadge(fontSize: 8),
-            ],
           ],
         ),
         const SizedBox(height: 2),
@@ -323,7 +307,9 @@ class _MiniPlayerState extends State<MiniPlayer>
                 widget.artist,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontSize: 11,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                  color: isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -343,6 +329,7 @@ class _MiniPlayerState extends State<MiniPlayer>
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
+          tooltip: LanguageService().text('Bài trước', 'Previous track'),
           icon: Icon(
             Icons.skip_previous_rounded,
             color: isDark ? Colors.white : AppColors.lightTextPrimary,
@@ -353,14 +340,21 @@ class _MiniPlayerState extends State<MiniPlayer>
           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
         ),
         const SizedBox(width: 4),
-        RivePlayPauseButton(
-          isPlaying: widget.isPlaying,
-          onTap: widget.onPlayPause,
-          size: 38,
-          iconSize: 22,
+        Semantics(
+          button: true,
+          label: widget.isPlaying
+              ? LanguageService().text('Tạm dừng', 'Pause')
+              : LanguageService().text('Phát', 'Play'),
+          child: RivePlayPauseButton(
+            isPlaying: widget.isPlaying,
+            onTap: widget.onPlayPause,
+            size: 40,
+            iconSize: 24,
+          ),
         ),
         const SizedBox(width: 4),
         IconButton(
+          tooltip: LanguageService().text('Bài sau', 'Next track'),
           icon: Icon(
             Icons.skip_next_rounded,
             color: isDark ? Colors.white : AppColors.lightTextPrimary,

@@ -4,12 +4,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/language_service.dart';
 import '../../widgets/voice_search_sheet.dart';
+import '../../widgets/collection_tile.dart';
 import '../../../data/services/song_api_service.dart';
 import '../../../data/services/topic_api_service.dart';
 import '../../../data/models/song_model.dart';
 import '../../../data/models/topic_model.dart';
 import '../../widgets/song_options_menu.dart';
 import '../artist/artist_screen.dart';
+
+enum _ResultType { all, songs, artists }
 
 class SearchScreen extends StatefulWidget {
   final Function(Song)? onSongTap;
@@ -37,6 +40,8 @@ class _SearchScreenState extends State<SearchScreen> {
   String? _topicsErrorMessage;
   String? _topicSongsErrorMessage;
   Timer? _debounceTimer;
+  int _searchVersion = 0;
+  _ResultType _filter = _ResultType.all;
   bool _hasSearched = false;
   bool _isSearchFocused = false;
   Topic? _selectedTopic;
@@ -61,6 +66,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Future<void> _toggleVoiceSearch() async {
     _searchFocusNode.unfocus();
     final query = await VoiceSearchSheet.show(context);
+    if (!mounted) return;
     if (query != null && query.trim().isNotEmpty) {
       final cleanQuery = query.trim();
       _searchController.value = TextEditingValue(
@@ -95,11 +101,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
     try {
       final topics = await TopicApiService.fetchTopics();
+      if (!mounted) return;
       setState(() {
         _topics = topics;
         _isLoadingTopics = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _topicsErrorMessage = e.toString();
         _isLoadingTopics = false;
@@ -121,11 +129,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
     try {
       final songs = await TopicApiService.fetchSongsByTopic(topic.id);
+      if (!mounted || _selectedTopic?.id != topic.id) return;
       setState(() {
         _topicSongs = songs;
         _isLoadingTopicSongs = false;
       });
     } catch (e) {
+      if (!mounted || _selectedTopic?.id != topic.id) return;
       setState(() {
         _topicSongsErrorMessage = e.toString();
         _isLoadingTopicSongs = false;
@@ -142,6 +152,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _loadSearchHistory() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _searchHistory = prefs.getStringList('search_history') ?? [];
     });
@@ -157,7 +168,7 @@ class _SearchScreenState extends State<SearchScreen> {
       _searchHistory = _searchHistory.sublist(0, 10);
     }
     await prefs.setStringList('search_history', _searchHistory);
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Future<void> _removeFromHistory(String query) async {
@@ -177,6 +188,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _onSearch(String query) {
     _debounceTimer?.cancel();
+    _searchVersion++;
 
     if (query.trim().isEmpty) {
       setState(() {
@@ -193,7 +205,9 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _performSearch(String query) async {
+    _debounceTimer?.cancel();
     if (query.trim().isEmpty) return;
+    final version = ++_searchVersion;
 
     setState(() {
       _isLoading = true;
@@ -204,15 +218,21 @@ class _SearchScreenState extends State<SearchScreen> {
 
     try {
       final result = await SongApiService.searchAll(query: query);
+      if (!mounted || version != _searchVersion) return;
       setState(() {
+        _filter = _ResultType.all;
         _searchResults = result.songs;
         _artistResults = result.artists;
         _isLoading = false;
       });
       _saveToHistory(query);
     } catch (e) {
+      if (!mounted || version != _searchVersion) return;
       setState(() {
-        _errorMessage = LanguageService().text('Tìm kiếm thất bại', 'Search failed');
+        _errorMessage = LanguageService().text(
+          'Tìm kiếm thất bại',
+          'Search failed',
+        );
         _isLoading = false;
       });
     }
@@ -224,13 +244,9 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<bool> _onWillPop() async {
-    if (_hasSearched) {
-      setState(() {
-        _hasSearched = false;
-        _searchResults = [];
-        _artistResults = [];
-        _searchController.clear();
-      });
+    if (_hasSearched || _searchController.text.isNotEmpty) {
+      _searchController.clear();
+      _onSearch('');
       return false;
     }
 
@@ -284,7 +300,10 @@ class _SearchScreenState extends State<SearchScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -292,6 +311,7 @@ class _SearchScreenState extends State<SearchScreen> {
               child: TextField(
                 controller: _searchController,
                 focusNode: _searchFocusNode,
+                textInputAction: TextInputAction.search,
                 onChanged: _onSearch,
                 onSubmitted: _performSearch,
                 style: TextStyle(
@@ -299,13 +319,20 @@ class _SearchScreenState extends State<SearchScreen> {
                   fontSize: 15,
                 ),
                 decoration: InputDecoration(
-                  hintText: LanguageService().text('Tìm bài hát, nghệ sĩ...', 'Search songs, artists...'),
+                  hintText: LanguageService().text(
+                    'Tìm bài hát, nghệ sĩ...',
+                    'Search songs, artists...',
+                  ),
                   hintStyle: TextStyle(
-                    color: isDark ? AppColors.darkTextSecondary.withOpacity(0.6) : AppColors.lightTextSecondary.withOpacity(0.6),
+                    color: isDark
+                        ? AppColors.darkTextSecondary.withOpacity(0.6)
+                        : AppColors.lightTextSecondary.withOpacity(0.6),
                   ),
                   prefixIcon: Icon(
                     Icons.search_rounded,
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                    color: isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary,
                   ),
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -313,19 +340,19 @@ class _SearchScreenState extends State<SearchScreen> {
                       ValueListenableBuilder<TextEditingValue>(
                         valueListenable: _searchController,
                         builder: (context, value, _) {
-                          if (value.text.isEmpty) return const SizedBox.shrink();
+                          if (value.text.isEmpty) {
+                            return const SizedBox.shrink();
+                          }
                           return IconButton(
                             icon: Icon(
                               Icons.clear_rounded,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                              color: isDark
+                                  ? AppColors.darkTextSecondary
+                                  : AppColors.lightTextSecondary,
                             ),
                             onPressed: () {
                               _searchController.clear();
-                              setState(() {
-                                _hasSearched = false;
-                                _searchResults = [];
-                                _artistResults = [];
-                              });
+                              _onSearch('');
                             },
                           );
                         },
@@ -335,7 +362,10 @@ class _SearchScreenState extends State<SearchScreen> {
                           Icons.mic_rounded,
                           color: AppColors.primary,
                         ),
-                        tooltip: LanguageService().text('Tìm bằng giọng nói', 'Voice search'),
+                        tooltip: LanguageService().text(
+                          'Tìm bằng giọng nói',
+                          'Voice search',
+                        ),
                         onPressed: _toggleVoiceSearch,
                       ),
                       const SizedBox(width: AppSpacing.xxs),
@@ -345,11 +375,15 @@ class _SearchScreenState extends State<SearchScreen> {
                   fillColor: isDark
                       ? Colors.white.withOpacity(0.04)
                       : Colors.black.withOpacity(0.02),
-                  contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.sm,
+                  ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(30),
                     borderSide: BorderSide(
-                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                      color: isDark
+                          ? AppColors.darkBorder
+                          : AppColors.lightBorder,
                     ),
                   ),
                   focusedBorder: OutlineInputBorder(
@@ -369,12 +403,8 @@ class _SearchScreenState extends State<SearchScreen> {
               onPressed: () {
                 _searchFocusNode.unfocus();
                 _searchController.clear();
-                setState(() {
-                  _hasSearched = false;
-                  _searchResults = [];
-                  _artistResults = [];
-                  _isSearchFocused = false;
-                });
+                _onSearch('');
+                setState(() => _isSearchFocused = false);
               },
               child: Text(
                 LanguageService().text('Hủy', 'Cancel'),
@@ -409,7 +439,6 @@ class _SearchScreenState extends State<SearchScreen> {
     final theme = Theme.of(context);
 
     if (_isLoadingTopics) {
-
       return Center(
         child: CircularProgressIndicator(color: theme.colorScheme.primary),
       );
@@ -422,11 +451,20 @@ class _SearchScreenState extends State<SearchScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.wifi_off_rounded, size: 56, color: theme.disabledColor),
+              Icon(
+                Icons.wifi_off_rounded,
+                size: 56,
+                color: theme.disabledColor,
+              ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                LanguageService().text('Không tải được danh mục', 'Could not load categories'),
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                LanguageService().text(
+                  'Không tải được danh mục',
+                  'Could not load categories',
+                ),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
@@ -440,7 +478,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.smallBorder),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadius.smallBorder,
+                  ),
                 ),
                 child: Text(LanguageService().text('Thử lại', 'Retry')),
               ),
@@ -458,7 +498,10 @@ class _SearchScreenState extends State<SearchScreen> {
             const Icon(Icons.category_outlined, size: 56, color: Colors.grey),
             const SizedBox(height: AppSpacing.md),
             Text(
-              LanguageService().text('Chưa có chủ đề nào', 'No topics available yet'),
+              LanguageService().text(
+                'Chưa có chủ đề nào',
+                'No topics available yet',
+              ),
               style: const TextStyle(color: Colors.grey, fontSize: 15),
             ),
           ],
@@ -470,9 +513,12 @@ class _SearchScreenState extends State<SearchScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
           child: Text(
-            LanguageService().text('Vibes & Thể loại', 'Vibes & Genres'),
+            LanguageService().text('Khám phá thể loại', 'Explore genres'),
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
             ),
@@ -481,69 +527,35 @@ class _SearchScreenState extends State<SearchScreen> {
         Expanded(
           child: GridView.builder(
             padding: const EdgeInsets.all(AppSpacing.md),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: AppSpacing.md,
-              mainAxisSpacing: AppSpacing.md,
-              childAspectRatio: 1.6,
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 228,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              mainAxisExtent: 84 + MediaQuery.textScalerOf(context).scale(32),
             ),
             itemCount: _topics.length,
             itemBuilder: (context, index) {
               final topic = _topics[index];
-              return _buildTopicCard(topic);
+              const styles = [
+                (Color(0xff7865eb), Icons.graphic_eq_rounded),
+                (Color(0xff14837e), Icons.headphones_rounded),
+                (Color(0xffc54b75), Icons.album_rounded),
+                (Color(0xff416bd2), Icons.piano_rounded),
+                (Color(0xffc96b39), Icons.mic_rounded),
+                (Color(0xff9054ba), Icons.music_note_rounded),
+              ];
+              final (color, icon) = styles[index % styles.length];
+              return CollectionTile(
+                title: topic.name,
+                imageUrl: topic.avatar,
+                icon: icon,
+                color: color,
+                onTap: () => _loadSongsByTopic(topic),
+              );
             },
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildTopicCard(Topic topic) {
-    return GestureDetector(
-      onTap: () => _loadSongsByTopic(topic),
-      child: ClipRRect(
-        borderRadius: AppRadius.mediumBorder,
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.primary.withOpacity(0.1),
-            borderRadius: AppRadius.mediumBorder,
-            image: topic.avatar.isNotEmpty
-                ? DecorationImage(
-                    image: NetworkImage(topic.avatar),
-                    fit: BoxFit.cover,
-                  )
-                : null,
-          ),
-          child: Stack(
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withOpacity(0.15),
-                      Colors.black.withOpacity(0.70),
-                    ],
-                  ),
-                ),
-              ),
-              Positioned(
-                left: AppSpacing.sm,
-                bottom: AppSpacing.sm,
-                child: Text(
-                  topic.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -564,7 +576,11 @@ class _SearchScreenState extends State<SearchScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline_rounded, size: 56, color: Colors.grey),
+              const Icon(
+                Icons.error_outline_rounded,
+                size: 56,
+                color: Colors.grey,
+              ),
               const SizedBox(height: AppSpacing.md),
               Text(
                 _topicSongsErrorMessage!,
@@ -576,7 +592,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 onPressed: _selectedTopic == null
                     ? null
                     : () => _loadSongsByTopic(_selectedTopic!),
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                ),
                 child: Text(LanguageService().text('Thử lại', 'Retry')),
               ),
             ],
@@ -608,7 +626,10 @@ class _SearchScreenState extends State<SearchScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
           child: Row(
             children: [
               IconButton(
@@ -622,7 +643,9 @@ class _SearchScreenState extends State<SearchScreen> {
               const SizedBox(width: AppSpacing.xs),
               Text(
                 _selectedTopic?.name ?? '',
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -653,13 +676,20 @@ class _SearchScreenState extends State<SearchScreen> {
             Icon(
               Icons.search_rounded,
               size: 64,
-              color: isDark ? AppColors.darkTextSecondary.withOpacity(0.5) : AppColors.lightTextSecondary.withOpacity(0.5),
+              color: isDark
+                  ? AppColors.darkTextSecondary.withOpacity(0.5)
+                  : AppColors.lightTextSecondary.withOpacity(0.5),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              LanguageService().text('Tìm kiếm bài hát, nghệ sĩ yêu thích', 'Search for your favorite songs and artists'),
+              LanguageService().text(
+                'Tìm kiếm bài hát, nghệ sĩ yêu thích',
+                'Search for your favorite songs and artists',
+              ),
               style: TextStyle(
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
                 fontSize: 15,
               ),
             ),
@@ -672,19 +702,26 @@ class _SearchScreenState extends State<SearchScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 LanguageService().text('Tìm kiếm gần đây', 'Recent Searches'),
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               TextButton(
                 onPressed: _clearHistory,
                 child: Text(
                   LanguageService().text('Xóa tất cả', 'Clear all'),
-                  style: TextStyle(color: isDark ? AppColors.secondary : AppColors.primary),
+                  style: TextStyle(
+                    color: isDark ? AppColors.secondary : AppColors.primary,
+                  ),
                 ),
               ),
             ],
@@ -698,16 +735,22 @@ class _SearchScreenState extends State<SearchScreen> {
               return ListTile(
                 leading: Icon(
                   Icons.history_rounded,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                  color: isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary,
                 ),
                 title: Text(
                   query,
-                  style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary),
+                  style: TextStyle(
+                    color: isDark ? Colors.white : AppColors.lightTextPrimary,
+                  ),
                 ),
                 trailing: IconButton(
                   icon: Icon(
                     Icons.close_rounded,
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                    color: isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary,
                     size: 18,
                   ),
                   onPressed: () => _removeFromHistory(query),
@@ -738,12 +781,18 @@ class _SearchScreenState extends State<SearchScreen> {
           children: [
             Text(
               _errorMessage!,
-              style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+              style: TextStyle(
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             ElevatedButton(
               onPressed: () => _performSearch(_searchController.text),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+              ),
               child: Text(LanguageService().text('Thử lại', 'Retry')),
             ),
           ],
@@ -755,31 +804,73 @@ class _SearchScreenState extends State<SearchScreen> {
       return Center(
         child: Text(
           LanguageService().text('Không tìm thấy kết quả', 'No results found'),
-          style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+          style: TextStyle(
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.lightTextSecondary,
+          ),
         ),
       );
     }
 
+    final l = LanguageService();
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        if (_artistResults.isNotEmpty) ...[
+        if (_artistResults.isNotEmpty && _searchResults.isNotEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              spacing: 8,
+              children: [
+                for (final (type, label) in [
+                  (_ResultType.all, l.text('Tất cả', 'All')),
+                  (_ResultType.songs, l.text('Bài hát', 'Songs')),
+                  (_ResultType.artists, l.text('Nghệ sĩ', 'Artists')),
+                ])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: type == _filter,
+                    showCheckmark: false,
+                    shape: const StadiumBorder(),
+                    onSelected: (_) => setState(() => _filter = type),
+                  ),
+              ],
+            ),
+          ),
+        if (_artistResults.isNotEmpty && _filter != _ResultType.songs) ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.xs,
+            ),
             child: Text(
               LanguageService().text('Nghệ sĩ', 'Artists'),
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           ..._artistResults.map(_buildArtistTile),
           const SizedBox(height: AppSpacing.xs),
         ],
-        if (_searchResults.isNotEmpty) ...[
+        if (_searchResults.isNotEmpty && _filter != _ResultType.artists) ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.xs,
+            ),
             child: Text(
               LanguageService().text('Bài hát', 'Songs'),
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           ..._searchResults.map(_buildSongTile),
@@ -803,9 +894,14 @@ class _SearchScreenState extends State<SearchScreen> {
       leading: CircleAvatar(
         radius: 22,
         backgroundColor: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        backgroundImage: artist.avatar.isNotEmpty ? NetworkImage(artist.avatar) : null,
+        backgroundImage: artist.avatar.isNotEmpty
+            ? NetworkImage(artist.avatar)
+            : null,
         child: artist.avatar.isEmpty
-            ? Icon(Icons.person_rounded, color: isDark ? Colors.white70 : Colors.black45)
+            ? Icon(
+                Icons.person_rounded,
+                color: isDark ? Colors.white70 : Colors.black45,
+              )
             : null,
       ),
       title: Text(
@@ -821,13 +917,17 @@ class _SearchScreenState extends State<SearchScreen> {
       subtitle: Text(
         LanguageService().text('Nghệ sĩ', 'Artist'),
         style: TextStyle(
-          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+          color: isDark
+              ? AppColors.darkTextSecondary
+              : AppColors.lightTextSecondary,
           fontSize: 12,
         ),
       ),
       trailing: Icon(
         Icons.chevron_right_rounded,
-        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+        color: isDark
+            ? AppColors.darkTextSecondary
+            : AppColors.lightTextSecondary,
       ),
     );
   }
@@ -839,7 +939,10 @@ class _SearchScreenState extends State<SearchScreen> {
     return InkWell(
       onTap: () => widget.onSongTap?.call(song),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
         child: Row(
           children: [
             ClipRRect(
@@ -853,7 +956,9 @@ class _SearchScreenState extends State<SearchScreen> {
                   width: 52,
                   height: 52,
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : AppColors.lightBorder,
                     borderRadius: BorderRadius.circular(AppRadius.small),
                   ),
                   child: Icon(
@@ -885,7 +990,9 @@ class _SearchScreenState extends State<SearchScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                      color: isDark
+                          ? AppColors.darkTextSecondary
+                          : AppColors.lightTextSecondary,
                       fontSize: 12,
                     ),
                   ),
@@ -894,14 +1001,18 @@ class _SearchScreenState extends State<SearchScreen> {
                     children: [
                       Icon(
                         Icons.play_arrow_rounded,
-                        color: isDark ? AppColors.darkTextSecondary.withOpacity(0.7) : AppColors.lightTextSecondary.withOpacity(0.7),
+                        color: isDark
+                            ? AppColors.darkTextSecondary.withOpacity(0.7)
+                            : AppColors.lightTextSecondary.withOpacity(0.7),
                         size: 14,
                       ),
                       const SizedBox(width: 2),
                       Text(
                         '${song.playCount}',
                         style: TextStyle(
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                          color: isDark
+                              ? AppColors.darkTextSecondary
+                              : AppColors.lightTextSecondary,
                           fontSize: 11,
                         ),
                       ),
@@ -909,7 +1020,9 @@ class _SearchScreenState extends State<SearchScreen> {
                       Text(
                         '·',
                         style: TextStyle(
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                          color: isDark
+                              ? AppColors.darkTextSecondary
+                              : AppColors.lightTextSecondary,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -917,7 +1030,9 @@ class _SearchScreenState extends State<SearchScreen> {
                       Text(
                         _formatDuration(song.duration),
                         style: TextStyle(
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                          color: isDark
+                              ? AppColors.darkTextSecondary
+                              : AppColors.lightTextSecondary,
                           fontSize: 11,
                         ),
                       ),
@@ -929,7 +1044,9 @@ class _SearchScreenState extends State<SearchScreen> {
             IconButton(
               icon: Icon(
                 Icons.more_vert_rounded,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                color: isDark
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary,
                 size: 20,
               ),
               onPressed: () {

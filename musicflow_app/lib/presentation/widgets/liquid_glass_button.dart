@@ -22,7 +22,8 @@ class LiquidGlassFollowButton extends StatefulWidget {
   });
 
   @override
-  State<LiquidGlassFollowButton> createState() => _LiquidGlassFollowButtonState();
+  State<LiquidGlassFollowButton> createState() =>
+      _LiquidGlassFollowButtonState();
 }
 
 class _LiquidGlassFollowButtonState extends State<LiquidGlassFollowButton>
@@ -148,7 +149,8 @@ class _LiquidGlassFollowButtonState extends State<LiquidGlassFollowButton>
                 builder: (context, child) {
                   return Transform.translate(
                     offset: Offset(
-                      (_sheenController.value * 2 - 1) * (widget.expandedWidth + 40),
+                      (_sheenController.value * 2 - 1) *
+                          (widget.expandedWidth + 40),
                       0,
                     ),
                     child: Transform.rotate(
@@ -173,75 +175,96 @@ class _LiquidGlassFollowButtonState extends State<LiquidGlassFollowButton>
 
               // Content switcher: Spinner (water drop) vs Success Check vs Idle text
               Center(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  child: widget.isLoading
-                      ? SizedBox(
-                          key: const ValueKey('spinner'),
-                          width: 18,
-                          height: 18,
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        )
-                      : _showSuccessCheck
-                          ? Row(
-                              key: const ValueKey('success'),
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 20,
-                                  height: 20,
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Color(0xFF10B981),
-                                  ),
-                                  child: const Icon(
-                                    Icons.check_rounded,
-                                    size: 13,
-                                    color: Colors.white,
-                                  ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    child: widget.isLoading
+                        ? SizedBox(
+                            key: const ValueKey('spinner'),
+                            width: 18,
+                            height: 18,
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
+                            ),
+                          )
+                        : _showSuccessCheck
+                        ? Row(
+                            key: const ValueKey('success'),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 20,
+                                height: 20,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(0xFF10B981),
                                 ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  widget.isFollowing
-                                      ? LanguageService().text('Đã quan tâm', 'Followed')
-                                      : LanguageService().text('Đã bỏ quan tâm', 'Unfollowed'),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Row(
-                              key: ValueKey(widget.isFollowing ? 'following' : 'idle'),
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  widget.isFollowing
-                                      ? Icons.check_rounded
-                                      : Icons.add_rounded,
-                                  size: 15,
+                                child: const Icon(
+                                  Icons.check_rounded,
+                                  size: 13,
                                   color: Colors.white,
                                 ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  widget.isFollowing
-                                      ? (widget.followingText ?? LanguageService().text('Đang theo dõi', 'Following'))
-                                      : (widget.followText ?? LanguageService().text('Quan tâm', 'Follow')),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.2,
-                                  ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                widget.isFollowing
+                                    ? LanguageService().text(
+                                        'Đã quan tâm',
+                                        'Followed',
+                                      )
+                                    : LanguageService().text(
+                                        'Đã bỏ quan tâm',
+                                        'Unfollowed',
+                                      ),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.2,
                                 ),
-                              ],
+                              ),
+                            ],
+                          )
+                        : Row(
+                            key: ValueKey(
+                              widget.isFollowing ? 'following' : 'idle',
                             ),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                widget.isFollowing
+                                    ? Icons.check_rounded
+                                    : Icons.add_rounded,
+                                size: 15,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                widget.isFollowing
+                                    ? (widget.followingText ??
+                                          LanguageService().text(
+                                            'Đang theo dõi',
+                                            'Following',
+                                          ))
+                                    : (widget.followText ??
+                                          LanguageService().text(
+                                            'Quan tâm',
+                                            'Follow',
+                                          )),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
                 ),
               ),
             ],

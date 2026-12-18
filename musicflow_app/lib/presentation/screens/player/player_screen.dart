@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:musicflow_app/core/theme/app_theme.dart';
@@ -21,7 +21,7 @@ import 'package:musicflow_app/presentation/widgets/song_comments_sheet.dart';
 import 'package:musicflow_app/presentation/widgets/synced_lyrics_view.dart';
 import 'package:musicflow_app/presentation/widgets/song_share_sheet.dart';
 import 'package:musicflow_app/presentation/widgets/rive/rive_play_pause_button.dart';
-import 'package:musicflow_app/presentation/widgets/rive/rive_audio_visualizer.dart';
+import 'player_components.dart';
 import 'package:musicflow_app/presentation/widgets/rive/rive_playback_controls.dart';
 import 'package:musicflow_app/presentation/widgets/ad_interruption_overlay.dart';
 import 'package:musicflow_app/core/utils/app_toast.dart';
@@ -63,6 +63,16 @@ class _PlayerScreenState extends State<PlayerScreen>
   int _currentPage = 0; // 0 = Player, 1 = Lyrics, 2 = Queue
 
   late Song _currentSong;
+  Color _accent = defaultPlayerAccent;
+
+  Future<void> _loadAlbumColor() async {
+    final url = _currentSong.imageUrl.trim();
+    final color = await albumAccent(url.isEmpty ? null : NetworkImage(url));
+    if (mounted && _currentSong.imageUrl.trim() == url && color != _accent) {
+      setState(() => _accent = color);
+    }
+  }
+
   late int _currentIndex;
   final bool _isChangingSong = false; // Debounce
   bool _isFavorite = false;
@@ -113,7 +123,10 @@ class _PlayerScreenState extends State<PlayerScreen>
   Future<void> _setLyricsMode(bool isKaraoke) async {
     setState(() => _isKaraokeLyricsMode = isKaraoke);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('musicflow_lyrics_mode', isKaraoke ? 'karaoke' : 'line');
+    await prefs.setString(
+      'musicflow_lyrics_mode',
+      isKaraoke ? 'karaoke' : 'line',
+    );
   }
 
   @override
@@ -122,6 +135,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     _loadLyricsModePreference();
     _currentSong = widget.song;
     _currentIndex = widget.currentIndex;
+    _loadAlbumColor();
 
     _discRotationController = AnimationController(
       vsync: this,
@@ -145,7 +159,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     _loadLyricsForCurrentSong();
 
     _globalAudioState.addListener(_onGlobalAudioStateChanged);
-    _globalAudioState.premiumRequiredModalNotifier.addListener(_onPremiumModalTriggered);
+    _globalAudioState.premiumRequiredModalNotifier.addListener(
+      _onPremiumModalTriggered,
+    );
 
     if (widget.initialShowComments) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -170,6 +186,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     final globalIndex = _globalAudioState.currentIndex;
 
     if (globalSong != null &&
+        globalSong.id == _currentSong.id &&
+        globalIndex != _currentIndex) {
+      setState(() => _currentIndex = globalIndex);
+      if (_currentPage == 2) _scrollToCurrentSongInQueue();
+    }
+    if (globalSong != null &&
         globalSong.id != _currentSong.id &&
         !_isChangingSong) {
       setState(() {
@@ -179,6 +201,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         _duration = globalSong.durationAsDuration ?? Duration.zero;
       });
 
+      _loadAlbumColor();
       _discRotationController.value = 0.0;
       if (_isPlaying) {
         _resumeDiscRotation();
@@ -216,7 +239,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (!result.success) {
       setState(() {
         _isLyricsLoading = false;
-        _lyricsError = result.message ??
+        _lyricsError =
+            result.message ??
             LanguageService().text(
               'Không thể tải lyrics',
               'Could not load lyrics',
@@ -342,19 +366,23 @@ class _PlayerScreenState extends State<PlayerScreen>
     return timed;
   }
 
-  void _scrollToCurrentSongInQueue({bool animate = true}) {
-    Future.delayed(const Duration(milliseconds: 100), () {
-      if (!mounted || !_queueScrollController.hasClients) return;
+  int get _queueIndex {
+    final songs = _activePlaylist;
+    if (_currentIndex >= 0 &&
+        _currentIndex < songs.length &&
+        songs[_currentIndex].id == _currentSong.id) {
+      return _currentIndex;
+    }
+    return songs.indexWhere((s) => s.id == _currentSong.id);
+  }
 
-      int activeIndex = _currentIndex;
-      if (activeIndex < 0 ||
-          activeIndex >= _activePlaylist.length ||
-          _activePlaylist[activeIndex].id != _currentSong.id) {
-        activeIndex = _activePlaylist.indexWhere((s) => s.id == _currentSong.id);
-      }
+  void _scrollToCurrentSongInQueue({bool animate = true}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_queueScrollController.hasClients) return;
+      final activeIndex = _queueIndex;
       if (activeIndex < 0) return;
 
-      const double itemHeight = 68.0;
+      const itemHeight = PlayerQueue.rowHeight;
       final viewportHeight = _queueScrollController.position.viewportDimension;
       final targetOffset =
           (activeIndex * itemHeight) - (viewportHeight / 2) + (itemHeight / 2);
@@ -379,7 +407,9 @@ class _PlayerScreenState extends State<PlayerScreen>
   @override
   void dispose() {
     _globalAudioState.removeListener(_onGlobalAudioStateChanged);
-    _globalAudioState.premiumRequiredModalNotifier.removeListener(_onPremiumModalTriggered);
+    _globalAudioState.premiumRequiredModalNotifier.removeListener(
+      _onPremiumModalTriggered,
+    );
     _pageController.dispose();
     _queueScrollController.dispose();
     _discRotationController.dispose();
@@ -494,7 +524,10 @@ class _PlayerScreenState extends State<PlayerScreen>
         );
       } else {
         final msg = result.message;
-        if (msg.contains('dung lượng') || msg.contains('hết') || msg.contains('gói') || msg.contains('403')) {
+        if (msg.contains('dung lượng') ||
+            msg.contains('hết') ||
+            msg.contains('gói') ||
+            msg.contains('403')) {
           _showDownloadQuotaModal(
             customMessage: msg.isNotEmpty
                 ? msg
@@ -517,7 +550,9 @@ class _PlayerScreenState extends State<PlayerScreen>
     } catch (e) {
       if (mounted) {
         final errStr = e.toString();
-        if (errStr.contains('dung lượng') || errStr.contains('hết') || errStr.contains('gói')) {
+        if (errStr.contains('dung lượng') ||
+            errStr.contains('hết') ||
+            errStr.contains('gói')) {
           _showDownloadQuotaModal(
             customMessage: LanguageService().text(
               'Bạn đã sử dụng hết dung lượng tải nhạc offline. Nâng cấp gói để có thêm dung lượng.',
@@ -526,10 +561,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           );
         } else {
           _showActionMessage(
-            LanguageService().text(
-              'Lỗi tải xuống: $e',
-              'Download error: $e',
-            ),
+            LanguageService().text('Lỗi tải xuống: $e', 'Download error: $e'),
           );
         }
       }
@@ -644,41 +676,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       backgroundColor: Colors.black,
       body: Stack(
         children: [
-          // 1. Full-screen smooth blurred cover art of the song (true song image backdrop)
-          Positioned.fill(
-            child: _currentSong.imageUrl.isNotEmpty
-                ? Transform.scale(
-                    scale: 1.15,
-                    child: Image.network(
-                      _currentSong.imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                          Container(color: AppColors.darkBackground),
-                    ),
-                  )
-                : Container(color: AppColors.darkBackground),
-          ),
-          Positioned.fill(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 55.0, sigmaY: 55.0),
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withOpacity(0.38),
-                      Colors.black.withOpacity(0.55),
-                      Colors.black.withOpacity(0.85),
-                    ],
-                    stops: const [0.0, 0.45, 1.0],
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // 2. Main Foreground UI
+          Positioned.fill(child: PlayerBackdrop(accent: _accent)),
           SafeArea(
             child: Column(
               children: [
@@ -721,260 +719,60 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
-  Widget _buildPageIndicator() {
-    final queueLabel = LanguageService().text('Danh sách chờ', 'Queue');
-    final labels = <String>[
-      LanguageService().text('Đang phát', 'Now Playing'),
-      LanguageService().text('Lời bài hát', 'Lyrics'),
-      if (_activePlaylist.isNotEmpty) queueLabel,
-    ];
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Colors.white.withOpacity(0.12)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(labels.length, (index) {
-              final isActive = _currentPage == index;
-              return GestureDetector(
-                onTap: () {
-                  _pageController.animateToPage(
-                    index,
-                    duration: AppDurations.cardSlide,
-                    curve: Curves.easeInOut,
-                  );
-                  if (labels[index] == queueLabel) {
-                    _scrollToCurrentSongInQueue();
-                  }
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: isActive
-                        ? const LinearGradient(
-                            colors: [
-                              Color(0xFF6C63FF),
-                              Color(0xFF8B82FF),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          )
-                        : null,
-                    color: isActive ? null : Colors.transparent,
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: isActive
-                        ? [
-                            BoxShadow(
-                              color: const Color(0xFF6C63FF).withOpacity(0.4),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Text(
-                    labels[index],
-                    style: TextStyle(
-                      color: isActive ? Colors.white : Colors.white60,
-                      fontSize: 11.5,
-                      fontWeight:
-                          isActive ? FontWeight.w700 : FontWeight.w500,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPlayerPage() {
-    return _buildAlbumArt();
-  }
+  Widget _buildPlayerPage() => _buildAlbumArt();
 
   Widget _buildLyricsSongHeader() {
-    final artist = _currentSong.artists.isNotEmpty
-        ? _currentSong.artists.join(', ')
-        : LanguageService().text('Nghệ sĩ', 'Artist');
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.12)),
-      ),
+    final l = LanguageService();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
       child: Row(
         children: [
-          // Album thumbnail
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Image.network(
-              _currentSong.imageUrl,
-              width: 40,
-              height: 40,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                width: 40,
-                height: 40,
-                color: Colors.white12,
-                child: const Icon(
-                  Icons.music_note_rounded,
-                  color: Colors.white60,
-                  size: 20,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-
-          // Title and Artist
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   _currentSong.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 2),
                 Text(
-                  artist,
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.65),
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  _currentSong.artists.join(', '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
               ],
             ),
           ),
-
-          // Mode selector (Karaoke / Từng câu) when synced, otherwise LYRICS badge
           if (_isLyricsSynced)
-            Container(
-              padding: const EdgeInsets.all(2.5),
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.35),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withOpacity(0.12)),
+            for (final (karaoke, icon, label) in [
+              (true, Icons.mic_rounded, 'Karaoke'),
+              (
+                false,
+                Icons.subject_rounded,
+                l.text('Từng câu', 'Line by line'),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  GestureDetector(
-                    onTap: () => _setLyricsMode(true),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: _isKaraokeLyricsMode
-                            ? const Color(0xFF00E5FF)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.mic_rounded,
-                            size: 12,
-                            color: _isKaraokeLyricsMode ? Colors.black : Colors.white70,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            'Karaoke',
-                            style: TextStyle(
-                              color: _isKaraokeLyricsMode ? Colors.black : Colors.white70,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => _setLyricsMode(false),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: !_isKaraokeLyricsMode
-                            ? AppColors.primary
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Text(
-                        LanguageService().text('Từng câu', 'Line'),
-                        style: TextStyle(
-                          color: !_isKaraokeLyricsMode ? Colors.white : Colors.white70,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+            ])
+              IconButton(
+                isSelected: _isKaraokeLyricsMode == karaoke,
+                tooltip: label,
+                style: IconButton.styleFrom(
+                  foregroundColor: _isKaraokeLyricsMode == karaoke
+                      ? AppColors.darkBackground
+                      : Colors.white70,
+                  backgroundColor: _isKaraokeLyricsMode == karaoke
+                      ? _accent
+                      : Colors.transparent,
+                ),
+                onPressed: () => _setLyricsMode(karaoke),
+                icon: Icon(icon),
               ),
-            )
-          else
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.secondary.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.secondary.withOpacity(0.25)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RiveAudioVisualizer(
-                    isPlaying: _isPlaying,
-                    width: 12,
-                    height: 10,
-                    barCount: 3,
-                    barWidth: 2.0,
-                    spacing: 1.5,
-                    color: AppColors.secondary,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    LanguageService().text('LỜI NHẠC', 'LYRICS'),
-                    style: const TextStyle(
-                      color: AppColors.secondary,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );
@@ -1006,6 +804,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         Expanded(
           child: SyncedLyricsView(
             lyrics: _lyricsLines,
+            accent: _accent,
             currentPosition: _position,
             isSynced: _isLyricsSynced,
             isKaraokeMode: _isKaraokeLyricsMode,
@@ -1019,219 +818,23 @@ class _PlayerScreenState extends State<PlayerScreen>
   }
 
   Widget _buildQueuePage() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.queue_music_rounded,
-                  color: AppColors.secondary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    LanguageService().text(
-                      'Danh sách phát (${_activePlaylist.length} bài)',
-                      'Queue (${_activePlaylist.length} songs)',
-                    ),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                // Autoplay indicator / switch
-                InkWell(
-                  onTap: () {
-                    setState(() {
-                      _globalAudioState.toggleAutoplay();
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _globalAudioState.isAutoplayEnabled
-                          ? AppColors.primary.withOpacity(0.2)
-                          : Colors.white.withOpacity(0.06),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: _globalAudioState.isAutoplayEnabled
-                            ? AppColors.primary.withOpacity(0.5)
-                            : Colors.white.withOpacity(0.12),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.all_inclusive_rounded,
-                          size: 14,
-                          color: _globalAudioState.isAutoplayEnabled
-                              ? AppColors.secondary
-                              : Colors.white54,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _globalAudioState.isAutoplayEnabled
-                              ? LanguageService().text('Tự phát: Bật', 'Autoplay: On')
-                              : LanguageService().text('Tự phát: Tắt', 'Autoplay: Off'),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: _globalAudioState.isAutoplayEnabled
-                                ? AppColors.secondary
-                                : Colors.white54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              controller: _queueScrollController,
-              itemExtent: 68.0,
-              itemCount: _activePlaylist.length,
-              itemBuilder: (context, index) {
-                final song = _activePlaylist[index];
-                final isCurrentSong =
-                    index == _currentIndex || song.id == _currentSong.id;
-
-                return Container(
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isCurrentSong
-                        ? AppColors.primary.withOpacity(0.15)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(AppRadius.small),
-                    border: isCurrentSong
-                        ? Border.all(color: AppColors.primary.withOpacity(0.3))
-                        : null,
-                  ),
-                  child: ListTile(
-                    dense: true,
-                    minLeadingWidth: 0,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                    leading: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 22,
-                          child: isCurrentSong
-                              ? Center(
-                                  child: RiveAudioVisualizer(
-                                    isPlaying: _isPlaying,
-                                    barCount: 3,
-                                    width: 14,
-                                    height: 14,
-                                    barWidth: 2.5,
-                                    spacing: 2.0,
-                                    color: AppColors.secondary,
-                                  ),
-                                )
-                              : Text(
-                                  '${index + 1}',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: Colors.grey[500],
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                        ),
-                        const SizedBox(width: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadius.small),
-                          child: Image.network(
-                            song.imageUrl,
-                            width: 42,
-                            height: 42,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
-                              width: 42,
-                              height: 42,
-                              color: Colors.grey[800],
-                              child: const Icon(
-                                Icons.music_note_rounded,
-                                color: Colors.white54,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    title: Text(
-                      song.title,
-                      style: TextStyle(
-                        color: isCurrentSong
-                            ? AppColors.secondary
-                            : Colors.white,
-                        fontWeight: isCurrentSong
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        fontSize: 14,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      song.artists.join(', '),
-                      style: TextStyle(
-                        color: isCurrentSong
-                            ? AppColors.secondary.withOpacity(0.7)
-                            : Colors.grey[400],
-                        fontSize: 12,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: isCurrentSong
-                        ? const Icon(
-                            Icons.volume_up_rounded,
-                            color: AppColors.secondary,
-                            size: 20,
-                          )
-                        : null,
-                    onTap: () {
-                      if (!isCurrentSong) {
-                        _globalAudioState.playAtIndex(index);
-                      }
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+    return PlayerQueue(
+      songs: _activePlaylist,
+      currentIndex: _queueIndex,
+      playing: _isPlaying,
+      accent: _accent,
+      autoplay: _globalAudioState.isAutoplayEnabled,
+      toggleAutoplay: () => setState(() {
+        _globalAudioState.toggleAutoplay();
+      }),
+      onSelect: _globalAudioState.playAtIndex,
+      controller: _queueScrollController,
     );
   }
 
   Widget _buildAppBar() {
     return Padding(
-      padding: const EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 12,
-        bottom: 6,
-      ),
+      padding: const EdgeInsets.only(left: 16, right: 16, top: 12, bottom: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -1241,7 +844,27 @@ class _PlayerScreenState extends State<PlayerScreen>
             onPressed: () => Navigator.pop(context),
             tooltip: LanguageService().text('Thu nhỏ', 'Minimize'),
           ),
-          _buildPageIndicator(),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: PlayerTabs(
+                page: _currentPage,
+                hasQueue: _activePlaylist.isNotEmpty,
+                accent: _accent,
+                onTap: (index) {
+                  if (MediaQuery.disableAnimationsOf(context)) {
+                    _pageController.jumpToPage(index);
+                  } else {
+                    _pageController.animateToPage(
+                      index,
+                      duration: AppDurations.cardSlide,
+                      curve: Curves.easeOutCubic,
+                    );
+                  }
+                },
+              ),
+            ),
+          ),
           _buildAppbarIconButton(
             icon: Icons.more_horiz_rounded,
             iconSize: 22,
@@ -1280,40 +903,45 @@ class _PlayerScreenState extends State<PlayerScreen>
     return Center(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final discSize = (constraints.maxWidth * 0.72).clamp(220.0, 310.0);
-
+          final discSize = math.min(
+            370.0,
+            math.min(constraints.maxWidth * .84, constraints.maxHeight * .92),
+          );
+          final url = _currentSong.imageUrl.trim();
           return Hero(
             tag: 'album_art',
-            child: AnimatedBuilder(
-              animation: _discRotationController,
-              builder: (context, child) {
-                return Transform.rotate(
-                  angle: _discRotationController.value * 2 * 3.14159,
-                  child: child,
-                );
-              },
-              child: Container(
-                width: discSize,
-                height: discSize,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withOpacity(0.25),
-                      blurRadius: 32,
-                      spreadRadius: 8,
+            child: Container(
+              width: discSize,
+              height: discSize,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: _accent.withValues(alpha: .18),
+                    blurRadius: 34,
+                  ),
+                ],
+              ),
+              child: ClipOval(
+                child: RotationTransition(
+                  turns: MediaQuery.disableAnimationsOf(context)
+                      ? const AlwaysStoppedAnimation(0.0)
+                      : _discRotationController,
+                  child: RepaintBoundary(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 320),
+                      child: url.isEmpty
+                          ? _buildDefaultArt()
+                          : Image.network(
+                              url,
+                              key: ValueKey(url),
+                              width: discSize,
+                              height: discSize,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => _buildDefaultArt(),
+                            ),
                     ),
-                  ],
-                ),
-                child: ClipOval(
-                  child: _currentSong.imageUrl.isNotEmpty
-                      ? Image.network(
-                          _currentSong.imageUrl,
-                          fit: BoxFit.cover,
-                          filterQuality: FilterQuality.high,
-                          errorBuilder: (_, __, ___) => _buildDefaultArt(),
-                        )
-                      : _buildDefaultArt(),
+                  ),
                 ),
               ),
             ),
@@ -1345,7 +973,8 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Widget _buildSongInfo() {
     final user = AuthService.currentUserNotifier.value;
-    final isHQUnlocked = user != null &&
+    final isHQUnlocked =
+        user != null &&
         user.hasActivePremium &&
         (user.planBadge == 'PLUS' || user.planBadge == 'PREMIUM');
 
@@ -1390,17 +1019,13 @@ class _PlayerScreenState extends State<PlayerScreen>
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.verified_rounded,
-                  size: 14,
-                  color: Color(0xFF00E5FF),
-                ),
+                Icon(Icons.person_rounded, size: 14, color: _accent),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
                     _currentSong.artists.join(', '),
                     style: TextStyle(
-                      color: const Color(0xFF80DEEA).withOpacity(0.95),
+                      color: _accent,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.1,
@@ -1422,7 +1047,10 @@ class _PlayerScreenState extends State<PlayerScreen>
               },
               child: Container(
                 margin: const EdgeInsets.only(top: 10, bottom: 2),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
@@ -1436,8 +1064,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                     ),
                   ],
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Wrap(
+                  alignment: WrapAlignment.center,
                   children: [
                     Text(
                       LanguageService().text(
@@ -1545,138 +1173,148 @@ class _PlayerScreenState extends State<PlayerScreen>
       builder: (modalContext) {
         final isDark = Theme.of(modalContext).brightness == Brightness.dark;
         return Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1B233D) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white24 : Colors.black12,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.headphones_rounded,
-                color: Color(0xFF6C63FF),
-                size: 38,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              isHQUnlocked
-                  ? LanguageService().text(
-                      'Âm thanh Studio HQ 320kbps',
-                      'Studio HQ 320kbps Audio',
-                    )
-                  : LanguageService().text(
-                      'Mở khóa âm thanh Studio HQ 320kbps',
-                      'Unlock Studio HQ 320kbps Audio',
-                    ),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark ? Colors.white : AppColors.lightTextPrimary,
-                fontSize: 18.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              isHQUnlocked
-                  ? LanguageService().text(
-                      'Tài khoản của bạn đã được kích hoạt chất lượng Lossless 320kbps cao nhất với dải bass sâu và vocal chân thực.',
-                      'Your account is enabled with the highest 320kbps Lossless quality with deep bass and crisp vocals.',
-                    )
-                  : LanguageService().text(
-                      'Chất lượng 320kbps sắc nét gấp 3 lần chuẩn thông thường, giữ trọn vẹn chi tiết âm thanh phòng thu. Quyền lợi độc quyền của Gói PLUS & PREMIUM.',
-                      '320kbps quality is 3x sharper than standard, preserving studio-grade audio detail. Exclusive benefit for PLUS & PREMIUM plans.',
-                    ),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark ? Colors.white.withValues(alpha: 0.72) : AppColors.lightTextSecondary,
-                fontSize: 13.5,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 24),
-            if (!isHQUnlocked)
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(modalContext);
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const PremiumScreen()),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6C63FF),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: Text(
-                    LanguageService().text(
-                      'Nâng cấp Gói PLUS (20.000đ/tháng)',
-                      'Upgrade to PLUS (20,000đ/month)',
-                    ),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-              )
-            else
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(modalContext),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? Colors.white12 : AppColors.lightBorder,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: Text(
-                    LanguageService().text('Đã kích hoạt', 'Activated'),
-                    style: TextStyle(
-                      color: isDark ? Colors.white : AppColors.lightTextPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
-                  ),
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1B233D) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white24 : Colors.black12,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: () => Navigator.pop(modalContext),
-              child: Text(
-                LanguageService().text('Đóng', 'Close'),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.headphones_rounded,
+                  color: Color(0xFF6C63FF),
+                  size: 38,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                isHQUnlocked
+                    ? LanguageService().text(
+                        'Âm thanh Studio HQ 320kbps',
+                        'Studio HQ 320kbps Audio',
+                      )
+                    : LanguageService().text(
+                        'Mở khóa âm thanh Studio HQ 320kbps',
+                        'Unlock Studio HQ 320kbps Audio',
+                      ),
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: isDark ? Colors.white.withValues(alpha: 0.6) : AppColors.lightTextSecondary,
-                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : AppColors.lightTextPrimary,
+                  fontSize: 18.5,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-            ),
-          ],
-        ),
-      );
+              const SizedBox(height: 10),
+              Text(
+                isHQUnlocked
+                    ? LanguageService().text(
+                        'Tài khoản của bạn đã được kích hoạt chất lượng Lossless 320kbps cao nhất với dải bass sâu và vocal chân thực.',
+                        'Your account is enabled with the highest 320kbps Lossless quality with deep bass and crisp vocals.',
+                      )
+                    : LanguageService().text(
+                        'Chất lượng 320kbps sắc nét gấp 3 lần chuẩn thông thường, giữ trọn vẹn chi tiết âm thanh phòng thu. Quyền lợi độc quyền của Gói PLUS & PREMIUM.',
+                        '320kbps quality is 3x sharper than standard, preserving studio-grade audio detail. Exclusive benefit for PLUS & PREMIUM plans.',
+                      ),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.72)
+                      : AppColors.lightTextSecondary,
+                  fontSize: 13.5,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 24),
+              if (!isHQUnlocked)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(modalContext);
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const PremiumScreen(),
+                        ),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF6C63FF),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: Text(
+                      LanguageService().text(
+                        'Nâng cấp Gói PLUS (20.000đ/tháng)',
+                        'Upgrade to PLUS (20,000đ/month)',
+                      ),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(modalContext),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isDark
+                          ? Colors.white12
+                          : AppColors.lightBorder,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: Text(
+                      LanguageService().text('Đã kích hoạt', 'Activated'),
+                      style: TextStyle(
+                        color: isDark
+                            ? Colors.white
+                            : AppColors.lightTextPrimary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: () => Navigator.pop(modalContext),
+                child: Text(
+                  LanguageService().text('Đóng', 'Close'),
+                  style: TextStyle(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.6)
+                        : AppColors.lightTextSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
       },
     );
   }
@@ -1689,106 +1327,110 @@ class _PlayerScreenState extends State<PlayerScreen>
       builder: (modalContext) {
         final isDark = Theme.of(modalContext).brightness == Brightness.dark;
         return Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1B233D) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white24 : Colors.black12,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF00BCD4).withValues(alpha: 0.18),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.cloud_off_rounded,
-                color: Color(0xFF00BCD4),
-                size: 38,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              LanguageService().text(
-                'Hết dung lượng tải nhạc offline',
-                'Offline download storage full',
-              ),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark ? Colors.white : AppColors.lightTextPrimary,
-                fontSize: 18.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              customMessage ??
-                  LanguageService().text(
-                    'Bạn đã sử dụng hết dung lượng tải nhạc offline. Nâng cấp gói để có thêm dung lượng.',
-                    'You have used all your offline download storage. Upgrade your plan for more space.',
-                  ),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark ? Colors.white.withValues(alpha: 0.72) : AppColors.lightTextSecondary,
-                fontSize: 13.5,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(modalContext);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const PremiumScreen()),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: Text(
-                  LanguageService().text(
-                    'Nâng cấp gói ngay',
-                    'Upgrade plan now',
-                  ),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                  ),
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1B233D) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white24 : Colors.black12,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: () => Navigator.pop(modalContext),
-              child: Text(
-                LanguageService().text('Để sau', 'Later'),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF00BCD4).withValues(alpha: 0.18),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.cloud_off_rounded,
+                  color: Color(0xFF00BCD4),
+                  size: 38,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                LanguageService().text(
+                  'Hết dung lượng tải nhạc offline',
+                  'Offline download storage full',
+                ),
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: isDark ? Colors.white.withValues(alpha: 0.6) : AppColors.lightTextSecondary,
-                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : AppColors.lightTextPrimary,
+                  fontSize: 18.5,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-            ),
-          ],
-        ),
-      );
+              const SizedBox(height: 10),
+              Text(
+                customMessage ??
+                    LanguageService().text(
+                      'Bạn đã sử dụng hết dung lượng tải nhạc offline. Nâng cấp gói để có thêm dung lượng.',
+                      'You have used all your offline download storage. Upgrade your plan for more space.',
+                    ),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.72)
+                      : AppColors.lightTextSecondary,
+                  fontSize: 13.5,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(modalContext);
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const PremiumScreen()),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: Text(
+                    LanguageService().text(
+                      'Nâng cấp gói ngay',
+                      'Upgrade plan now',
+                    ),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: () => Navigator.pop(modalContext),
+                child: Text(
+                  LanguageService().text('Để sau', 'Later'),
+                  style: TextStyle(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.6)
+                        : AppColors.lightTextSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
       },
     );
   }
@@ -1804,7 +1446,9 @@ class _PlayerScreenState extends State<PlayerScreen>
               trackShape: const NeonGradientSliderTrackShape(),
               thumbShape: const NeonGlowThumbShape(radius: 6.5),
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-              overlayColor: const Color(0xFF00E5FF).withOpacity(0.18),
+              activeTrackColor: _accent,
+              thumbColor: _accent,
+              overlayColor: _accent.withValues(alpha: .18),
             ),
             child: Slider(
               value: _duration.inMilliseconds > 0
@@ -1914,12 +1558,14 @@ class _PlayerScreenState extends State<PlayerScreen>
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF00E5FF).withOpacity(_isPlaying ? 0.45 : 0.15),
+                  color: _accent.withValues(alpha: _isPlaying ? .38 : .14),
                   blurRadius: _isPlaying ? 36 : 14,
                   spreadRadius: _isPlaying ? 5 : 1,
                 ),
                 BoxShadow(
-                  color: const Color(0xFF6C63FF).withOpacity(_isPlaying ? 0.40 : 0.12),
+                  color: const Color(
+                    0xFF6C63FF,
+                  ).withOpacity(_isPlaying ? 0.40 : 0.12),
                   blurRadius: _isPlaying ? 24 : 10,
                   spreadRadius: 2,
                 ),
@@ -1936,17 +1582,16 @@ class _PlayerScreenState extends State<PlayerScreen>
               },
               size: 78,
               iconSize: 34,
-              backgroundGradient: const LinearGradient(
-                colors: [
-                  Color(0xFF00E5FF),
-                  Color(0xFF6C63FF),
-                  Color(0xFF8B82FF),
-                ],
+              backgroundGradient: LinearGradient(
+                colors: [_accent, AppColors.primary],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               progress: _duration.inMilliseconds > 0
-                  ? (_position.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0)
+                  ? (_position.inMilliseconds / _duration.inMilliseconds).clamp(
+                      0.0,
+                      1.0,
+                    )
                   : 0.0,
               showProgressRing: true,
             ),
@@ -2103,8 +1748,7 @@ class NeonGradientSliderTrackShape extends RoundedRectSliderTrackShape {
     final canvas = context.canvas;
 
     // 1. Inactive Track (soft frosted glass line)
-    final Paint inactivePaint = Paint()
-      ..color = Colors.white.withOpacity(0.12);
+    final Paint inactivePaint = Paint()..color = Colors.white.withOpacity(0.12);
     canvas.drawRRect(
       RRect.fromRectAndRadius(trackRect, trackRadius),
       inactivePaint,
@@ -2113,11 +1757,10 @@ class NeonGradientSliderTrackShape extends RoundedRectSliderTrackShape {
     // 2. Active Track with Electric Cyan to Violet Neon Gradient
     if (activeRect.width > 0) {
       final Paint activePaint = Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           colors: [
-            Color(0xFF00E5FF), // Electric Cyan
-            Color(0xFF6C63FF), // Neon Indigo
-            Color(0xFF9D4EDD), // Vivid Violet
+            AppColors.primary,
+            sliderTheme.activeTrackColor ?? defaultPlayerAccent,
           ],
         ).createShader(activeRect);
 
@@ -2173,15 +1816,14 @@ class NeonGlowThumbShape extends SliderComponentShape {
   }) {
     final canvas = context.canvas;
 
-    // 1. Outer ambient cyan glow halo
+    final accent = sliderTheme.thumbColor ?? defaultPlayerAccent;
     final glowPaint = Paint()
-      ..color = const Color(0xFF00E5FF).withOpacity(0.55)
+      ..color = accent.withValues(alpha: .55)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
     canvas.drawCircle(center, radius + 4, glowPaint);
 
-    // 2. Cyan neon ring
     final ringPaint = Paint()
-      ..color = const Color(0xFF00E5FF)
+      ..color = accent
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0;
     canvas.drawCircle(center, radius + 1, ringPaint);

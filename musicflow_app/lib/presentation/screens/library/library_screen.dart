@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/collection_tile.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/language_service.dart';
 import '../../../data/models/song_model.dart';
@@ -318,122 +319,91 @@ class LibraryScreenState extends State<LibraryScreen> {
   }
 
   Widget _buildMenuSection() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     final l = LanguageService();
     final items = [
       _MenuData(
         icon: Icons.favorite_rounded,
         color: AppColors.accentPink,
         title: l.text('Bài hát yêu thích', 'Favorite Songs'),
-        subtitle: l.text('${_favoriteSongs.length} bài hát', '${_favoriteSongs.length} songs'),
+        subtitle: l.text(
+          '${_favoriteSongs.length} bài hát',
+          '${_favoriteSongs.length} songs',
+        ),
         onTap: _openFavorites,
       ),
       _MenuData(
         icon: Icons.playlist_play_rounded,
         color: AppColors.secondary,
         title: l.text('Danh sách phát', 'Playlists'),
-        subtitle: l.text('${_playlists.length} danh sách', '${_playlists.length} playlists'),
+        subtitle: l.text(
+          '${_playlists.length} danh sách',
+          '${_playlists.length} playlists',
+        ),
         onTap: _openPlaylists,
       ),
       _MenuData(
         icon: Icons.how_to_reg_rounded,
         color: const Color(0xFF10B981),
         title: l.text('Đang theo dõi', 'Following'),
-        subtitle: l.text('$_followingCount nghệ sĩ', '$_followingCount artists'),
+        subtitle: l.text(
+          '$_followingCount nghệ sĩ',
+          '$_followingCount artists',
+        ),
         onTap: _openFollowing,
       ),
       _MenuData(
         icon: Icons.cloud_upload_rounded,
         color: AppColors.primary,
         title: l.text('Bài hát của bạn', 'Your Uploads'),
-        subtitle: l.text('$_uploadedSongsCount bài hát', '$_uploadedSongsCount songs'),
+        subtitle: l.text(
+          '$_uploadedSongsCount bài hát',
+          '$_uploadedSongsCount songs',
+        ),
         onTap: _openYourUploads,
       ),
       _MenuData(
         icon: Icons.download_done_rounded,
         color: AppColors.secondary,
         title: l.text('Bài hát đã tải', 'Downloaded Songs'),
-        subtitle: l.text('$_downloadedSongsCount bài hát', '$_downloadedSongsCount songs'),
+        subtitle: l.text(
+          '$_downloadedSongsCount bài hát',
+          '$_downloadedSongsCount songs',
+        ),
         onTap: _openDownloadedSongs,
       ),
     ];
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: AppSpacing.md,
-        mainAxisSpacing: AppSpacing.md,
-        childAspectRatio: 1.35,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          const gap = 12.0;
+          final columns = bounds.maxWidth >= 700 ? 4 : 2;
+          final width = (bounds.maxWidth - gap * (columns - 1)) / columns;
+          final height = 74 + MediaQuery.textScalerOf(context).scale(48);
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final (i, item) in items.indexed)
+                SizedBox(
+                  width: i == 0 ? bounds.maxWidth : width,
+                  height: height,
+                  child: CollectionTile(
+                    title: item.title,
+                    subtitle: item.subtitle,
+                    icon: item.icon,
+                    color: item.color,
+                    imageUrl: i == 0 && _favoriteSongs.isNotEmpty
+                        ? _favoriteSongs.first.imageUrl
+                        : '',
+                    onTap: item.onTap,
+                  ),
+                ),
+            ],
+          );
+        },
       ),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return GestureDetector(
-          onTap: item.onTap,
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurfaceGlass : AppColors.lightSurfaceGlass,
-              borderRadius: AppRadius.mediumBorder,
-              border: Border.all(
-                color: isDark ? AppColors.darkBorderGlass : AppColors.lightBorderGlass,
-              ),
-              boxShadow: isDark
-                  ? [
-                      BoxShadow(
-                        color: item.color.withOpacity(0.04),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      )
-                    ]
-                  : [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.02),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      )
-                    ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.xs),
-                  decoration: BoxDecoration(
-                    color: item.color.withOpacity(0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(item.icon, color: item.color, size: 24),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  item.title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  item.subtitle,
-                  style: TextStyle(
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -445,29 +415,30 @@ class LibraryScreenState extends State<LibraryScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.history_rounded,
-                    color: AppColors.secondary,
-                    size: 24,
+              Expanded(
+                child: Text(
+                  LanguageService().text('Nghe gần đây', 'Recently Played'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    LanguageService().text('Nghe gần đây', 'Recently Played'),
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                ],
+                ),
               ),
               TextButton(
                 onPressed: _openFullHistory,
                 child: Text(
                   LanguageService().text('Xem tất cả', 'See all'),
-                  style: TextStyle(color: isDark ? AppColors.secondary : AppColors.primary),
+                  style: TextStyle(
+                    color: isDark ? AppColors.secondary : AppColors.primary,
+                  ),
                 ),
               ),
             ],
@@ -483,7 +454,10 @@ class LibraryScreenState extends State<LibraryScreen> {
           )
         else if (_recentHistory.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 12,
+            ),
             child: Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -492,7 +466,11 @@ class LibraryScreenState extends State<LibraryScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.music_note_rounded, color: theme.disabledColor, size: 36),
+                  Icon(
+                    Icons.music_note_rounded,
+                    color: theme.disabledColor,
+                    size: 36,
+                  ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
@@ -501,7 +479,9 @@ class LibraryScreenState extends State<LibraryScreen> {
                         'No listening history yet.\nPlay a song!',
                       ),
                       style: TextStyle(
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                        color: isDark
+                            ? AppColors.darkTextSecondary
+                            : AppColors.lightTextSecondary,
                         fontSize: 13,
                         height: 1.4,
                       ),
@@ -540,8 +520,13 @@ class LibraryScreenState extends State<LibraryScreen> {
                                 errorBuilder: (_, __, ___) => Container(
                                   width: 100,
                                   height: 100,
-                                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                                  child: const Icon(Icons.music_note_rounded, color: Colors.white24),
+                                  color: isDark
+                                      ? AppColors.darkBorder
+                                      : AppColors.lightBorder,
+                                  child: const Icon(
+                                    Icons.music_note_rounded,
+                                    color: Colors.white24,
+                                  ),
                                 ),
                               ),
                               Positioned(
@@ -569,7 +554,9 @@ class LibraryScreenState extends State<LibraryScreen> {
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
-                            color: isDark ? Colors.white : AppColors.lightTextPrimary,
+                            color: isDark
+                                ? Colors.white
+                                : AppColors.lightTextPrimary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -577,7 +564,9 @@ class LibraryScreenState extends State<LibraryScreen> {
                         Text(
                           song.artists.join(', '),
                           style: TextStyle(
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                            color: isDark
+                                ? AppColors.darkTextSecondary
+                                : AppColors.lightTextSecondary,
                             fontSize: 10,
                           ),
                           maxLines: 1,

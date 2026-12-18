@@ -10,6 +10,7 @@ import '../../../data/services/auth_service.dart';
 import '../../widgets/music_flow_backdrop.dart';
 import '../../widgets/song_options_menu.dart';
 import '../../widgets/voice_ai_dj_sheet.dart';
+import '../../widgets/music_ai_chat.dart';
 import '../../widgets/rive/rive_ai_dj_mascot.dart';
 import '../library/favorites_screen.dart';
 
@@ -147,6 +148,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
         Uri.parse(ApiConfig.assistantConversationsEndpoint),
         headers: headers,
       );
+      if (!mounted) return;
       final data = json.decode(response.body);
 
       if (response.statusCode == 200 && data['success'] == true) {
@@ -160,7 +162,8 @@ class _AiDjScreenState extends State<AiDjScreen> {
 
         setState(() {
           _conversations = conversations;
-          _playlists = []; // Assistant playlists are loaded per-conversation details
+          _playlists =
+              []; // Assistant playlists are loaded per-conversation details
           _isHistoryLoading = false;
           _errorMessage = '';
         });
@@ -170,7 +173,8 @@ class _AiDjScreenState extends State<AiDjScreen> {
         }
       } else {
         setState(() {
-          _errorMessage = data['message'] ??
+          _errorMessage =
+              data['message'] ??
               LanguageService().text(
                 'Không thể tải lịch sử AI.',
                 'Could not load AI history.',
@@ -179,6 +183,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
         });
       }
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = LanguageService().text(
           'Lỗi kết nối lịch sử AI.',
@@ -191,19 +196,24 @@ class _AiDjScreenState extends State<AiDjScreen> {
 
   Future<void> _loadConversation(String conversationId) async {
     final headers = await _authHeaders();
-    if (headers == null) return;
+    if (!mounted || headers == null || _isLoading) return;
 
     setState(() {
       _isLoading = true;
       _activeConversationId = conversationId;
       _messages = [];
+      _errorMessage = '';
+      _playlists = [];
     });
 
     try {
       final response = await http.get(
-        Uri.parse('${ApiConfig.assistantConversationsEndpoint}/$conversationId'),
+        Uri.parse(
+          '${ApiConfig.assistantConversationsEndpoint}/$conversationId',
+        ),
         headers: headers,
       );
+      if (!mounted) return;
       final data = json.decode(response.body);
 
       if (response.statusCode == 200 && data['success'] == true) {
@@ -230,7 +240,8 @@ class _AiDjScreenState extends State<AiDjScreen> {
         _scrollToBottom();
       } else {
         setState(() {
-          _errorMessage = data['message'] ??
+          _errorMessage =
+              data['message'] ??
               LanguageService().text(
                 'Lỗi tải cuộc hội thoại.',
                 'Error loading conversation.',
@@ -239,6 +250,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
         });
       }
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = LanguageService().text(
           'Lỗi kết nối cuộc hội thoại.',
@@ -273,7 +285,9 @@ class _AiDjScreenState extends State<AiDjScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.accentPink,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: AppRadius.smallBorder),
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadius.smallBorder,
+              ),
             ),
             child: Text(LanguageService().text('Xóa', 'Delete')),
           ),
@@ -288,7 +302,9 @@ class _AiDjScreenState extends State<AiDjScreen> {
 
     try {
       final response = await http.delete(
-        Uri.parse('${ApiConfig.assistantConversationsEndpoint}/$conversationId'),
+        Uri.parse(
+          '${ApiConfig.assistantConversationsEndpoint}/$conversationId',
+        ),
         headers: headers,
       );
       final data = json.decode(response.body);
@@ -304,11 +320,11 @@ class _AiDjScreenState extends State<AiDjScreen> {
     } catch (_) {}
   }
 
-  Future<void> _fetchAiPlaylist() async {
-    final prompt = _promptController.text.trim();
-    if (prompt.isEmpty) return;
-
+  Future<void> _fetchAiPlaylist(String text) async {
+    final prompt = text.trim();
+    if (prompt.isEmpty || _isLoading) return;
     final headers = await _authHeaders();
+    if (!mounted || _isLoading) return;
     if (headers == null) {
       setState(
         () => _errorMessage = LanguageService().text(
@@ -336,6 +352,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
             'conversationId': _activeConversationId,
         }),
       );
+      if (!mounted) return;
       final data = json.decode(response.body);
 
       if (response.statusCode == 200 && data['success'] == true) {
@@ -395,7 +412,8 @@ class _AiDjScreenState extends State<AiDjScreen> {
           ),
         );
       } else {
-        final msg = data['message']?.toString() ??
+        final msg =
+            data['message']?.toString() ??
             LanguageService().text(
               'Đã xảy ra lỗi khi trợ lý nhạc AI xử lý.',
               'An error occurred while AI music assistant was processing.',
@@ -403,11 +421,15 @@ class _AiDjScreenState extends State<AiDjScreen> {
         setState(() {
           _errorMessage = msg;
         });
-        if (response.statusCode == 403 && (msg.contains('lượt AI') || msg.contains('hạn mức') || msg.contains('hết'))) {
+        if (response.statusCode == 403 &&
+            (msg.contains('lượt AI') ||
+                msg.contains('hạn mức') ||
+                msg.contains('hết'))) {
           _showAiQuotaLimitModal(msg);
         }
       }
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = LanguageService().text(
           'Lỗi kết nối. Vui lòng thử lại sau.',
@@ -545,14 +567,22 @@ class _AiDjScreenState extends State<AiDjScreen> {
           final song = Song.fromJson(Map<String, dynamic>.from(songJson));
           final songsJson = payload['songs'] as List?;
           final songs = songsJson != null
-              ? songsJson.whereType<Map>().map((item) => Song.fromJson(Map<String, dynamic>.from(item))).toList()
+              ? songsJson
+                    .whereType<Map>()
+                    .map(
+                      (item) => Song.fromJson(Map<String, dynamic>.from(item)),
+                    )
+                    .toList()
               : [song];
           widget.onPlayAll(songs, startIndex: 0);
         }
       } else if (type == 'LOAD_PLAYLIST' && payload is Map) {
         final songsJson = payload['songs'] as List?;
         if (songsJson != null && songsJson.isNotEmpty) {
-          final songs = songsJson.whereType<Map>().map((item) => Song.fromJson(Map<String, dynamic>.from(item))).toList();
+          final songs = songsJson
+              .whereType<Map>()
+              .map((item) => Song.fromJson(Map<String, dynamic>.from(item)))
+              .toList();
           widget.onPlayAll(songs, startIndex: 0);
         }
       } else if (type == 'OPEN_ROUTE' && payload is Map) {
@@ -567,33 +597,40 @@ class _AiDjScreenState extends State<AiDjScreen> {
     final normalized = route.toLowerCase();
 
     if (normalized.contains('favorite')) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const FavoritesScreen()),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const FavoritesScreen()));
     } else if (normalized.contains('download')) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const DownloadedSongsScreen()),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const DownloadedSongsScreen()));
     } else if (normalized.contains('upload')) {
       Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => YourUploadsScreen(onSongTap: widget.onSongTap, onPlayAll: widget.onPlayAll)),
+        MaterialPageRoute(
+          builder: (_) => YourUploadsScreen(
+            onSongTap: widget.onSongTap,
+            onPlayAll: widget.onPlayAll,
+          ),
+        ),
       );
     } else if (normalized.contains('playlist')) {
       Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => PlaylistsScreen(onSongTap: widget.onSongTap, onPlayAll: widget.onPlayAll)),
+        MaterialPageRoute(
+          builder: (_) => PlaylistsScreen(
+            onSongTap: widget.onSongTap,
+            onPlayAll: widget.onPlayAll,
+          ),
+        ),
       );
     } else if (normalized.contains('setting')) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const SettingsScreen()),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            LanguageService().text(
-              'Yêu cầu mở: $route',
-              'Opening: $route',
-            ),
+            LanguageService().text('Yêu cầu mở: $route', 'Opening: $route'),
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -623,7 +660,6 @@ class _AiDjScreenState extends State<AiDjScreen> {
     });
   }
 
-
   Widget _buildSongTile(List<Song> songs, Song song) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -644,7 +680,11 @@ class _AiDjScreenState extends State<AiDjScreen> {
               color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
               borderRadius: BorderRadius.circular(AppRadius.small),
             ),
-            child: const Icon(Icons.music_note_rounded, color: Colors.white30, size: 20),
+            child: const Icon(
+              Icons.music_note_rounded,
+              color: Colors.white30,
+              size: 20,
+            ),
           ),
         ),
       ),
@@ -653,7 +693,9 @@ class _AiDjScreenState extends State<AiDjScreen> {
         style: theme.textTheme.titleMedium?.copyWith(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+          color: isDark
+              ? AppColors.darkTextPrimary
+              : AppColors.lightTextPrimary,
         ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -661,14 +703,19 @@ class _AiDjScreenState extends State<AiDjScreen> {
       subtitle: Text(
         song.artists.join(', '),
         style: TextStyle(
-          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+          color: isDark
+              ? AppColors.darkTextSecondary
+              : AppColors.lightTextSecondary,
           fontSize: 12,
         ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       trailing: IconButton(
-        icon: Icon(Icons.more_vert_rounded, color: isDark ? Colors.white54 : Colors.black45),
+        icon: Icon(
+          Icons.more_vert_rounded,
+          color: isDark ? Colors.white54 : Colors.black45,
+        ),
         onPressed: () {
           showModalBottomSheet(
             context: context,
@@ -699,15 +746,21 @@ class _AiDjScreenState extends State<AiDjScreen> {
         itemBuilder: (context, index) {
           if (index == 0) {
             return ActionChip(
-              avatar: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
+              avatar: const Icon(
+                Icons.add_rounded,
+                size: 16,
+                color: Colors.white,
+              ),
               label: Text(LanguageService().text('Mới', 'New')),
-              onPressed: _startNewConversation,
+              onPressed: _isLoading ? null : _startNewConversation,
               backgroundColor: AppColors.primary,
               labelStyle: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
               ),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
             );
           }
           final conversation = _conversations[index - 1];
@@ -715,25 +768,35 @@ class _AiDjScreenState extends State<AiDjScreen> {
           return InputChip(
             label: Text(conversation.title, overflow: TextOverflow.ellipsis),
             selected: selected,
-            onSelected: (_) => _loadConversation(conversation.id),
-            onDeleted: () => _deleteConversation(conversation.id),
+            onSelected: _isLoading
+                ? null
+                : (_) => _loadConversation(conversation.id),
+            onDeleted: _isLoading
+                ? null
+                : () => _deleteConversation(conversation.id),
             deleteIcon: Icon(
               Icons.close_rounded,
               size: 16,
-              color: selected ? Colors.white : (isDark ? Colors.white54 : Colors.black45),
+              color: selected
+                  ? Colors.white
+                  : (isDark ? Colors.white54 : Colors.black45),
             ),
             selectedColor: const Color(0xFF06B6D4).withValues(alpha: 0.28),
             backgroundColor: isDark ? const Color(0xFF1B233D) : Colors.white,
             labelStyle: TextStyle(
               color: selected
                   ? (isDark ? Colors.white : AppColors.lightTextPrimary)
-                  : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                  : (isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary),
               fontWeight: selected ? FontWeight.bold : FontWeight.w500,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
               side: BorderSide(
-                color: selected ? const Color(0xFF38BDF8) : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                color: selected
+                    ? const Color(0xFF38BDF8)
+                    : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
               ),
             ),
           );
@@ -743,10 +806,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
   }
 
   Widget _buildBody() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    if (_isHistoryLoading) {
+    if (_isHistoryLoading || (_isLoading && _messages.isEmpty)) {
       return const Expanded(
         child: Center(
           child: CircularProgressIndicator(color: AppColors.primary),
@@ -759,7 +819,10 @@ class _AiDjScreenState extends State<AiDjScreen> {
         child: Center(
           child: Text(
             _errorMessage,
-            style: const TextStyle(color: AppColors.accentPink, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              color: AppColors.accentPink,
+              fontWeight: FontWeight.bold,
+            ),
             textAlign: TextAlign.center,
           ),
         ),
@@ -768,45 +831,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
 
     if (_messages.isEmpty && _playlists.isEmpty) {
       return Expanded(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                RiveAiDjMascot(
-                  size: 140,
-                  isThinking: _isLoading,
-                  onTap: () {
-                    // Friendly haptic / tap reaction
-                  },
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  'MusicFlow AI DJ',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                    color: isDark ? Colors.white : AppColors.lightTextPrimary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  LanguageService().text(
-                    'Tôi có thể giúp bạn tìm nhạc theo tâm trạng, thiết kế playlist cá nhân hoá và điều hướng ứng dụng.',
-                    'I can help you find music by mood, design personalized playlists, and navigate the app.',
-                  ),
-                  style: TextStyle(
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-        ),
+        child: MusicAiStarter(onPrompt: _isLoading ? null : _fetchAiPlaylist),
       );
     }
 
@@ -846,15 +871,15 @@ class _AiDjScreenState extends State<AiDjScreen> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           ...timelineWidgets,
+          if (_errorMessage.isNotEmpty)
+            Text(
+              _errorMessage,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           if (_isLoading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                child: RiveAiDjMascot(
-                  size: 64,
-                  isThinking: true,
-                ),
-              ),
+              child: Center(child: RiveAiDjMascot(size: 64, isThinking: true)),
             ),
         ],
       ),
@@ -874,7 +899,10 @@ class _AiDjScreenState extends State<AiDjScreen> {
           constraints: BoxConstraints(
             maxWidth: MediaQuery.of(context).size.width * 0.78,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
           decoration: BoxDecoration(
             color: isUser
                 ? null
@@ -893,11 +921,14 @@ class _AiDjScreenState extends State<AiDjScreen> {
             border: isUser
                 ? null
                 : Border.all(
-                    color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.28) : AppColors.lightBorder,
+                    color: isDark
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
+                        : AppColors.lightBorder,
                   ),
             boxShadow: [
               BoxShadow(
-                color: (isUser ? const Color(0xFF06B6D4) : Colors.black).withValues(alpha: isDark ? 0.25 : 0.06),
+                color: (isUser ? const Color(0xFF06B6D4) : Colors.black)
+                    .withValues(alpha: isDark ? 0.25 : 0.06),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),
@@ -906,7 +937,11 @@ class _AiDjScreenState extends State<AiDjScreen> {
           child: Text(
             message.content,
             style: TextStyle(
-              color: isUser ? Colors.white : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
+              color: isUser
+                  ? Colors.white
+                  : (isDark
+                        ? AppColors.darkTextPrimary
+                        : AppColors.lightTextPrimary),
               fontSize: 14,
               height: 1.4,
             ),
@@ -934,7 +969,8 @@ class _AiDjScreenState extends State<AiDjScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: (isFallback ? Colors.amber : const Color(0xFF06B6D4)).withValues(alpha: isDark ? 0.16 : 0.08),
+            color: (isFallback ? Colors.amber : const Color(0xFF06B6D4))
+                .withValues(alpha: isDark ? 0.16 : 0.08),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -956,7 +992,9 @@ class _AiDjScreenState extends State<AiDjScreen> {
                   playlist.title,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                    color: isDark
+                        ? AppColors.darkTextPrimary
+                        : AppColors.lightTextPrimary,
                   ),
                 ),
               ),
@@ -987,7 +1025,9 @@ class _AiDjScreenState extends State<AiDjScreen> {
               child: Text(
                 playlist.description,
                 style: TextStyle(
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                  color: isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary,
                   fontSize: 12,
                   height: 1.4,
                 ),
@@ -1020,7 +1060,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            'AI Music Assistant',
+            'MusicFlow AI DJ',
             style: theme.textTheme.titleLarge?.copyWith(
               fontSize: 20,
               fontWeight: FontWeight.w900,
@@ -1037,79 +1077,12 @@ class _AiDjScreenState extends State<AiDjScreen> {
             children: [
               _buildConversationChips(),
               const SizedBox(height: AppSpacing.sm),
-              RepaintBoundary(child: _buildBody()),
-              const SizedBox(height: AppSpacing.xs),
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: RepaintBoundary(
-                        child: TextField(
-                          controller: _promptController,
-                          enabled: !_isLoading,
-                          style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary, fontSize: 14),
-                          decoration: InputDecoration(
-                            hintText: LanguageService().text(
-                              'Nhập tin nhắn hoặc yêu cầu phát nhạc...',
-                              'Type a message or request music...',
-                            ),
-                            hintStyle: TextStyle(
-                              color: isDark ? AppColors.darkTextSecondary.withValues(alpha: 0.6) : AppColors.lightTextSecondary.withValues(alpha: 0.6),
-                            ),
-                            filled: true,
-                            fillColor: isDark ? const Color(0xFF1B233D) : Colors.white,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: BorderSide(
-                                color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.3) : AppColors.lightBorder,
-                              ),
-                            ),
-                            disabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: BorderSide(
-                                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF22D3EE),
-                                width: 1.5,
-                              ),
-                            ),
-                            suffixIcon: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.mic_rounded,
-                                    color: Color(0xFF38BDF8),
-                                  ),
-                                  tooltip: LanguageService().text(
-                                    'Trợ lý giọng nói AI',
-                                    'AI Voice Assistant',
-                                  ),
-                                  onPressed: _isLoading ? null : _openVoiceAiDjModal,
-                                ),
-
-                                IconButton(
-                                  icon: Icon(
-                                    _isLoading ? Icons.hourglass_empty_rounded : Icons.send_rounded,
-                                    color: _isLoading ? AppColors.darkTextSecondary : const Color(0xFF06B6D4),
-                                  ),
-                                  onPressed: _isLoading ? null : _fetchAiPlaylist,
-                                ),
-                              ],
-                            ),
-                          ),
-                          onSubmitted: (_) => _isLoading ? null : _fetchAiPlaylist(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              _buildBody(),
+              MusicAiComposer(
+                controller: _promptController,
+                busy: _isLoading || _isHistoryLoading,
+                onSend: _fetchAiPlaylist,
+                onVoice: _openVoiceAiDjModal,
               ),
             ],
           ),
@@ -1131,5 +1104,3 @@ class _AiDjScreenState extends State<AiDjScreen> {
     );
   }
 }
-
-

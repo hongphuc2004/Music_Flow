@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/music_motion.dart';
 import '../../../core/services/language_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/playlist_model.dart';
@@ -79,23 +80,27 @@ class PlaylistTile extends StatelessWidget {
     const fallback = Center(
       child: Icon(Icons.queue_music_rounded, color: Colors.white, size: 32),
     );
-    final cover = ClipRRect(
-      borderRadius: BorderRadius.circular(grid ? 18 : 12),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppColors.primary, AppColors.secondary],
+    final cover = CoverTransition(
+      source: CoverSource.library,
+      id: playlist.id,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(grid ? 18 : 12),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.primary, AppColors.secondary],
+            ),
           ),
+          child: url.isEmpty
+              ? fallback
+              : Image.network(
+                  url,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => fallback,
+                ),
         ),
-        child: url.isEmpty
-            ? fallback
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => fallback,
-              ),
       ),
     );
     return Material(

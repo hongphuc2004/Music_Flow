@@ -21,8 +21,6 @@ import {
   SendRounded as SendIcon,
   AddRounded as AddIcon,
   DeleteOutlineRounded as DeleteIcon,
-  PlayArrowRounded as PlayIcon,
-  PlayCircleRounded as PlayAllIcon,
   PersonRounded as UserIcon,
   MusicNoteRounded as MusicIcon,
   ChevronLeftRounded as CollapseIcon,
@@ -32,10 +30,11 @@ import {
   MicRounded as MicIcon,
   GraphicEqRounded as EqualizerIcon,
   HeadphonesRounded as HeadphonesIcon,
-  QueueMusicRounded as PlaylistIcon,
   VolumeUpRounded as VolumeUpIcon,
   VolumeOffRounded as VolumeOffIcon,
 } from '@mui/icons-material';
+import useChatScroll from '../../features/assistant/useChatScroll';
+import AssistantPlaylistCard from '../../features/assistant/AssistantPlaylistCard';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
 import { useAssistant } from '../../features/assistant/AssistantProvider';
 import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
@@ -46,6 +45,8 @@ import FormattedBotContent from '../../features/assistant/FormattedBotContent';
 import { useLanguage } from '../../context/LanguageContext';
 
 const QUICK_PROMPTS = [
+  { key: 'lift', emoji: '↗', label: 'Từ buồn đến vui', prompt: 'Tạo playlist từ buồn đến vui' },
+  { key: 'unwind', emoji: '↘', label: 'Dịu dần', prompt: 'Tạo playlist từ sôi động đến thư giãn' },
   { key: 'lofi', emoji: '🌧️', label: 'Nhạc buồn lofi', prompt: 'Nhạc buồn lofi cho đêm mưa' },
   { key: 'energetic', emoji: '⚡', label: 'Nhạc hứng khởi', prompt: 'Nhạc sôi động năng lượng cao' },
   { key: 'chill', emoji: '☕', label: 'Nhạc thư giãn', prompt: 'Nhạc chill nhẹ nhàng thư giãn' },
@@ -54,217 +55,7 @@ const QUICK_PROMPTS = [
   { key: 'party', emoji: '🎉', label: 'Nhạc party', prompt: 'Nhạc sàn EDM party bùng nổ' },
 ];
 
-function _formatSongDuration(seconds) {
-  if (!seconds) return '--:--';
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
-
-const PlaylistCard = memo(function PlaylistCard({ playlist, onPlaySong, onPlayAll }) {
-  const { t } = useLanguage();
-  if (!playlist) return null;
-  const isFallback = playlist.matchStatus === 'fallback';
-  const songs = playlist.songs || [];
-
-  return (
-    <Paper
-      elevation={0}
-      sx={{
-        mt: 2,
-        borderRadius: 3.5,
-        overflow: 'hidden',
-        border: '1px solid',
-        borderColor: (theme) =>
-          theme.palette.mode === 'dark' ? 'rgba(56, 189, 248, 0.3)' : 'rgba(14, 165, 233, 0.25)',
-        background: (theme) =>
-          theme.palette.mode === 'dark'
-            ? 'linear-gradient(135deg, rgba(24, 34, 62, 0.92) 0%, rgba(17, 24, 46, 0.96) 100%)'
-            : 'linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%)',
-        backdropFilter: 'blur(16px)',
-        boxShadow: '0 8px 30px rgba(0, 0, 0, 0.25)',
-      }}
-    >
-      {/* Header */}
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        sx={{
-          px: 2.25,
-          py: 1.5,
-          background: (theme) =>
-            theme.palette.mode === 'dark'
-              ? 'linear-gradient(90deg, rgba(6, 182, 212, 0.22) 0%, rgba(108, 99, 255, 0.16) 100%)'
-              : 'linear-gradient(90deg, rgba(6, 182, 212, 0.12) 0%, rgba(108, 99, 255, 0.08) 100%)',
-          borderBottom: '1px solid',
-          borderColor: 'divider',
-        }}
-      >
-        <Stack direction="row" spacing={1.25} alignItems="center">
-          <Box
-            sx={{
-              width: 32,
-              height: 32,
-              borderRadius: '8px',
-              background: 'linear-gradient(135deg, #06b6d4, #6c63ff)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 2px 10px rgba(6, 182, 212, 0.38)',
-            }}
-          >
-            <PlaylistIcon sx={{ fontSize: 18, color: '#fff' }} />
-          </Box>
-          <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 800, fontSize: '0.92rem', lineHeight: 1.2 }}>
-              {playlist.title || 'Mood Playlist'}
-            </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 11 }}>
-              {songs.length} {t('aiMood.recommendedCount', 'bài hát được gợi ý')}
-            </Typography>
-          </Box>
-        </Stack>
-
-        <Stack direction="row" spacing={1} alignItems="center">
-          {isFallback && (
-            <Chip
-              label={t('aiMood.closestMatch', 'Gợi ý gần nhất')}
-              size="small"
-              sx={{ bgcolor: 'rgba(251,191,36,0.18)', color: '#f59e0b', fontWeight: 800, fontSize: 10.5 }}
-            />
-          )}
-          {!isFallback && songs.length > 0 && (
-            <Chip
-              label={t('aiMood.moodMatch', 'Khớp tâm trạng')}
-              size="small"
-              sx={{
-                bgcolor: 'rgba(34, 211, 238, 0.18)',
-                color: (theme) => (theme.palette.mode === 'dark' ? '#38bdf8' : '#0284c7'),
-                fontWeight: 800,
-                fontSize: 10.5,
-              }}
-            />
-          )}
-          {songs.length > 0 && (
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={<PlayAllIcon sx={{ fontSize: 16 }} />}
-              onClick={() => onPlayAll(songs)}
-              sx={{
-                borderRadius: '20px',
-                background: 'linear-gradient(135deg, #06b6d4 0%, #6c63ff 100%)',
-                color: '#fff',
-                fontSize: 12,
-                fontWeight: 700,
-                textTransform: 'none',
-                px: 1.75,
-                py: 0.5,
-                boxShadow: '0 4px 14px rgba(6, 182, 212, 0.35)',
-                '&:hover': {
-                  background: 'linear-gradient(135deg, #0891b2 0%, #5b52f0 100%)',
-                  boxShadow: '0 6px 18px rgba(6, 182, 212, 0.5)',
-                  transform: 'scale(1.02)',
-                },
-              }}
-            >
-              {t('rankings.playAll', 'Phát tất cả')}
-            </Button>
-          )}
-        </Stack>
-      </Stack>
-
-      {/* Song list */}
-      <Stack spacing={0} sx={{ maxHeight: 320, overflowY: 'auto' }}>
-        {songs.slice(0, 15).map((song, idx) => (
-          <Stack
-            key={song._id || idx}
-            direction="row"
-            alignItems="center"
-            spacing={1.5}
-            onClick={() => onPlaySong(song, songs)}
-            sx={{
-              px: 2,
-              py: 1.25,
-              cursor: 'pointer',
-              borderBottom: '1px solid',
-              borderColor: 'rgba(255, 255, 255, 0.04)',
-              transition: 'all 0.2s ease',
-              '&:hover': {
-                bgcolor: (theme) =>
-                  theme.palette.mode === 'dark' ? 'rgba(139, 92, 246, 0.12)' : 'rgba(139, 92, 246, 0.08)',
-              },
-              '&:hover .song-play-indicator': { opacity: 1, transform: 'scale(1.05)' },
-            }}
-          >
-            <Box
-              sx={{
-                width: 22,
-                fontSize: 12,
-                fontWeight: 700,
-                color: 'text.secondary',
-                textAlign: 'center',
-                flexShrink: 0,
-              }}
-            >
-              {idx + 1}
-            </Box>
-
-            <Avatar
-              src={song.imageUrl || undefined}
-              variant="rounded"
-              sx={{
-                width: 44,
-                height: 44,
-                borderRadius: 2,
-                flexShrink: 0,
-                bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(124, 58, 237, 0.15)' : 'rgba(124, 58, 237, 0.08)'),
-                color: '#7c3aed',
-                border: '1px solid rgba(139, 92, 246, 0.2)',
-              }}
-            >
-              <MusicIcon sx={{ fontSize: 22 }} />
-            </Avatar>
-
-            <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-              <Typography variant="body2" noWrap sx={{ fontWeight: 700, fontSize: '0.88rem' }}>
-                {song.title}
-              </Typography>
-              <Typography variant="caption" noWrap sx={{ color: 'text.secondary', display: 'block', fontSize: '0.78rem' }}>
-                {(song.artists || []).map((a) => a.name || a).join(', ') || 'Nhiều nghệ sĩ'}
-              </Typography>
-            </Box>
-
-            <Box
-              className="song-play-indicator"
-              sx={{
-                opacity: 0,
-                transform: 'scale(0.9)',
-                transition: 'all 0.2s ease',
-                flexShrink: 0,
-              }}
-            >
-              <IconButton
-                size="small"
-                sx={{
-                  color: '#fff',
-                  bgcolor: '#7c3aed',
-                  boxShadow: '0 2px 8px rgba(124, 58, 237, 0.4)',
-                  '&:hover': { bgcolor: '#6d28d9' },
-                }}
-              >
-                <PlayIcon sx={{ fontSize: 18 }} />
-              </IconButton>
-            </Box>
-          </Stack>
-        ))}
-      </Stack>
-    </Paper>
-  );
-});
-
-const MessageBubble = memo(function MessageBubble({ message, playlists, onPlaySong, onPlayAll, onSpeak, isSpeakingThis, onStopSpeak }) {
+const MessageBubble = memo(function MessageBubble({ message, playlists, onPlaySong, onSpeak, isSpeakingThis, onStopSpeak }) {
   const isUser = message.role === 'user';
   const userAvatar = localStorage.getItem('userAvatar') || '';
   const linkedPlaylist = !isUser && message.playlistId
@@ -302,7 +93,7 @@ const MessageBubble = memo(function MessageBubble({ message, playlists, onPlaySo
         </Avatar>
 
         {/* Content Box */}
-        <Box sx={{ maxWidth: imageUrl ? { xs: '100%', sm: 460 } : { xs: '90%', md: '80%' } }}>
+        <Box sx={{ minWidth: 0, maxWidth: imageUrl ? { xs: '100%', sm: 460 } : { xs: '90%', md: '80%' } }}>
           <Paper
             elevation={0}
             sx={{
@@ -540,11 +331,7 @@ const MessageBubble = memo(function MessageBubble({ message, playlists, onPlaySo
 
           {/* Linked Playlist */}
           {linkedPlaylist && (
-            <PlaylistCard
-              playlist={linkedPlaylist}
-              onPlaySong={onPlaySong}
-              onPlayAll={onPlayAll}
-            />
+            <AssistantPlaylistCard playlist={linkedPlaylist} />
           )}
         </Box>
       </Stack>
@@ -808,7 +595,6 @@ export default function ClientAiMood() {
   const { isPlaying } = useClientPlayer();
   const { playSong, pauseSong, resumeSong } = useClientPlayerActions();
   const wasPlayingRef = useRef(false);
-  const messagesContainerRef = useRef(null);
   const inputDockRef = useRef(null);
 
   const {
@@ -819,6 +605,7 @@ export default function ClientAiMood() {
     isLoading,
     setScope,
     sendMessage,
+    cancelRequest,
     loadConversations,
     loadConversationDetail,
     startNewConversation,
@@ -946,18 +733,7 @@ export default function ClientAiMood() {
     localStorage.setItem('musicflow-ai-history-open', String(open));
   };
 
-  // Cuộn nội bộ trong container tin nhắn, KHÔNG gọi scrollIntoView để tránh làm trôi cả trang web
-  const scrollToBottom = useCallback((smooth = true) => {
-    requestAnimationFrame(() => {
-      if (messagesContainerRef.current) {
-        messagesContainerRef.current.scrollTo({
-          top: messagesContainerRef.current.scrollHeight,
-          behavior: smooth ? 'smooth' : 'auto',
-        });
-      }
-    });
-  }, []);
-
+  const { containerRef, contentRef } = useChatScroll(activeConversationId, messages, !isHistoryLoading);
   const { isLoggedIn, userId } = useClientSession();
   const hasInitializedRef = useRef(false);
 
@@ -971,7 +747,7 @@ export default function ClientAiMood() {
       return;
     }
 
-    setScope('mood');
+    if (!activeConversationId) setScope('mood');
     loadConversations('mood')
       .then((convs) => {
         if (
@@ -996,11 +772,6 @@ export default function ClientAiMood() {
     };
   }, [isLoggedIn, userId, setScope, loadConversations, loadConversationDetail, activeConversationId]);
 
-  const loadConversation = async (conversationId) => {
-    await loadConversationDetail(conversationId);
-    // Khi người dùng bấm chọn 1 cuộc hội thoại cũ, giữ nguyên viewport trang web (không ép cuộn màn hình)
-  };
-
   const handleSend = useCallback(async (overridePrompt, isVoiceOverride = false) => {
     const text = (overridePrompt || '').trim();
     if (!text || isLoading) return;
@@ -1013,7 +784,6 @@ export default function ClientAiMood() {
     setError('');
     
     const data = await sendMessage(text);
-    setTimeout(() => scrollToBottom(true), 100);
 
     if (data && isVoice && autoTTS) {
       const assistantMsg = data.message || (data.messages && data.messages.find((m) => m.role === 'model' || m.role === 'assistant'));
@@ -1026,7 +796,7 @@ export default function ClientAiMood() {
         speakTTS(textToSpeak, msgId);
       }
     }
-  }, [isLoading, sendMessage, scrollToBottom, autoTTS, speakTTS]);
+  }, [isLoading, sendMessage, autoTTS, speakTTS]);
 
   const handleNewConversation = () => {
     startNewConversation('mood');
@@ -1041,12 +811,6 @@ export default function ClientAiMood() {
 
   const handlePlaySong = useCallback((song, queue) => {
     playSong(song, { queue: queue || [song] });
-  }, [playSong]);
-
-  const handlePlayAll = useCallback((songs) => {
-    if (songs.length > 0) {
-      playSong(songs[0], { queue: songs });
-    }
   }, [playSong]);
 
   const isEmpty = messages.length === 0 && playlists.length === 0 && !isHistoryLoading;
@@ -1187,7 +951,7 @@ export default function ClientAiMood() {
                         key={conv._id}
                         direction="row"
                         alignItems="center"
-                        onClick={() => loadConversation(conv._id)}
+                        onClick={() => loadConversationDetail(conv._id)}
                         sx={{
                           px: 1.5,
                           py: 1.2,
@@ -1413,7 +1177,7 @@ export default function ClientAiMood() {
 
             {/* Messages area */}
             <Box
-              ref={messagesContainerRef}
+              ref={containerRef}
               sx={{
                 flexGrow: 1,
                 overflowY: 'auto',
@@ -1532,21 +1296,21 @@ export default function ClientAiMood() {
                   </Box>
                 </Stack>
               ) : (
-                <>
+                <Box ref={contentRef} sx={{ flexShrink: 0, minWidth: 0 }}>
                   {messages.map((msg, idx) => (
                     <MessageBubble
                       key={msg._id || idx}
                       message={msg}
                       playlists={playlists}
                       onPlaySong={handlePlaySong}
-                      onPlayAll={handlePlayAll}
                       onSpeak={speakTTS}
                       isSpeakingThis={speakingMessageId === msg._id}
                       onStopSpeak={stopTTS}
                     />
                   ))}
                   {isLoading && <ThinkingBubble />}
-                </>
+                  {isLoading && <Button size="small" onClick={cancelRequest}>{t('aiMood.stopWaiting')}</Button>}
+                </Box>
               )}
             </Box>
 

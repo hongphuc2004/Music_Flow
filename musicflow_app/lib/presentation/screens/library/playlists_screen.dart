@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/music_motion.dart';
 import 'playlist_tile.dart';
 import '../../widgets/music_flow_backdrop.dart';
 import '../../../core/theme/app_theme.dart';
@@ -25,7 +26,7 @@ class PlaylistsScreen extends StatefulWidget {
 class _PlaylistsScreenState extends State<PlaylistsScreen> {
   final GlobalAudioState _audioState = GlobalAudioState();
   List<Playlist> _playlists = [];
-  bool _isLoading = false;
+  bool _isLoading = true;
   bool _isLoggedIn = false;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
@@ -64,7 +65,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
 
   Future<void> _loadData() async {
     await _checkLoginStatus();
-    if (_isLoggedIn) {
+    if (mounted && _isLoggedIn) {
       await _loadPlaylists();
     }
   }
@@ -72,7 +73,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
   Future<void> _checkLoginStatus() async {
     final isLoggedIn = await AuthService.isLoggedIn();
     if (mounted) {
-      setState(() => _isLoggedIn = isLoggedIn);
+      setState(() {
+        _isLoggedIn = isLoggedIn;
+        _isLoading = isLoggedIn;
+      });
     }
   }
 
@@ -206,15 +210,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
   }
 
   Widget _buildBody() {
-    if (!_isLoggedIn) {
-      return _buildLoginPrompt();
+    if (_isLoading && _playlists.isEmpty) {
+      return const SingleChildScrollView(child: MusicSkeleton());
     }
-
-    if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      );
-    }
+    if (!_isLoggedIn) return _buildLoginPrompt();
 
     if (_playlists.isEmpty) {
       return _buildEmptyState();
@@ -489,19 +488,21 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
         songs.asMap().entries.every(
           (entry) => entry.value.id == _queue[entry.key].id,
         );
-    return PlaylistTile(
-      playlist: playlist,
-      grid: _grid,
-      playing: active && _playing,
-      onOpen: () => _openPlaylistDetail(playlist),
-      onOptions: () => _showPlaylistOptions(playlist),
-      onPlayPause: () {
-        if (active) {
-          _audioState.togglePlayPause();
-        } else {
-          widget.onPlayAll?.call(songs, startIndex: 0);
-        }
-      },
+    return PressScale(
+      child: PlaylistTile(
+        playlist: playlist,
+        grid: _grid,
+        playing: active && _playing,
+        onOpen: () => _openPlaylistDetail(playlist),
+        onOptions: () => _showPlaylistOptions(playlist),
+        onPlayPause: () {
+          if (active) {
+            _audioState.togglePlayPause();
+          } else {
+            widget.onPlayAll?.call(songs, startIndex: 0);
+          }
+        },
+      ),
     );
   }
 
@@ -601,10 +602,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               width: 100,
@@ -1048,13 +1049,14 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
     );
   }
 
-  void _showCreatePlaylistDialog() {
-    final controller = TextEditingController();
+  Future<void> _showCreatePlaylistDialog() async {
+    var draft = '';
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    showDialog(
+    final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         backgroundColor: isDark ? const Color(0xFF1E1736) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Text(
@@ -1065,8 +1067,12 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
           ),
         ),
         content: TextField(
-          controller: controller,
+          onChanged: (value) => draft = value.trim(),
           autofocus: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) {
+            if (draft.isNotEmpty) Navigator.pop(context, draft);
+          },
           style: TextStyle(
             color: isDark ? Colors.white : AppColors.lightTextPrimary,
           ),
@@ -1115,46 +1121,8 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
-            onPressed: () async {
-              if (controller.text.trim().isEmpty) return;
-              Navigator.pop(context);
-
-              final result = await PlaylistApiService.createPlaylist(
-                name: controller.text.trim(),
-              );
-
-              if (result.success) {
-                _loadPlaylists();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        LanguageService().text(
-                          'Đã tạo playlist "${controller.text.trim()}"',
-                          'Created playlist "${controller.text.trim()}"',
-                        ),
-                      ),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                }
-              } else {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        result.message ??
-                            LanguageService().text(
-                              'Tạo playlist thất bại',
-                              'Failed to create playlist',
-                            ),
-                      ),
-                      backgroundColor: Colors.redAccent,
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                }
-              }
+            onPressed: () {
+              if (draft.isNotEmpty) Navigator.pop(context, draft);
             },
             child: Text(
               LanguageService().text('Tạo playlist', 'Create playlist'),
@@ -1162,6 +1130,27 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
             ),
           ),
         ],
+      ),
+    );
+    if (name == null || !mounted) return;
+
+    final result = await PlaylistApiService.createPlaylist(name: name);
+    if (!mounted) return;
+    if (result.success) _loadPlaylists();
+    final l = LanguageService();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.success
+              ? l.text('Đã tạo playlist "$name"', 'Created playlist "$name"')
+              : result.message ??
+                    l.text(
+                      'Tạo playlist thất bại',
+                      'Failed to create playlist',
+                    ),
+        ),
+        backgroundColor: result.success ? null : Colors.redAccent,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }

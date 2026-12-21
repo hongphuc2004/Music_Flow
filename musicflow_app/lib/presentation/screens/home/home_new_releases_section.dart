@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/music_motion.dart';
 import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/playlist_model.dart';
 import 'home_shared.dart';
@@ -37,10 +38,12 @@ class HomeNewReleasesSection extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 14),
         itemBuilder: (context, index) {
           final playlist = newReleases[index];
-          return _NewReleaseCard(
-            playlist: playlist,
-            index: index,
-            onTap: () => onPlaylistTap(playlist),
+          return PressScale(
+            child: _NewReleaseCard(
+              playlist: playlist,
+              index: index,
+              onTap: () => onPlaylistTap(playlist),
+            ),
           );
         },
       ),
@@ -95,20 +98,27 @@ class _NewReleaseCard extends StatelessWidget {
             children: [
               Stack(
                 children: [
-                  HomeArtwork(
-                    imageUrl: playlist.displayCoverImage,
-                    size: 144,
-                    borderRadius: 18,
-                    iconSize: 42,
-                    fallbackColor: color,
-                    label: playlist.name,
+                  CoverTransition(
+                    source: CoverSource.releases,
+                    id: playlist.id,
+                    child: HomeArtwork(
+                      imageUrl: playlist.displayCoverImage,
+                      size: 144,
+                      borderRadius: 18,
+                      iconSize: 42,
+                      fallbackColor: color,
+                      label: playlist.name,
+                    ),
                   ),
                   // Glowing "NEW" badge on the top left
                   Positioned(
                     left: 8,
                     top: 8,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [Color(0xFF6C63FF), Color(0xFF00BCD4)],
@@ -118,7 +128,9 @@ class _NewReleaseCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF6C63FF).withValues(alpha: 0.4),
+                            color: const Color(
+                              0xFF6C63FF,
+                            ).withValues(alpha: 0.4),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -139,7 +151,10 @@ class _NewReleaseCard extends StatelessWidget {
                     right: 8,
                     top: 8,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.55),
                         borderRadius: BorderRadius.circular(20),
@@ -174,10 +189,7 @@ class _NewReleaseCard extends StatelessWidget {
                         color: Colors.white,
                         shape: BoxShape.circle,
                         boxShadow: [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 6,
-                          )
+                          BoxShadow(color: Colors.black26, blurRadius: 6),
                         ],
                       ),
                       child: Icon(
@@ -186,7 +198,7 @@ class _NewReleaseCard extends StatelessWidget {
                         size: 16,
                       ),
                     ),
-                  )
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -204,7 +216,10 @@ class _NewReleaseCard extends StatelessWidget {
               Text(
                 playlist.description.isNotEmpty
                     ? playlist.description
-                    : LanguageService().text('Album mới phát hành tuyệt vời cho bạn.', 'Great newly released album for you.'),
+                    : LanguageService().text(
+                        'Album mới phát hành tuyệt vời cho bạn.',
+                        'Great newly released album for you.',
+                      ),
                 style: TextStyle(
                   color: HomePalette.textSecondary(context),
                   fontSize: 11,

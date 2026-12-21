@@ -137,6 +137,7 @@ export function useAutoplay({
    */
   const handleAutoplayEnd = useCallback(
     async (audioInstance) => {
+      const originalQueue = queueRef.current;
       const activeSong = currentSongRef.current;
       if (!activeSong?._id) {
         setIsPlaying(false);
@@ -165,6 +166,7 @@ export function useAutoplay({
           { limit: 10 },
           { signal: abortControllerRef.current.signal }
         );
+        if (originalQueue !== queueRef.current || activeSong !== currentSongRef.current) return;
         if (
           response.data?.success &&
           Array.isArray(response.data?.data) &&
@@ -183,7 +185,7 @@ export function useAutoplay({
         isPrefetchingAutoplayRef.current = false;
       }
     },
-    [appendAutoplaySongs, currentSongRef, setIsPlaying]
+    [appendAutoplaySongs, currentSongRef, queueRef, setIsPlaying]
   );
 
   return {

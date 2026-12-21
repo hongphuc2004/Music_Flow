@@ -91,8 +91,13 @@ export const clientAssistantApi = {
   getQuota: () => api.get('/ai/assistant/quota'),
   getConversations: (params) => api.get('/ai/assistant/conversations', { params }),
 
-  getConversation: (id) => api.get(`/ai/assistant/conversations/${id}`),
-  sendMessage: (payload) => api.post('/ai/assistant/messages', payload),
+  getConversation: (id, signal) => api.get('/ai/assistant/conversations/' + id, { signal }),
+  sendMessage: (payload, signal) => api.post('/ai/assistant/messages', payload, { timeout: 60000, signal }),
+  continuePlaylist: (id, queueIds, signal) => api.post('/ai/assistant/playlists/' + id + '/continue', { queueIds }, { timeout: 10000, signal }),
+  skipTrack: (id, songId) => api.post('/ai/assistant/playlists/' + id + '/skip', { songId }, { timeout: 5000 }),
+  savePlaylist: (id) => api.post('/ai/assistant/playlists/' + id + '/save', {}, { timeout: 12000 }),
+  ratePlaylist: (id, feedback) => api.put(`/ai/assistant/playlists/${id}/feedback`, { feedback }, { timeout: 10000 }),
+  speech: (text, signal) => api.post('/ai/tts', { text }, { responseType: 'blob', timeout: 18000, signal }),
   deleteConversation: (id) => api.delete(`/ai/assistant/conversations/${id}`),
   confirmAction: (actionId) => api.post(`/ai/assistant/actions/${actionId}/confirm`),
 };

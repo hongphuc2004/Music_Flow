@@ -17,6 +17,7 @@ import { KaraokeAudioEngine } from '../../../utils/karaokeAudioEngine.js';
 // Custom hooks extracted from this file
 import { useTracking } from '../../../hooks/player/useTracking.js';
 import { useLyrics } from '../../../hooks/player/useLyrics.js';
+import { useMoodRadio } from '../../../hooks/player/useMoodRadio.js';
 import { useAutoplay } from '../../../hooks/player/useAutoplay.js';
 
 // ---------------------------------------------------------------------------
@@ -105,6 +106,19 @@ export function ClientPlayerProvider({ children }) {
   const autoplayRef = useRef(autoplay);
   const lastTimelineUpdateRef = useRef(0);
   const playRequestVersionRef = useRef(0);
+  const { radio, session: radioRef, selectRadio, refill } = useMoodRadio({
+    queue, queueIndex, queueRef, setQueue, isPlaying, shuffle, repeatMode,
+  });
+
+  // The last track can finish (or be skipped) before prefetch completes.
+  const ensureNext = useCallback(async () => {
+    const session = radioRef.current;
+    if (!session.enabled || shuffleRef.current || repeatModeRef.current !== 'off'
+        || queueIndexRef.current < queueRef.current.length - 1) return true;
+    const version = playRequestVersionRef.current;
+    await refill();
+    return session === radioRef.current && version === playRequestVersionRef.current;
+  }, [radioRef, refill]);
 
   useEffect(() => { autoplayRef.current = autoplay; localStorage.setItem('musicflow_autoplay', String(autoplay)); }, [autoplay]);
   useEffect(() => { currentSongRef.current = currentSong; }, [currentSong]);
@@ -528,7 +542,7 @@ export function ClientPlayerProvider({ children }) {
         ? rawDuration
         : (activeSong?.duration || 0);
       if (
-        autoplayRef.current &&
+        !radioRef.current.enabled && autoplayRef.current &&
         activeSong?._id &&
         durationVal > 0 &&
         audio.currentTime / durationVal >= 0.8 &&
@@ -560,6 +574,7 @@ export function ClientPlayerProvider({ children }) {
       finishListeningSegment();
       maybeTrackQualifiedPlay();
       finishSessionAndReportFeedback('ended');
+      if (radioRef.current.enabled && !(await ensureNext())) return;
 
       const activeQueue = queueRef.current;
       const activeIndex = queueIndexRef.current;
@@ -584,7 +599,8 @@ export function ClientPlayerProvider({ children }) {
       }
 
       if (nextIndex === null) {
-        if (autoplayRef.current && currentSongRef.current?._id) {
+        if (!radioRef.current.enabled && autoplayRef.current && currentSongRef.current?._id) {
+          if (radioRef.current.id) selectRadio(null);
           handleAutoplayEnd(audio);
           return;
         }
@@ -675,7 +691,7 @@ export function ClientPlayerProvider({ children }) {
     prefetchedSongIdRef,
     fetchStreamUrl,
     finishSessionAndReportFeedback,
-    triggerAdInterruption,
+    triggerAdInterruption, ensureNext, radioRef, selectRadio,
   ]);
 
   // ---------------------------------------------------------------------------
@@ -692,9 +708,9 @@ export function ClientPlayerProvider({ children }) {
 
     const currentVersion = ++playRequestVersionRef.current;
 
+    finishSessionAndReportFeedback('change', radioRef.current.id);
     queueIndexRef.current = nextIndex;
     currentSongRef.current = nextSong;
-    finishListeningSegment();
     resetPlayTracking(nextSong._id);
     
     // Resolve ticketed URL
@@ -716,7 +732,7 @@ export function ClientPlayerProvider({ children }) {
       setIsPlaying(false);
       return false;
     }
-  }, [finishListeningSegment, loadLyrics, resetPlayTracking, fetchStreamUrl]);
+  }, [finishSessionAndReportFeedback, radioRef, loadLyrics, resetPlayTracking, fetchStreamUrl]);
 
   const playSong = useCallback(async (song, options = {}) => {
     const audio = audioRef.current;
@@ -731,13 +747,16 @@ export function ClientPlayerProvider({ children }) {
 
     const currentVersion = ++playRequestVersionRef.current;
 
+    if (!isSameSong) finishSessionAndReportFeedback('change', radioRef.current.id);
+    if (nextQueue !== queueRef.current || options.moodId) {
+      selectRadio(options.moodId, options.continuous);
+    }
     setQueue(nextQueue);
     setQueueIndex(nextIndex);
     queueRef.current = nextQueue;
     queueIndexRef.current = nextIndex;
 
     if (!isSameSong) {
-      finishListeningSegment();
       resetPlayTracking(nextSong._id);
       
       // Resolve ticketed URL
@@ -761,7 +780,7 @@ export function ClientPlayerProvider({ children }) {
     } catch {
       setIsPlaying(false);
     }
-  }, [finishListeningSegment, loadLyrics, resetPlayTracking, fetchStreamUrl]);
+  }, [finishSessionAndReportFeedback, radioRef, selectRadio, loadLyrics, resetPlayTracking, fetchStreamUrl]);
 
   const togglePlay = useCallback(async () => {
     const audio = audioRef.current;
@@ -858,6 +877,7 @@ export function ClientPlayerProvider({ children }) {
   }, [playSongAtIndex, seekTo]);
 
   const playNext = useCallback(async () => {
+    if (radioRef.current.enabled && !(await ensureNext())) return false;
     const activeQueue = queueRef.current;
     const activeIndex = queueIndexRef.current;
     let nextIndex = null;
@@ -872,7 +892,8 @@ export function ClientPlayerProvider({ children }) {
     }
 
     if (nextIndex === null) {
-      if (autoplayRef.current && currentSongRef.current?._id) {
+      if (!radioRef.current.enabled && autoplayRef.current && currentSongRef.current?._id) {
+        if (radioRef.current.id) selectRadio(null);
         await handleAutoplayEnd(audioRef.current);
         return true;
       }
@@ -880,7 +901,7 @@ export function ClientPlayerProvider({ children }) {
     }
 
     return playSongAtIndex(nextIndex);
-  }, [playSongAtIndex, handleAutoplayEnd]);
+  }, [playSongAtIndex, handleAutoplayEnd, ensureNext, radioRef, selectRadio]);
 
   const toggleShuffle = useCallback(() => {
     setShuffle((prev) => { const next = !prev; shuffleRef.current = next; return next; });
@@ -913,17 +934,27 @@ export function ClientPlayerProvider({ children }) {
       if (payload?.song) playSong(payload.song, { queue: payload.songs || [payload.song] });
     });
     assistant.registerCapability('LOAD_PLAYLIST', (payload) => {
-      if (payload?.songs?.length > 0) playSong(payload.songs[0], { queue: payload.songs });
+      if (payload?.songs?.length > 0) playSong(payload.songs[0], { queue: payload.songs, moodId: payload.playlistId });
     });
     assistant.registerCapability('TOGGLE_PLAY', () => {
       togglePlay();
+    });
+    assistant.registerCapability('PLAYER_CONTROL', (payload) => {
+      if (!currentSongRef.current) return;
+      switch (payload?.command) {
+        case 'pause': return pauseSong();
+        case 'resume': return resumeSong();
+        case 'next': return playNext();
+        case 'previous': return playPrevious();
+      }
     });
     return () => {
       assistant.unregisterCapability('PLAY_SONG');
       assistant.unregisterCapability('LOAD_PLAYLIST');
       assistant.unregisterCapability('TOGGLE_PLAY');
+      assistant.unregisterCapability('PLAYER_CONTROL');
     };
-  }, [assistant, playSong, togglePlay]);
+  }, [assistant, playSong, togglePlay, pauseSong, resumeSong, playNext, playPrevious]);
 
   useEffect(() => {
     if (assistant) {
@@ -937,6 +968,7 @@ export function ClientPlayerProvider({ children }) {
   // ---------------------------------------------------------------------------
 
   const stateValue = useMemo(() => ({
+    radio, selectRadio,
     currentSong,
     queue,
     queueIndex,
@@ -968,7 +1000,7 @@ export function ClientPlayerProvider({ children }) {
     isPremiumPreview,
     isKaraokeMode,
   }), [
-    currentSong, queue, queueIndex, shuffle, repeatMode,
+    radio, selectRadio, currentSong, queue, queueIndex, shuffle, repeatMode,
     isPlaying, currentTime, duration,
     lyricsData.lines, lyricsData.isSynced, lyricsData.plainText,
     lyricsLoading, activeLyricIndex, activeWordIndex, autoplay,

@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/theme/app_theme.dart';
 import '../../../core/config/api_config.dart';
+import '../../../core/audio/assistant_player_control.dart';
 import '../../../core/services/language_service.dart';
 import '../../../data/models/song_model.dart';
 import '../../../data/services/auth_service.dart';
+import '../../../data/services/assistant_api_service.dart' show AssistantApiService;
 import '../../widgets/music_flow_backdrop.dart';
 import '../../widgets/song_options_menu.dart';
 import '../../widgets/voice_ai_dj_sheet.dart';
@@ -57,18 +59,34 @@ class MoodPlaylist {
   final String description;
   final String matchStatus;
   final List<Song> songs;
+  final Map<String, String> stageStarts;
+  String? feedback;
 
   MoodPlaylist({
     required this.id,
     required this.title,
     required this.description,
     required this.matchStatus,
+    this.stageStarts = const {},
+    this.feedback,
     required this.songs,
   });
 
   factory MoodPlaylist.fromJson(Map<String, dynamic> json) {
     final rawSongs = json['songs'] is List ? json['songs'] as List : [];
+    final visible = rawSongs.whereType<Map>().map((s) => s['_id']).toSet();
+    final stages = <String, String>{};
+    for (final stage in (json['journey'] as List? ?? []).whereType<Map>()) {
+      for (final id in (stage['songIds'] as List? ?? [])) {
+        if (visible.contains(id)) {
+          stages[id.toString()] = stage['label'].toString();
+          break;
+        }
+      }
+    }
     return MoodPlaylist(
+      stageStarts: stages,
+      feedback: json['feedback']?.toString(),
       id: json['_id']?.toString() ?? '',
       title: json['title']?.toString() ?? 'Mood Music',
       description: json['description']?.toString() ?? '',
@@ -145,7 +163,9 @@ class _AiDjScreenState extends State<AiDjScreen> {
 
     try {
       final response = await http.get(
-        Uri.parse(ApiConfig.assistantConversationsEndpoint),
+        Uri.parse(ApiConfig.assistantConversationsEndpoint).replace(
+          queryParameters: {'scope': 'mood'},
+        ),
         headers: headers,
       );
       if (!mounted) return;
@@ -348,10 +368,11 @@ class _AiDjScreenState extends State<AiDjScreen> {
         headers: headers,
         body: json.encode({
           'prompt': prompt,
+          'scope': 'mood',
           if (_activeConversationId != null)
             'conversationId': _activeConversationId,
         }),
-      );
+      ).timeout(const Duration(seconds: 60));
       if (!mounted) return;
       final data = json.decode(response.body);
 
@@ -422,7 +443,8 @@ class _AiDjScreenState extends State<AiDjScreen> {
           _errorMessage = msg;
         });
         if (response.statusCode == 403 &&
-            (msg.contains('lượt AI') ||
+            (data['code'] == 'AI_QUOTA_EXCEEDED' ||
+                msg.contains('lượt AI') ||
                 msg.contains('hạn mức') ||
                 msg.contains('hết'))) {
           _showAiQuotaLimitModal(msg);
@@ -558,6 +580,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
 
     for (final action in actions) {
       if (action is! Map) continue;
+      if (handleAssistantPlayerControl(action)) continue;
       final type = action['type']?.toString();
       final payload = action['payload'];
 
@@ -951,10 +974,37 @@ class _AiDjScreenState extends State<AiDjScreen> {
     );
   }
 
+  final _rating = <String>{};
+
+  Future<void> _ratePlaylist(MoodPlaylist playlist, String value) async {
+    if (_rating.contains(playlist.id)) return;
+    setState(() => _rating.add(playlist.id));
+    final next = playlist.feedback == value ? null : value;
+    final saved = await AssistantApiService.ratePlaylist(playlist.id, next);
+    if (!mounted) return;
+    setState(() {
+      _rating.remove(playlist.id);
+      if (saved) {
+        for (final item in _playlists.where((p) => p.id == playlist.id)) {
+          item.feedback = next;
+        }
+      }
+    });
+    if (!saved && _playlists.contains(playlist)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(LanguageService().text(
+          'Chưa lưu được phản hồi. Thử lại nhé.',
+          'Could not save. Try again.',
+        ))),
+      );
+    }
+  }
+
   Widget _buildPlaylistCard(MoodPlaylist playlist) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final isFallback = playlist.matchStatus == 'fallback';
+    final isFallback = playlist.matchStatus != 'matched';
+    final l = LanguageService();
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
@@ -1034,9 +1084,46 @@ class _AiDjScreenState extends State<AiDjScreen> {
               ),
             ),
           const Divider(height: 16),
-          ...playlist.songs
-              .take(6)
-              .map((song) => _buildSongTile(playlist.songs, song)),
+          if (playlist.stageStarts.isNotEmpty)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 340),
+              child: ListView(
+                primary: false,
+                shrinkWrap: true,
+                children: [
+                  for (final song in playlist.songs) ...[
+                    if (playlist.stageStarts[song.id] case final label?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12, bottom: 4),
+                        child: Text(label, style: theme.textTheme.titleSmall),
+                      ),
+                    _buildSongTile(playlist.songs, song),
+                  ],
+                ],
+              ),
+            )
+          else
+            ...playlist.songs.take(6).map(
+              (song) => _buildSongTile(playlist.songs, song),
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final (value, icon, label) in [
+                ('like', Icons.thumb_up_outlined, l.text('Đúng gu', 'Good fit')),
+                ('dislike', Icons.thumb_down_outlined, l.text('Chưa hợp', 'Not for me')),
+              ])
+                FilterChip(
+                  selected: playlist.feedback == value,
+                  avatar: Icon(icon, size: 16),
+                  label: Text(label),
+                  onSelected: _rating.contains(playlist.id)
+                      ? null
+                      : (_) => _ratePlaylist(playlist, value),
+                ),
+            ],
+          ),
         ],
       ),
     );

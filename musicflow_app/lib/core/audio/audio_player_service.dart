@@ -2,6 +2,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
 import 'dart:ui' show Color;
 import 'audio_handler.dart';
+import '../../data/models/song_model.dart';
 
 /// Singleton service để quản lý audio playback với background support
 class AudioPlayerService {
@@ -50,6 +51,7 @@ class AudioPlayerService {
 
   /// Phát nhạc với metadata cho notification
   Future<void> play({
+    Song? song,
     required String url,
     required String title,
     required String artist,
@@ -57,6 +59,7 @@ class AudioPlayerService {
     Duration? duration,
   }) async {
     await handler.playFromUrl(
+      song: song,
       url: url,
       title: title,
       artist: artist,

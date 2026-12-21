@@ -959,8 +959,32 @@
     "empty": "You have no favorite tracks yet."
   },
   "aiMood": {
+    "stage": "Stage",
+    "track": "Track",
+    "extra": "DJ mix",
+    "playRadio": "Play continuous DJ",
+    "enableRadio": "Enable continuous DJ",
+    "stopRadio": "Turn off continuous DJ",
+    "inQueue": "tracks queued",
+    "radio_loading": "Choosing more tracks…",
+    "radio_empty": "No more matches. DJ will stop at the end of the queue.",
+    "radio_failed": "Could not load more tracks. Turn DJ off and on to retry.",
+    "radio_suspended": "Turn off shuffle and repeat to let DJ add more tracks.",
+    "save": "Save to library",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "saveError": "Save failed, retry",
+    "add": "Add",
+    "tracks": "tracks",
+    "renew": "Regenerate",
+    "replace": "Replace track",
+    "stopWaiting": "Stop waiting",
+    "minutes": "min",
     "recommendedCount": "recommended tracks",
     "closestMatch": "Closest Match",
+    "like": "Good fit",
+    "dislike": "Not for me",
+    "ratingError": "Could not save. Try again.",
     "moodMatch": "Mood Match",
     "historyTitle": "Conversation History",
     "collapseHistory": "Collapse list",
@@ -981,6 +1005,14 @@
     "voiceStopTip": "Listening... Click to stop",
     "voiceStartTip": "Talk with voice",
     "prompts": {
+      "lift": {
+        "label": "Lift my mood",
+        "prompt": "Create a playlist from sad to happy"
+      },
+      "unwind": {
+        "label": "Wind down",
+        "prompt": "Create a playlist from energetic to calm"
+      },
       "lofi": {
         "label": "Sad Lofi",
         "prompt": "Sad lofi beats for a rainy night"

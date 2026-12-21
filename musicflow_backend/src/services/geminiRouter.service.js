@@ -435,7 +435,7 @@ async function getCandidateModels({ requiresTools = false, preferredModel = null
 /**
  * Centralized wrapper to execute a block of Gemini code with routing, retries, and fallbacks.
  */
-async function executeWithModelRouter({ task, requiresTools = true, preferredModel = null, userTier = "basic" }) {
+async function executeWithModelRouter({ task, deadline = Infinity, requiresTools = true, preferredModel = null, userTier = "basic" }) {
   const candidates = await getCandidateModels({ requiresTools, preferredModel, userTier });
   
   if (candidates.length === 0) {
@@ -453,12 +453,14 @@ async function executeWithModelRouter({ task, requiresTools = true, preferredMod
     let delayMs = 1000;
 
     while (attempts <= maxRetries) {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) throw new Error("Gemini deadline exceeded");
       try {
         // Increment local RPD tracker ONLY when an actual HTTP request task is executed
         incrementRpdUsage(modelName);
 
         // Run the task and return result immediately on success
-        return await task(modelName);
+        return await task(modelName, Number.isFinite(remainingMs) ? remainingMs : undefined);
       } catch (error) {
         const errorInfo = classifyError(error);
 
@@ -488,6 +490,7 @@ async function executeWithModelRouter({ task, requiresTools = true, preferredMod
           attempts++;
           const waitTime = errorInfo.delayMs || delayMs;
           console.warn(`Gemini API retry on ${modelName} (Reason: ${errorInfo.subType || "rate_limit"}). Attempt ${attempts}/${maxRetries} in ${waitTime}ms...`);
+          if (Date.now() + waitTime >= deadline) throw error;
           await sleep(waitTime);
           delayMs *= 2;
           continue; // Loop and retry same model

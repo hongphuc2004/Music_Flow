@@ -176,9 +176,15 @@ class MainScreenState extends State<MainScreen> {
   Widget build(BuildContext context) {
     final tabs = List<Widget>.generate(
       5,
-      (index) => index == _currentIndex
-          ? _buildTabForIndex(index)
-          : (_tabCache[index] ?? const SizedBox.shrink()),
+      (index) => TickerMode(
+        enabled: index == _currentIndex,
+        child: HeroMode(
+          enabled: index == _currentIndex,
+          child: index == _currentIndex
+              ? _buildTabForIndex(index)
+              : (_tabCache[index] ?? const SizedBox.shrink()),
+        ),
+      ),
     );
 
     return MusicFlowBackdrop(

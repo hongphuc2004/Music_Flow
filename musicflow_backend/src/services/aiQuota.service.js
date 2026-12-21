@@ -4,38 +4,77 @@ const User = require("../models/user.model");
 const Artist = require("../models/artist.model");
 const { hasPremiumAccess, getUserTier } = require("../utils/premium.util");
 
-// Concurrency lock tracking with safety expiration (15 seconds)
-const activeRequests = new Map();
-const LOCK_TIMEOUT_MS = 15000;
+const Usage = require("../models/ai-usage-daily.model");
+const { randomUUID } = require("node:crypto");
+const LEASE_MS = 120000;
 
-/**
- * Acquires a concurrent request lock for the user.
- * Throws 429 if another request is already in progress within safety window.
- * Admin role bypasses the user concurrency lock.
- */
-function acquireLock(userId, userRole = null) {
-  if (userRole === "admin") {
-    return;
+// Seed before the first send or deletion on rollout.
+async function dailyUsage(actorId, actorType, now = new Date()) {
+  const key = { actorId, actorType, day: getDateStrVN(now) };
+  await Usage.init();
+  const existing = await Usage.findOne(key).lean();
+  if (existing) return existing;
+
+  const conversations = await AssistantConversation.find({ actorId, actorType }).select("_id").lean();
+  const start = getStartOfDayVN(now);
+  const used = conversations.length ? await AssistantMessage.countDocuments({
+    conversationId: { $in: conversations.map(c => c._id) },
+    role: "user",
+    createdAt: { $gte: start, $lt: new Date(start.getTime() + 86400000) },
+  }) : 0;
+  try {
+    return await Usage.findOneAndUpdate(key, { $setOnInsert: { used } },
+      { upsert: true, returnDocument: "after" }).lean();
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    return Usage.findOne(key).lean();
   }
-
-  const userKey = userId.toString();
-  const now = Date.now();
-  const existingTime = activeRequests.get(userKey);
-
-  if (existingTime && (now - existingTime < LOCK_TIMEOUT_MS)) {
-    const error = new Error("Bạn đang có một yêu cầu AI đang xử lý. Vui lòng đợi trong giây lát.");
-    error.status = 429;
-    throw error;
-  }
-  activeRequests.set(userKey, now);
 }
 
-/**
- * Releases the concurrent request lock for the user.
- */
-function releaseLock(userId) {
-  const userKey = userId.toString();
-  activeRequests.delete(userKey);
+async function reserve(actorId, role) {
+  if (role === "admin") return null;
+  const artist = role === "artist";
+  const usage = await dailyUsage(actorId, artist ? "Artist" : "User");
+  const quota = artist ? await checkArtistQuota(actorId, usage) : await checkQuota(actorId, role, usage);
+  if (quota.unlimited) return null;
+
+  // Charge before dispatch. Only this lease can refund a failed request.
+  const lease = randomUUID();
+  const now = Date.now();
+  const result = await Usage.updateOne({
+    _id: usage._id, used: { $lt: quota.limit },
+    $or: [{ leaseUntil: null }, { leaseUntil: { $lte: new Date(now) } }],
+  }, {
+    $inc: { used: 1 },
+    $set: { lease, leaseUntil: new Date(now + LEASE_MS) },
+  });
+  if (!result.modifiedCount) {
+    throw Object.assign(new Error("Yêu cầu AI đang xử lý hoặc hạn mức đã thay đổi. Vui lòng thử lại."), {
+      status: 429, code: "AI_BUSY",
+    });
+  }
+  const owner = { _id: usage._id, lease };
+  // Keep slow tool calls exclusive. A crashed worker stops refreshing its lease.
+  const renewal = setInterval(async () => {
+    try {
+      const renewed = await Usage.updateOne(owner, {
+        $set: { leaseUntil: new Date(Date.now() + LEASE_MS) },
+      });
+      if (!renewed.modifiedCount) clearInterval(renewal);
+    } catch (error) {
+      console.error("AI lease renewal failed", error.message);
+    }
+  }, LEASE_MS / 3);
+  renewal.unref();
+  return { owner, renewal };
+}
+
+async function finish(reservation, success) {
+  if (!reservation) return;
+  clearInterval(reservation.renewal);
+  const update = { $unset: { lease: 1, leaseUntil: 1 } };
+  if (!success) update.$inc = { used: -1 };
+  await Usage.updateOne(reservation.owner, update);
 }
 
 /**
@@ -82,7 +121,7 @@ function getDateStrVN(date = new Date()) {
  * @param {string} userId - ID người dùng cần kiểm tra
  * @param {string} [userRole] - Role từ token xác thực (nếu có)
  */
-async function checkQuota(userId, userRole = null) {
+async function checkQuota(userId, userRole = null, usage = null) {
   if (userRole === "admin") {
     return {
       role: "admin",
@@ -139,19 +178,7 @@ async function checkQuota(userId, userRole = null) {
   const bonusQuota = Number(user.bonusAiQuota || 0);
   const effectiveLimit = baseLimit + bonusQuota;
 
-  // Lọc chính xác các hội thoại của User (phân lập tuyệt đối với Artist)
-  const conversations = await AssistantConversation.find({ actorId: userId, actorType: "User" }).select("_id").lean();
-  const conversationIds = conversations.map((c) => c._id);
-
-  // Đếm số tin nhắn đã gửi từ 00:00 hôm nay
-  const startOfToday = getStartOfDayVN();
-  const count = conversationIds.length > 0
-    ? await AssistantMessage.countDocuments({
-        conversationId: { $in: conversationIds },
-        role: "user", // CHỈ ĐẾM TIN NHẮN DO USER GỬI LÊN, KHÔNG ĐẾM 'model'
-        createdAt: { $gte: startOfToday },
-      })
-    : 0;
+  const count = (usage || await dailyUsage(userId, "User")).used;
 
   if (count >= effectiveLimit) {
     const quotaInfo = {
@@ -178,6 +205,7 @@ async function checkQuota(userId, userRole = null) {
     }
     const error = new Error(`Bạn đã vượt quá hạn mức ${effectiveLimit} yêu cầu AI trong ngày hôm nay của tài khoản ${planLabel}. Hạn mức sẽ tự động làm mới sau 00:00.`);
     error.status = 403;
+    error.code = "AI_QUOTA_EXCEEDED";
     error.quotaInfo = quotaInfo;
     throw error;
   }
@@ -212,8 +240,7 @@ async function checkQuota(userId, userRole = null) {
  * Hạn mức an toàn mặc định: 5 requests / ngày (Free), 20 requests / ngày (Artist Studio Pro).
  * @param {string} artistId - ID nghệ sĩ từ token xác thực
  */
-async function checkArtistQuota(artistId) {
-  const startOfToday = getStartOfDayVN();
+async function checkArtistQuota(artistId, usage = null) {
 
   // Kiem tra trang thai Artist Studio Pro
   const artist = await Artist.findById(artistId).populate("proPlan").lean();
@@ -233,36 +260,7 @@ async function checkArtistQuota(artistId) {
   const limit = baseLimit + bonusAiQuota;
   const planLabel = isPro ? "Artist Studio Pro" : "Artist Studio (Free)";
 
-  const conversations = await AssistantConversation.find({
-    actorId: artistId,
-    actorType: "Artist",
-  }).select("_id").lean();
-
-  if (!conversations || conversations.length === 0) {
-    return {
-      role: "artist",
-      isPro,
-      unlimited: false,
-      tierLimit,
-      customAiLimit,
-      bonusAiQuota,
-      effectiveLimit: limit,
-      usedToday: 0,
-      used24h: 0,
-      remaining: limit,
-      limit,
-      planLabel,
-      resetTime: "00:00",
-    };
-  }
-
-  const conversationIds = conversations.map((c) => c._id);
-
-  const count = await AssistantMessage.countDocuments({
-    conversationId: { $in: conversationIds },
-    role: "user", // CHỈ ĐẾM CÁC PROMPT DO ARTIST GỬI LÊN
-    createdAt: { $gte: startOfToday },
-  });
+  const count = (usage || await dailyUsage(artistId, "Artist")).used;
 
   if (count >= limit) {
     const error = new Error(
@@ -334,48 +332,13 @@ async function checkAndTriggerQuotaRestored(userId) {
       : tierLimit;
     const limit = baseLimit + Number(user.bonusAiQuota || 0);
 
-    const conversations = await AssistantConversation.find({ actorId: userId, actorType: "User" }).select("_id").lean();
-    const conversationIds = conversations.map((c) => c._id);
-    if (conversationIds.length === 0) return;
-
-    const startOfToday = getStartOfDayVN();
     const todayDateStr = getDateStrVN();
-
-    // 1. Kiểm tra số lượng đã dùng hôm nay
-    const currentCount = await AssistantMessage.countDocuments({
-      conversationId: { $in: conversationIds },
-      role: "user",
-      createdAt: { $gte: startOfToday },
-    });
-
-    if (currentCount >= limit) {
-      // Hôm nay đã dùng hết rồi, không bắn thông báo restored
-      return;
-    }
-
-    // 2. Tìm tin nhắn gần nhất trước ngày hôm nay để kiểm tra xem ngày hoạt động trước đó có bị hết hạn mức không
-    const lastMessageBeforeToday = await AssistantMessage.findOne({
-      conversationId: { $in: conversationIds },
-      role: "user",
-      createdAt: { $lt: startOfToday },
-    }).sort({ createdAt: -1 }).lean();
-
-    if (!lastMessageBeforeToday) {
-      // Chưa từng chat ngày nào trước hôm nay -> không cần bắn thông báo
-      return;
-    }
-
-    const lastActiveDayStart = getStartOfDayVN(new Date(lastMessageBeforeToday.createdAt));
-    const lastActiveDayEnd = new Date(lastActiveDayStart.getTime() + 24 * 60 * 60 * 1000);
-
-    const countOnLastActiveDay = await AssistantMessage.countDocuments({
-      conversationId: { $in: conversationIds },
-      role: "user",
-      createdAt: { $gte: lastActiveDayStart, $lt: lastActiveDayEnd },
-    });
-
-    // Chỉ bắn thông báo nếu ngày hoạt động trước đó user THẬT SỰ đã dùng hết lượt (>= limit)
-    if (countOnLastActiveDay >= limit) {
+    const currentCount = (await dailyUsage(userId, "User")).used;
+    if (currentCount >= limit) return;
+    const previous = await Usage.findOne({
+      actorId: userId, actorType: "User", day: { $lt: todayDateStr }, used: { $gt: 0 },
+    }).sort({ day: -1 }).lean();
+    if (previous && previous.used >= limit) {
       const notificationTriggerService = require("./notificationTrigger.service");
       await notificationTriggerService.triggerQuotaRestoredNotification({
         userId,
@@ -393,8 +356,9 @@ async function checkAndTriggerQuotaRestored(userId) {
 module.exports = {
   checkQuota,
   checkArtistQuota,
-  acquireLock,
-  releaseLock,
+  dailyUsage,
+  reserve,
+  finish,
   getUserTier,
   checkAndTriggerQuotaRestored,
   getStartOfDayVN,

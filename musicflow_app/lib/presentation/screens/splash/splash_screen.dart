@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:musicflow_app/main.dart';
 import 'package:musicflow_app/data/services/auth_service.dart';
+import '../../../data/services/music_preferences.dart';
+import '../onboarding/onboarding_screen.dart';
 import 'package:musicflow_app/presentation/screens/login/login_screen.dart';
 import 'package:musicflow_app/presentation/widgets/animated_p_logo.dart';
 
@@ -92,6 +94,11 @@ class _SplashScreenState extends State<SplashScreen>
     await Future.delayed(const Duration(milliseconds: 5250));
 
     final isLoggedIn = await AuthService.isLoggedIn();
+    final introduce = await MusicPreferences.shouldIntroduce();
+    final next = isLoggedIn ? const MainScreen() : const LoginScreen();
+    final owner = introduce && isLoggedIn
+        ? (await AuthService.getCurrentUser())?.id
+        : null;
 
     if (mounted) {
       // Cinematic smooth fade transition to LoginScreen or MainScreen
@@ -99,8 +106,9 @@ class _SplashScreenState extends State<SplashScreen>
         context,
         PageRouteBuilder(
           transitionDuration: const Duration(milliseconds: 700),
-          pageBuilder: (_, animation, ___) =>
-              isLoggedIn ? const MainScreen() : const LoginScreen(),
+          pageBuilder: (_, animation, ___) => introduce
+              ? OnboardingScreen(next: next, owner: owner)
+              : next,
           transitionsBuilder: (_, animation, __, child) {
             return FadeTransition(
               opacity: CurvedAnimation(

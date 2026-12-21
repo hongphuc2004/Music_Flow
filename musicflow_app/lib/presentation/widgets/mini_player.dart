@@ -1,4 +1,5 @@
 import '../../core/services/language_service.dart';
+import 'music_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
@@ -73,6 +74,7 @@ class _MiniPlayerState extends State<MiniPlayer>
   }
 
   void _onTapDown(TapDownDetails details) {
+    if (MediaQuery.disableAnimationsOf(context)) return;
     _animController.forward();
   }
 
@@ -155,7 +157,10 @@ class _MiniPlayerState extends State<MiniPlayer>
                       Expanded(
                         child: MediaQuery.withClampedTextScaling(
                           maxScaleFactor: 1.35,
-                          child: _buildSongInfo(),
+                          child: TrackChange(
+                            track: widget.song?.id ?? widget.songTitle,
+                            child: _buildSongInfo(),
+                          ),
                         ),
                       ),
                       _buildControls(),
@@ -200,8 +205,8 @@ class _MiniPlayerState extends State<MiniPlayer>
     final songImageUrl = widget.song?.imageUrl.trim() ?? '';
     final albumArt = widget.albumArt?.trim() ?? '';
 
-    return Hero(
-      tag: 'album_art',
+    return PlayerArtworkHero(
+      url: songImageUrl,
       child: Container(
         width: 44,
         height: 44,
@@ -218,7 +223,12 @@ class _MiniPlayerState extends State<MiniPlayer>
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.small),
-          child: _buildAlbumArtImage(songImageUrl, albumArt),
+          child: TrackChange(
+            track: songImageUrl.isEmpty ? albumArt : songImageUrl,
+            child: SizedBox.expand(
+              child: _buildAlbumArtImage(songImageUrl, albumArt),
+            ),
+          ),
         ),
       ),
     );
@@ -370,6 +380,7 @@ class _MiniPlayerState extends State<MiniPlayer>
 
   void _openFullPlayer(BuildContext context) {
     if (widget.song == null) return;
+    final reduced = MediaQuery.disableAnimationsOf(context);
     Navigator.push(
       context,
       PageRouteBuilder(
@@ -380,18 +391,27 @@ class _MiniPlayerState extends State<MiniPlayer>
           onSongChanged: widget.onPlaylistItemTap,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return SlideTransition(
-            position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
-                .animate(
-                  CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeOutCubic,
-                  ),
-                ),
-            child: child,
+          if (reduced) return child;
+          final progress = animation.drive(
+            CurveTween(curve: Curves.easeOutCubic),
+          );
+          return FadeTransition(
+            opacity: progress,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, .12),
+                end: Offset.zero,
+              ).animate(progress),
+              child: child,
+            ),
           );
         },
-        transitionDuration: AppDurations.pageTransition,
+        transitionDuration: reduced
+            ? Duration.zero
+            : AppDurations.pageTransition,
+        reverseTransitionDuration: reduced
+            ? Duration.zero
+            : AppDurations.cardSlide,
       ),
     );
   }

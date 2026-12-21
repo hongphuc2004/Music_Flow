@@ -46,6 +46,24 @@ class MusicAiStarter extends StatelessWidget {
           'Create an upbeat gym playlist',
         ),
       ),
+      (
+        Icons.trending_up_rounded,
+        const Color(0xff98ceff),
+        l.text('Từ buồn đến vui', 'Lift my mood'),
+        l.text(
+          'Tạo playlist từ buồn đến vui',
+          'Create a playlist from sad to happy',
+        ),
+      ),
+      (
+        Icons.trending_down_rounded,
+        const Color(0xff73ebd2),
+        l.text('Dịu dần', 'Wind down'),
+        l.text(
+          'Tạo playlist từ sôi động đến thư giãn',
+          'Create a playlist from energetic to calm',
+        ),
+      ),
     ];
     final motion = !MediaQuery.disableAnimationsOf(context);
     return SingleChildScrollView(

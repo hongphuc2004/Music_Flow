@@ -5,7 +5,7 @@ const Topic = require("../models/topic.model");
 const Artist = require("../models/artist.model");
 const AssistantConversation = require("../models/assistant-conversation.model");
 const AssistantMessage = require("../models/assistant-message.model");
-const MoodPlaylist = require("../models/mood-playlist.model");
+const songHistory = require("./assistantSongHistory");
 const User = require("../models/user.model");
 const { normalizeText, unique, escapeRegex, extractPromptTerms } = require("../utils/string.util");
 const {
@@ -16,18 +16,17 @@ const { executeAssistantToolCalls } = require("./assistantToolCalls.util");
 
 const promptBuilder = require("../ai/promptBuilder.service");
 const aiIntent = require("./aiIntent.service");
+const { journeyFor } = require("./moodSelection.service");
+const { parseEdit, editPlaylist } = require("./moodEdit.service");
+const { routeListener } = require("./listenerRouting.service");
 const moodPlaylistService = require("./moodPlaylist.service");
 
 const {
-  DEFAULT_PLAYLIST_SONGS,
-  MAX_PLAYLIST_SONGS_LIMIT,
   analyzeMood,
   findMatchedArtists,
   findSongsByArtists,
   artistNames,
 } = moodPlaylistService;
-
-const MOOD_TOPIC_MAP = promptBuilder.getMoodTopicMap();
 
 function buildExternalSongNotFoundMessage(title, artist, links, noun = "bài") {
   const artistText = artist ? ` của ${artist}` : "";
@@ -511,7 +510,7 @@ function getToolsForRole(actorRole) {
           artist: { type: "STRING", description: "Tên ca sĩ chỉ định (nếu có)." },
           count: {
             type: "NUMBER",
-            description: "Số lượng bài hát người dùng muốn có trong playlist (ví dụ: 10, 20, 25...). Không bắt buộc; nếu người dùng không yêu cầu số lượng cụ thể thì để trống (hệ thống sẽ tự mặc định là 15 bài).",
+            description: "Số lượng bài hát người dùng muốn có trong playlist (ví dụ: 10, tối đa 20 bài). Không bắt buộc; nếu người dùng không yêu cầu số lượng cụ thể thì để trống (hệ thống sẽ tự mặc định là 15 bài).",
           },
           empathyIntro: {
             type: "STRING",
@@ -691,7 +690,7 @@ class AssistantService {
     const count = intentData.count || params.count || null;
 
     const explicitArtistQuery = aiIntent.extractExplicitArtistQuery(cleanPrompt);
-    if (explicitArtistQuery) {
+    if (explicitArtistQuery && intent !== aiIntent.INTENTS.CREATE_PLAYLIST) {
       intent = aiIntent.INTENTS.SEARCH_ARTIST;
       artist = explicitArtistQuery;
       action = /\b(phat|bat|mo|play)\b/i.test(normalizeText(cleanPrompt)) ? "play" : "search";
@@ -700,7 +699,7 @@ class AssistantService {
     // A specific existence query must never become a broad genre search.
     // This guard also validates Gemini tool arguments, because the model may
     // confuse a song title with a country/genre keyword.
-    const specificExistenceTitle = aiIntent.extractSpecificSongExistenceTitle(cleanPrompt);
+    const specificExistenceTitle = params.localOnly ? null : aiIntent.extractSpecificSongExistenceTitle(cleanPrompt);
     if (specificExistenceTitle) {
       const specificAction = intent === aiIntent.INTENTS.PLAY_MUSIC || action === "play"
         ? "play"
@@ -1005,7 +1004,9 @@ class AssistantService {
         const reqCount = count || aiIntent.extractRequestedCount(cleanPrompt);
         const resObj = await this.generatePlaylistInternal({
           prompt: cleanPrompt,
-          mood: mood || analysis.mood,
+          mood,
+          artistHint: artist || explicitArtistQuery,
+          localOnly: params.localOnly,
           count: reqCount,
           userId: actorId,
           conversationId,
@@ -1016,7 +1017,7 @@ class AssistantService {
         playlist = resObj.playlist;
         songs = resObj.songs;
         assistantText = resObj.assistantText;
-        clientActions.push({
+        if (songs.length) clientActions.push({
           type: "LOAD_PLAYLIST",
           payload: { playlistId: playlist._id, playlist, songs },
         });
@@ -1036,7 +1037,7 @@ class AssistantService {
         query: targetMood === "sad" ? "nhạc buồn" : (targetMood === "chill" ? "chill" : cleanPrompt),
         limit: 10,
       });
-      const songsList = searchRes?.songs || [];
+      const songsList = moodPlaylistService.filterExcluded(searchRes?.songs || [], analyzeMood(cleanPrompt));
 
       if (songsList.length > 0) {
         const moodDesc = targetMood === "sad" ? "nhẹ nhàng, lắng đọng" : (targetMood === "chill" ? "thư giãn, chill nhẹ" : "phù hợp");
@@ -1210,6 +1211,8 @@ class AssistantService {
    */
   async processMessage({
     prompt,
+    sourcePlaylistId,
+    targetSongId,
     conversationId,
     actorId,
     actorType,
@@ -1224,37 +1227,26 @@ class AssistantService {
       throw new Error("Prompt is empty");
     }
 
-    // Quota & Concurrency handling by role
-    const aiQuotaService = require("./aiQuota.service");
-    if (actorRole === "admin") {
-      // Admin: Bypass toàn bộ quota nội bộ của MusicFlow và không áp dụng user lock 15s
-    } else if (actorRole === "artist") {
-      // Artist: Áp dụng lock và kiểm tra Artist Quota (Free: 5, Pro: 20)
-      aiQuotaService.acquireLock(actorId, actorRole);
-      try {
-        await aiQuotaService.checkArtistQuota(actorId);
-      } catch (err) {
-        aiQuotaService.releaseLock(actorId);
-        throw err;
-      }
-    } else {
-      // User: Áp dụng lock và kiểm tra User Quota theo gói cước (Free: 3, PLUS: 20, PREMIUM: 50)
-      aiQuotaService.acquireLock(actorId, actorRole);
-      try {
-        await aiQuotaService.checkQuota(actorId, actorRole);
-      } catch (err) {
-        aiQuotaService.releaseLock(actorId);
-        throw err;
-      }
+    const edit = actorRole === "user" ? parseEdit(rawPrompt) : null;
+    if ((sourcePlaylistId || targetSongId) && (!edit || !mongoose.isObjectIdOrHexString(sourcePlaylistId)
+        || !mongoose.isObjectIdOrHexString(conversationId)
+        || (targetSongId && (edit.kind !== "replace" || !mongoose.isObjectIdOrHexString(targetSongId))))) {
+      throw Object.assign(new Error("Yêu cầu chỉnh playlist không hợp lệ."), { status: 400 });
     }
-
+    if (targetSongId) edit.songId = targetSongId;
+    const quota = require("./aiQuota.service");
+    const reservation = await quota.reserve(actorId, actorRole);
+    let saved = false;
     try {
       // 1. Resolve or Create Conversation
       let conversation = null;
       if (conversationId && mongoose.Types.ObjectId.isValid(conversationId)) {
-        conversation = await AssistantConversation.findOne({ _id: conversationId, actorId });
+        conversation = await AssistantConversation.findOne({ _id: conversationId, actorId, actorType, scope });
       }
 
+      if (edit && conversationId && !conversation) {
+        throw Object.assign(new Error("Không tìm thấy cuộc trò chuyện."), { status: 404 });
+      }
       if (!conversation) {
         conversation = await AssistantConversation.create({
           actorId,
@@ -1271,25 +1263,32 @@ class AssistantService {
       const personalizationService = require("./personalization.service");
       const aiOrchestrator = require("./aiOrchestrator.service");
 
+      const route = edit ? { kind: "edit" } : actorRole === "user"
+        ? routeListener(cleanPrompt)
+        : { kind: actorRole !== "artist" && journeyFor(cleanPrompt) ? "local" : "auto" };
+      const useGemini = Boolean(process.env.GEMINI_API_KEY) && ["auto", "gemini", "enrich"].includes(route.kind);
+      const useOrchestrator = useGemini && route.kind !== "gemini";
+      const fastPath = actorRole === "user" && ["local", "social", "control", "edit"].includes(route.kind);
       const [recentRaw, actorDoc, userProfile, orchestration] = await Promise.all([
-        AssistantMessage.find({ conversationId: conversation._id })
+        fastPath ? [] : AssistantMessage.find({ conversationId: conversation._id })
           .sort({ createdAt: -1, _id: -1 })
           .limit(12)
           .lean(),
-        actorType === "User" && actorId
+        fastPath ? null : actorType === "User" && actorId
           ? User.findById(actorId).populate("premiumPlan").lean()
           : actorType === "Artist" && actorId
           ? Artist.findById(actorId).lean()
           : Promise.resolve(null),
-        actorType === "User" && actorId
+        !fastPath && actorType === "User" && actorId
           ? personalizationService.getUserMusicProfile(actorId)
           : Promise.resolve(null),
-        process.env.GEMINI_API_KEY
-          ? aiOrchestrator.processUserRequest({ userPrompt: cleanPrompt })
+        useOrchestrator
+          ? aiOrchestrator.processUserRequest({ userPrompt: cleanPrompt, forceEnrich: route.kind === "enrich" })
           : Promise.resolve(null),
       ]);
 
       const recentMessages = recentRaw.reverse();
+      await songHistory.refresh(recentMessages, actorRole === "artist" ? actorId : null);
       const recentContext = extractRecentContextFromHistory(recentMessages);
 
       let assistantText = "";
@@ -1318,8 +1317,26 @@ class AssistantService {
         contextMemorySummary += `[Context Memory - Current Song/Item: ${recentContext.lastSong.title}] `;
       }
 
-      // 3. AI Execution via Gemini Model Router
-      if (process.env.GEMINI_API_KEY) {
+      // Social replies reuse the existing deterministic chat responses below.
+      if (route.kind === "edit") {
+        const result = await editPlaylist({ userId: actorId, conversationId: conversation._id, sourcePlaylistId, edit });
+        assistantText = result.assistantText;
+        playlist = result.playlist || null;
+        songs = result.songs || [];
+        metadata = playlist ? { type: "create_mood_playlist", playlistId: playlist._id } : { type: "playlist_unchanged" };
+      } else if (route.kind === "control") {
+        assistantText = route.reply;
+        clientActions.push({ type: "PLAYER_CONTROL", payload: { command: route.control } });
+        metadata = { type: "player_control", command: route.control };
+      } else if (route.kind === "local") {
+        const result = await this.executeMusicAction({
+          intent: route.intent || aiIntent.INTENTS.CREATE_PLAYLIST,
+          artist: route.artist, action: route.action, count: route.count, localOnly: fastPath,
+          cleanPrompt, actorId, actorRole,
+          conversationId: conversation._id, recentContext, userTier, mode,
+        });
+        ({ assistantText, clientActions, playlist, songs, metadata } = result);
+      } else if (useGemini) {
         const geminiRouter = require("./geminiRouter.service");
         const systemInstruction = buildSystemInstruction(actorRole, {
           aiMemory: userProfile?.aiMemory,
@@ -1333,16 +1350,17 @@ class AssistantService {
 
         try {
           await geminiRouter.executeWithModelRouter({
+            deadline: Date.now() + 30000,
             preferredModel,
             userTier,
             requiresTools: true,
-            task: async (modelName) => {
+            task: async (modelName, remainingMs) => {
               const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
               const model = genAI.getGenerativeModel({
                 model: modelName,
                 systemInstruction,
                 tools: getToolsForRole(actorRole),
-              });
+              }, { timeout: remainingMs });
 
               // Convert history
               const chatHistory = buildGeminiHistory(recentMessages);
@@ -1385,7 +1403,7 @@ class AssistantService {
                           toolPlaylist = resObj.playlist;
                           toolSongs = resObj.songs;
                           toolText = resObj.assistantText;
-                          toolActions.push({
+                          if (toolSongs.length) toolActions.push({
                             type: "LOAD_PLAYLIST",
                             payload: { playlistId: toolPlaylist._id, playlist: toolPlaylist, songs: toolSongs },
                           });
@@ -1502,7 +1520,7 @@ class AssistantService {
                         toolPlaylist = resObj.playlist;
                         toolSongs = resObj.songs;
                         toolText = resObj.assistantText;
-                        toolActions.push({
+                        if (toolSongs.length) toolActions.push({
                           type: "LOAD_PLAYLIST",
                           payload: { playlistId: toolPlaylist._id, playlist: toolPlaylist, songs: toolSongs },
                         });
@@ -1630,8 +1648,8 @@ class AssistantService {
                   isMusicIntent &&
                   !isSongMeaningPrompt &&
                   (!Array.isArray(songs) || songs.length === 0) &&
-                  (isMoodOrPlaylistRequest(cleanPrompt) ||
-                    /(goi y|de xuat|tim cho|bai nao|nhac nao|hop tam trang|playlist|danh sach)/i.test(normalizedUserPrompt));
+                  ((isPlaylistIntent(cleanPrompt) && /\b(nhac|bai hat|ca khuc|nghe|phat)\b/.test(normalizedUserPrompt)) ||
+                    /\b(goi y|de xuat|tim cho|bai nao|nhac nao|hop tam trang|playlist|danh sach)\b/.test(normalizedUserPrompt));
                 const isImageReq = /(draw|create image|generate image|artwork|tam hinh|tam anh|buc tranh|buc anh|buc hinh)/i.test(normalizedUserPrompt) || (/\b(tao|sinh|ve)\b.*?\b(anh|hinh|tranh)\b/i.test(normalizedUserPrompt) && !/\b(playlist|danh sach|nhac|bai hat|ca khuc|am nhac)\b/i.test(normalizedUserPrompt));
                 if ((geminiNotFoundIndicators.test(assistantText) && isMusicIntent) || isMusicRecommendWithoutDb) {
                   console.log("[Post-Gemini Validation] Gemini responded without tool/DB songs for music/mood intent. Resetting to fallback engine.");
@@ -1745,12 +1763,15 @@ class AssistantService {
           conversationId: conversation._id,
           role: "model",
           content: assistantText,
-          metadata,
+          metadata: songHistory.references(metadata),
           createdAt: new Date(Date.now() + 10),
         }),
         conversation.save(),
       ]);
 
+      saved = true;
+      // Return the live results for this response only.
+      assistantMsg.metadata = metadata;
       return {
         conversation,
         messages: [userMsg, assistantMsg],
@@ -1762,10 +1783,9 @@ class AssistantService {
         metadata: assistantMsg.metadata || metadata,
       };
     } finally {
-      if (actorId) {
-        const aiQuotaService = require("./aiQuota.service");
-        aiQuotaService.releaseLock(actorId);
-      }
+      await quota.finish(reservation, saved).catch(err =>
+        console.error("AI quota finalization failed", err.message)
+      );
     }
   }
 
@@ -1774,6 +1794,7 @@ class AssistantService {
    */
   async generatePlaylistInternal({
     prompt,
+    localOnly = false,
     mood,
     artistHint,
     count = null,
@@ -1783,6 +1804,7 @@ class AssistantService {
   }) {
     return moodPlaylistService.generatePlaylist({
       prompt,
+      localOnly,
       mood,
       artistHint,
       count,

@@ -1,5 +1,5 @@
 import { useRef, useCallback } from 'react';
-import { clientSongsApi } from '../../services/client.service.js';
+import { clientAssistantApi, clientSongsApi } from '../../services/api';
 
 /**
  * useTracking — play listen-time tracking hook.
@@ -93,7 +93,7 @@ export function useTracking(audioRef, currentSongRef) {
     if (listenedSeconds < thresholdSeconds) return;
 
     tracking.submitted = true;
-    clientSongsApi.trackPlay(activeSong._id).then((res) => {
+    tracking.submission = clientSongsApi.trackPlay(activeSong._id).then((res) => {
       if (res.data?.success && res.data?.playEventId) {
         tracking.playEventId = res.data.playEventId;
       }
@@ -105,12 +105,12 @@ export function useTracking(audioRef, currentSongRef) {
   /**
    * Stage 2 Lifecycle: Finalize listening session and report feedback (playDuration, completionRate, skipped, completed).
    */
-  const finishSessionAndReportFeedback = useCallback((reason = 'change') => {
+  const finishSessionAndReportFeedback = useCallback((reason = 'change', moodId) => {
     const tracking = playTrackingRef.current;
     const audio = audioRef.current;
     const activeSong = currentSongRef.current;
 
-    if (!activeSong?._id || tracking.feedbackReported) return;
+    if (!activeSong?._id || tracking.songId !== activeSong._id || tracking.feedbackReported) return;
 
     finishListeningSegment();
 
@@ -139,6 +139,18 @@ export function useTracking(audioRef, currentSongRef) {
 
     tracking.feedbackReported = true;
 
+    if (moodId && skipped && totalDuration < 15) {
+      clientAssistantApi.skipTrack(moodId, activeSong._id).catch(() => {});
+    }
+    // A user can change tracks while the qualified play request is still pending.
+    if (tracking.submission && !tracking.playEventId) {
+      tracking.submission.then(() => {
+        if (tracking.playEventId) {
+          clientSongsApi.updatePlayFeedback(activeSong._id, tracking.playEventId, payload).catch(() => {});
+        }
+      });
+      return;
+    }
     // Use sendBeacon if available for unload/pagehide, otherwise clientSongsApi
     if (tracking.playEventId) {
       const url = `/api/songs/${activeSong._id}/play-events/${tracking.playEventId}`;

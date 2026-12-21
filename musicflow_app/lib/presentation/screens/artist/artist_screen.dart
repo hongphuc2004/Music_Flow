@@ -17,6 +17,7 @@ import 'package:musicflow_app/presentation/screens/artist/artist_popular_section
 import 'package:musicflow_app/presentation/screens/artist/artist_release_section.dart';
 import 'package:musicflow_app/presentation/screens/artist/artist_shared.dart';
 import 'package:musicflow_app/presentation/widgets/artist_share_sheet.dart';
+import 'package:musicflow_app/presentation/widgets/mini_player_wrapper.dart';
 
 class ArtistScreen extends StatefulWidget {
   final String artistName;
@@ -196,15 +197,18 @@ class _ArtistScreenState extends State<ArtistScreen> {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           bottom: false,
-          child: Stack(
-            children: [
-              _buildBody(),
-              Positioned(
-                top: 24,
-                left: 28,
-                child: _buildFixedBackButton(),
-              ),
-            ],
+          child: MiniPlayerWrapper(
+            showFloatingNavBar: false,
+            child: Stack(
+              children: [
+                _buildBody(),
+                Positioned(
+                  top: 24,
+                  left: 28,
+                  child: _buildFixedBackButton(),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -15,7 +15,6 @@ import {
   ListItem,
   ListItemText,
   ListItemButton,
-  Divider,
   Collapse,
   Button,
   useTheme,
@@ -33,9 +32,6 @@ import {
   HistoryRounded as HistoryIcon,
   ChatBubbleOutlineRounded as ChatIcon,
   ChevronLeftRounded as BackIcon,
-  MusicNoteRounded as MusicIcon,
-  PlayArrowRounded as PlayIcon,
-  PauseRounded as PauseIcon,
   DownloadRounded as DownloadIcon,
   OpenInNewRounded as OpenIcon,
   MicRounded as MicIcon,
@@ -47,6 +43,8 @@ import { useAssistant } from './AssistantProvider';
 import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import useVoiceRecognition from '../../hooks/useVoiceRecognition';
 import { PaperPlaneSendButton } from './PaperPlaneSendButton';
+import useChatScroll from './useChatScroll';
+import AssistantPlaylistCard from './AssistantPlaylistCard';
 import FormattedBotContent from './FormattedBotContent';
 
 export default function AssistantHost() {
@@ -62,10 +60,10 @@ export default function AssistantHost() {
     playlists,
     isLoading,
     sendMessage,
+    cancelRequest,
     loadConversationDetail,
     startNewConversation,
     deleteConversation,
-    executeCapability,
     upgradeDialogOpen,
     setUpgradeDialogOpen,
   } = useAssistant();
@@ -75,7 +73,7 @@ export default function AssistantHost() {
   const [inputText, setInputText] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [isInputShaking, setIsInputShaking] = useState(false);
-  const messagesEndRef = useRef(null);
+  const { containerRef, contentRef } = useChatScroll(activeConversationId, messages, isOpen && !showHistory);
   const panelRef = useRef(null);
   const sendButtonRef = useRef(null);
 
@@ -432,13 +430,6 @@ export default function AssistantHost() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, setIsOpen]);
 
-  // Scroll to bottom of chat
-  useEffect(() => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages, isLoading]);
-
   if (!userRole) return null; // Only show for logged in users
 
   const handleSend = async (overrideText, isVoiceOverride = false) => {
@@ -507,7 +498,7 @@ export default function AssistantHost() {
   };
 
   return (
-    <Box sx={{ position: 'fixed', zIndex: 9999 }}>
+    <Box sx={{ position: 'fixed', zIndex: (theme) => theme.zIndex.modal - 1 }}>
       {/* LAUNCHER BUTTON - Lucian UX/UI Prompt #215 with Draggable Mobility & Collision Avoidance */}
       <Tooltip title={isOpen ? t('assistant.tooltipClose') : t('assistant.tooltipOpen')} placement="left">
         <Box
@@ -899,7 +890,7 @@ export default function AssistantHost() {
         </Box>
 
           {/* MAIN PANEL CONTENT */}
-          <Box sx={{ flexGrow: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+          <Box key={showHistory ? 'history' : 'chat'} ref={containerRef} sx={{ flexGrow: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
             {showHistory ? (
               /* HISTORY VIEW */
               <Box sx={{ p: 1.5 }}>
@@ -964,7 +955,7 @@ export default function AssistantHost() {
               </Box>
             ) : (
               /* CHAT MESSAGES VIEW */
-              <Box sx={{ p: 2, flexGrow: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <Box ref={contentRef} sx={{ p: 2, flex: '1 0 auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {messages.length === 0 ? (
                   <Stack
                     spacing={2.5}
@@ -990,6 +981,9 @@ export default function AssistantHost() {
                 ) : (
                   messages.map((msg) => {
                     const isAssistant = msg.role === 'assistant';
+                    const linkedPlaylist = isAssistant && msg.playlistId
+                      ? playlists.find(p => p._id === msg.playlistId || p.id === msg.playlistId)
+                      : null;
                     const imageUrl = isAssistant ? (msg.metadata?.imageUrl || 
                       msg.metadata?.image || 
                       (msg.content && msg.content.match(/\((https:\/\/image\.pollinations\.ai[^)]+)\)/)?.[1])) : null;
@@ -1003,7 +997,11 @@ export default function AssistantHost() {
                         direction="row"
                         justifyContent={isAssistant ? 'flex-start' : 'flex-end'}
                         spacing={1}
-                        sx={{ maxWidth: '85%', alignSelf: isAssistant ? 'flex-start' : 'flex-end' }}
+                        sx={{
+                          width: linkedPlaylist ? '100%' : undefined,
+                          maxWidth: linkedPlaylist ? '100%' : '85%',
+                          alignSelf: isAssistant ? 'flex-start' : 'flex-end',
+                        }}
                       >
                         {isAssistant && (
                           <Avatar
@@ -1032,6 +1030,7 @@ export default function AssistantHost() {
                                   content={cleanContent}
                                   metadata={msg.metadata}
                                   playlists={playlists}
+                                  linkedPlaylist={linkedPlaylist}
                                   onPlaySong={handlePlaySong}
                                 />
                               ) : (
@@ -1224,15 +1223,7 @@ export default function AssistantHost() {
                               </Stack>
                             )}
                           </Paper>
-                          {isAssistant && msg.playlistId && (
-                            <CompactPlaylistCard
-                              playlistId={msg.playlistId}
-                              playlists={playlists}
-                              onPlaySong={(song, songs) => executeCapability('PLAY_SONG', { song, songs })}
-                              onPlayAll={(songs) => executeCapability('LOAD_PLAYLIST', { songs })}
-                            />
-                          )}
-
+                          {linkedPlaylist && <AssistantPlaylistCard playlist={linkedPlaylist} />}
                         </Stack>
                       </Stack>
                     );
@@ -1264,7 +1255,7 @@ export default function AssistantHost() {
                     </Paper>
                   </Stack>
                 )}
-                <div ref={messagesEndRef} />
+                {isLoading && <Button size="small" onClick={cancelRequest}>{t('aiMood.stopWaiting')}</Button>}
               </Box>
             )}
           </Box>
@@ -1517,185 +1508,5 @@ export default function AssistantHost() {
         </DialogContent>
       </Dialog>
     </Box>
-  );
-}
-
-// Hỗ trợ hiển thị Playlist thu nhỏ trong khung chat trợ lý
-function CompactPlaylistCard({ playlistId, playlists, onPlaySong, onPlayAll }) {
-  const { t } = useLanguage();
-  const playlist = playlists.find(p => p._id === playlistId || p.id === playlistId);
-  const { currentSong, isPlaying, executeCapability } = useAssistant();
-  const containerRef = useRef(null);
-  
-  const songs = playlist?.songs || [];
-
-  const isCurrentPlaylistPlaying = (() => {
-    if (!isPlaying || !currentSong) return false;
-    return songs.some(song => song._id === currentSong._id || song.id === currentSong._id);
-  })();
-
-  useEffect(() => {
-    if (!currentSong || !containerRef.current) return;
-
-    // Find the element of the currently playing song inside our container
-    const activeElement = containerRef.current.querySelector('.active-song-item');
-    if (activeElement) {
-      const container = containerRef.current;
-      const parentRect = container.getBoundingClientRect();
-      const childRect = activeElement.getBoundingClientRect();
-
-      // Check if the playing song element is out of the container's visible area
-      const isOutOfView = childRect.top < parentRect.top || childRect.bottom > parentRect.bottom;
-
-      if (isOutOfView) {
-        activeElement.scrollIntoView({
-          behavior: 'smooth',
-          block: 'nearest'
-        });
-      }
-    }
-  }, [currentSong]);
-
-  const handlePlayAllClick = (e) => {
-    e.stopPropagation();
-    if (isCurrentPlaylistPlaying) {
-      executeCapability('TOGGLE_PLAY');
-    } else {
-      const isSongInPlaylist = currentSong && songs.some(song => song._id === currentSong._id || song.id === currentSong._id);
-      if (isSongInPlaylist) {
-        executeCapability('TOGGLE_PLAY');
-      } else {
-        onPlayAll(songs);
-      }
-    }
-  };
-
-  return (
-    <Paper
-      elevation={2}
-      sx={{
-        mt: 1,
-        p: 1.5,
-        borderRadius: 2.5,
-        border: '1px solid rgba(139, 92, 246, 0.25)',
-        background: (theme) => theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.7)' : '#f8fafc',
-        width: '100%',
-        boxSizing: 'border-box',
-      }}
-    >
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-        <SparklesIcon sx={{ color: '#8b5cf6', fontSize: 16 }} />
-        <Typography variant="caption" fontWeight={850} noWrap sx={{ flexGrow: 1, color: 'text.primary' }}>
-          {playlist.title}
-        </Typography>
-
-        {songs.length > 0 && (
-          <Tooltip title={isCurrentPlaylistPlaying ? t('assistant.pause', 'Tạm dừng') : t('assistant.playAll', 'Phát tất cả')}>
-            <IconButton
-              size="small"
-              onClick={handlePlayAllClick}
-              sx={{
-                color: '#8b5cf6',
-                p: 0.5,
-                bgcolor: 'rgba(139, 92, 246, 0.1)',
-                '&:hover': {
-                  bgcolor: 'rgba(139, 92, 246, 0.2)',
-                }
-              }}
-            >
-              {isCurrentPlaylistPlaying ? (
-                <PauseIcon sx={{ fontSize: 18 }} />
-              ) : (
-                <PlayIcon sx={{ fontSize: 18 }} />
-              )}
-            </IconButton>
-          </Tooltip>
-        )}
-      </Stack>
-      <Divider sx={{ my: 0.75 }} />
-      <Stack
-        ref={containerRef}
-        spacing={0.5}
-        sx={{
-          maxHeight: '30vh',
-          overflowY: 'auto',
-          pr: 0.5,
-          '&::-webkit-scrollbar': {
-            width: '4px',
-          },
-          '&::-webkit-scrollbar-track': {
-            background: 'transparent',
-          },
-          '&::-webkit-scrollbar-thumb': {
-            background: 'rgba(139, 92, 246, 0.3)',
-            borderRadius: '4px',
-          },
-          '&::-webkit-scrollbar-thumb:hover': {
-            background: 'rgba(139, 92, 246, 0.5)',
-          },
-        }}
-      >
-        {songs.map((song, index) => {
-          if (!song) return null;
-          const artistName = Array.isArray(song.artists)
-            ? song.artists.map((a) => a?.name || a).filter(Boolean).join(', ')
-            : t('assistant.unknownArtist', 'Nghệ sĩ ẩn danh');
-
-          const isCurrentSong = currentSong && (currentSong._id === song._id || currentSong.id === song._id);
-
-          return (
-            <Stack
-              key={song._id || index}
-              direction="row"
-              alignItems="center"
-              spacing={1}
-              onClick={() => onPlaySong(song, songs)}
-              className={isCurrentSong ? 'active-song-item' : ''}
-              sx={{
-                p: 0.5,
-                borderRadius: 1,
-                cursor: 'pointer',
-                bgcolor: isCurrentSong ? 'rgba(139, 92, 246, 0.12)' : 'transparent',
-                transition: 'all 0.2s ease',
-                '&:hover': {
-                  bgcolor: isCurrentSong ? 'rgba(139, 92, 246, 0.2)' : 'action.hover'
-                }
-              }}
-            >
-              <Avatar
-                src={song.imageUrl}
-                variant="rounded"
-                sx={{ width: 24, height: 24, borderRadius: 0.5 }}
-              >
-                <MusicIcon sx={{ fontSize: 14 }} />
-              </Avatar>
-              <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                <Typography
-                  variant="caption"
-                  fontWeight={isCurrentSong ? 850 : 700}
-                  noWrap
-                  sx={{
-                    display: 'block',
-                    fontSize: 11,
-                    lineHeight: 1.2,
-                    color: isCurrentSong ? '#8b5cf6' : 'text.primary'
-                  }}
-                >
-                  {song.title}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: 9, lineHeight: 1 }}>
-                  {artistName}
-                </Typography>
-              </Box>
-            </Stack>
-          );
-        })}
-        {songs.length === 0 && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', p: 1, textAlign: 'center' }}>
-            {t('assistant.noSongs', 'Chưa có bài hát nào.')}
-          </Typography>
-        )}
-      </Stack>
-    </Paper>
   );
 }

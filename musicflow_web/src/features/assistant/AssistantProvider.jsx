@@ -22,6 +22,13 @@ export const AssistantProvider = ({ children }) => {
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [playlists, setPlaylists] = useState([]);
+  const requestRef = useRef(null);
+  const cancelRequest = useCallback(() => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setMessages(items => items.filter(m => !m._id.startsWith('temp-user-')));
+    setIsLoading(false);
+  }, []);
   const [isLoading, setIsLoading] = useState(false);
   const [scope, setScope] = useState('global'); // 'global' | 'mood'
   const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
@@ -73,6 +80,8 @@ export const AssistantProvider = ({ children }) => {
   useEffect(() => {
     if (previousActorSessionKeyRef.current === actorSessionKey) return;
     previousActorSessionKeyRef.current = actorSessionKey;
+    requestRef.current?.abort();
+    requestRef.current = null;
     setConversations([]);
     setActiveConversationId(null);
     setMessages([]);
@@ -130,12 +139,15 @@ export const AssistantProvider = ({ children }) => {
   // Load details and message history of a conversation
   const loadConversationDetail = useCallback(async (convId) => {
     if (!convId) return;
+    cancelRequest();
+    const controller = new AbortController();
+    requestRef.current = controller;
     const requestSessionKey = actorSessionKeyRef.current;
     setIsLoading(true);
     try {
-      const res = await clientAssistantApi.getConversation(convId);
+      const res = await clientAssistantApi.getConversation(convId, controller.signal);
       if (res.data?.success) {
-        if (actorSessionKeyRef.current !== requestSessionKey) return;
+        if (controller.signal.aborted || actorSessionKeyRef.current !== requestSessionKey) return;
         const { conversation, messages: chatMsgs, playlists: chatPlaylists } = res.data.data;
         setActiveConversationId(conversation._id);
         setScope(conversation.scope || 'global');
@@ -150,15 +162,16 @@ export const AssistantProvider = ({ children }) => {
         setMessages(mapped);
       }
     } catch (err) {
-      if (actorSessionKeyRef.current !== requestSessionKey) return;
+      if (controller.signal.aborted || actorSessionKeyRef.current !== requestSessionKey) return;
       console.warn('Failed to load conversation detail:', err);
       showToast({ message: 'Không thể tải lịch sử cuộc trò chuyện.', severity: 'error' });
     } finally {
-      if (actorSessionKeyRef.current === requestSessionKey) {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
         setIsLoading(false);
       }
     }
-  }, [showToast]);
+  }, [showToast, cancelRequest]);
 
   // Start a new blank conversation
   const startNewConversation = useCallback((newScope = 'global') => {
@@ -166,7 +179,8 @@ export const AssistantProvider = ({ children }) => {
     setMessages([]);
     setPlaylists([]);
     setScope(newScope);
-  }, []);
+    cancelRequest();
+  }, [cancelRequest]);
 
   // Execute client-side actions returned by AI
   const executeClientActions = useCallback((actions) => {
@@ -174,7 +188,6 @@ export const AssistantProvider = ({ children }) => {
 
     actions.forEach((action) => {
       const { type, payload } = action;
-      console.log(`Executing assistant clientAction: ${type}`, payload);
 
       if (type === 'OPEN_ROUTE' && payload?.route) {
         navigate(payload.route);
@@ -189,8 +202,8 @@ export const AssistantProvider = ({ children }) => {
   }, [navigate, showToast]);
 
   // Send a message
-  const sendMessage = useCallback(async (text, preferredModel) => {
-    if (!text || !text.trim()) return;
+  const sendMessage = useCallback(async (text, preferredModel, edit = {}) => {
+    if (!text || !text.trim() || requestRef.current) return;
     const requestSessionKey = actorSessionKeyRef.current;
     
     // Check if user is logged in
@@ -202,6 +215,8 @@ export const AssistantProvider = ({ children }) => {
       return;
     }
 
+    const controller = new AbortController();
+    requestRef.current = controller;
     const tempUserMessage = {
       _id: `temp-user-${Date.now()}`,
       role: 'user',
@@ -215,15 +230,17 @@ export const AssistantProvider = ({ children }) => {
     try {
       const payload = {
         prompt: text,
+        sourcePlaylistId: edit.sourcePlaylistId,
+        targetSongId: edit.targetSongId,
         conversationId: activeConversationId || undefined,
         scope,
         context: currentContext,
         model: preferredModel || undefined,
       };
 
-      const res = await clientAssistantApi.sendMessage(payload);
+      const res = await clientAssistantApi.sendMessage(payload, controller.signal);
       if (res.data?.success) {
-        if (actorSessionKeyRef.current !== requestSessionKey) return;
+        if (controller.signal.aborted || actorSessionKeyRef.current !== requestSessionKey) return;
         const { conversation, message, messages: resMessages, assistantMessage: aiText, clientActions: actions, playlist } = res.data.data;
         
         setActiveConversationId(conversation._id);
@@ -273,11 +290,12 @@ export const AssistantProvider = ({ children }) => {
         return res.data.data;
       }
     } catch (err) {
-      if (actorSessionKeyRef.current !== requestSessionKey) return;
+      if (controller.signal.aborted || actorSessionKeyRef.current !== requestSessionKey) return;
       console.error('Failed to send message to assistant:', err);
       const errMessage = err.response?.data?.message || '';
       const isQuotaError = err.response?.status === 403 && 
-        (errMessage.includes("vượt quá hạn mức") || 
+        (err.response?.data?.code === "AI_QUOTA_EXCEEDED" ||
+         errMessage.includes("vượt quá hạn mức") ||
          errMessage.includes("hạn mức") || 
          errMessage.includes("yêu cầu AI") ||
          errMessage.includes("nâng cấp"));
@@ -291,7 +309,8 @@ export const AssistantProvider = ({ children }) => {
       // Rollback temporary user message on failure
       setMessages((prev) => prev.filter((m) => !m._id.startsWith('temp-user-')));
     } finally {
-      if (actorSessionKeyRef.current === requestSessionKey) {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
         setIsLoading(false);
       }
     }
@@ -349,6 +368,7 @@ export const AssistantProvider = ({ children }) => {
         scope,
         setScope,
         sendMessage,
+        cancelRequest,
         loadConversations,
         loadConversationDetail,
         startNewConversation,

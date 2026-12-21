@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../widgets/music_motion.dart';
 import 'package:musicflow_app/core/config/api_client.dart';
 import 'package:musicflow_app/data/models/playlist_model.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/data/models/user_model.dart';
 import 'package:musicflow_app/data/services/artist_api_service.dart';
 import 'package:musicflow_app/data/services/auth_service.dart';
+import 'package:musicflow_app/data/services/music_preferences.dart';
 import 'package:musicflow_app/data/services/playlist_api_service.dart';
 import 'package:musicflow_app/data/services/song_api_service.dart';
 import 'package:musicflow_app/data/services/play_history_service.dart';
@@ -96,7 +98,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     AuthService.currentUserNotifier.addListener(_handleCurrentUserChanged);
-    _loadCurrentUser();
+    _profileReady = _loadCurrentUser();
     fetchData();
   }
 
@@ -106,8 +108,12 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  MusicPreferences _preferences = const MusicPreferences();
+  late final Future<void> _profileReady;
+
   Future<void> _loadCurrentUser() async {
     final user = await AuthService.getCurrentUser();
+    _preferences = await MusicPreferences.forUser(user?.id);
     if (!mounted) return;
 
     setState(() {
@@ -123,9 +129,9 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> fetchData() async {
+  Future<void> fetchData({bool refresh = false}) async {
     setState(() {
-      isLoading = true;
+      isLoading = !refresh;
       errorMessage = null;
     });
 
@@ -141,6 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
         MvApiService.fetchMvs(limit: 8).catchError((_) => <MvItem>[]),
       ]);
 
+      await _profileReady;
       final systemPlaylistResult = results[2] as PlaylistResult;
       if (!systemPlaylistResult.success) {
         throw Exception(
@@ -158,11 +165,14 @@ class _HomeScreenState extends State<HomeScreen> {
           return viewsB.compareTo(viewsA);
         });
 
+      if (!mounted) return;
       setState(() {
         songs = results[0] as List<Song>;
-        recommendedSongs = results[1] as List<Song>;
         systemPlaylists = systemPlaylistResult.playlists ?? [];
         topics = results[3] as List<Topic>;
+        recommendedSongs = _preferences.recommend(
+          results[1] as List<Song>, songs, topics,
+        );
         officialAlbums = rawAlbums;
         featuredMvs = rawMvs;
         recentHistory = history;
@@ -171,11 +181,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
       _loadFeaturedArtistAvatars();
     } on NetworkException catch (e) {
+      if (!mounted) return;
       setState(() {
         errorMessage = e.message;
         isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         errorMessage = LanguageService().text('Đã xảy ra lỗi: $e', 'An error occurred: $e');
         isLoading = false;
@@ -190,7 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (!mounted) return;
       setState(() {
-        recommendedSongs = newRecommended;
+        recommendedSongs = _preferences.recommend(newRecommended, songs, topics);
       });
       _loadFeaturedArtistAvatars();
     } catch (_) {}
@@ -286,12 +298,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _onAlbumTap(Playlist playlist) {
+  void _onAlbumTap(Playlist playlist, {CoverSource? source}) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => AlbumDetailScreen(
           playlist: playlist,
+          source: source,
           onSongTap: widget.onSongTap,
           onPlayAll: widget.onPlayAll,
         ),
@@ -370,22 +383,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
 
     if (isLoading) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(color: theme.colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(
-              LanguageService().text('Đang tải danh sách bài hát...', 'Loading songs...'),
-              style: TextStyle(
-                color: HomePalette.textSecondary(context),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      );
+      return const SingleChildScrollView(child: MusicSkeleton(home: true));
     }
 
     if (errorMessage != null) {
@@ -396,7 +394,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final trendingList = _trendingSongs;
 
     return RefreshIndicator(
-      onRefresh: fetchData,
+      onRefresh: () => fetchData(refresh: true),
       color: theme.colorScheme.primary,
       backgroundColor: HomePalette.card(context),
       child: CustomScrollView(
@@ -408,7 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ValueListenableBuilder<User?>(
+                  HomeEntrance(order: 0, child: ValueListenableBuilder<User?>(
                     valueListenable: AuthService.currentUserNotifier,
                     builder: (context, currentUser, _) {
                       return HomeTopBar(
@@ -418,19 +416,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         },
                       );
                     },
-                  ),
+                  )),
                   const SizedBox(height: 16),
-                  HomeMoodFilter(
+                  HomeEntrance(order: 1, child: HomeMoodFilter(
                     selectedMood: _selectedMood,
                     onMoodChanged: (mood) {
                       setState(() {
                         _selectedMood = mood;
                       });
                     },
-                  ),
+                  )),
                   const SizedBox(height: 20),
                   if (recommendedSongs.isNotEmpty) ...[
-                    HomeHeroCarousel(
+                    HomeEntrance(order: 2, child: HomeHeroCarousel(
                       recommendedSongs: recommendedSongs,
                       onPlaySong: _onSongTap,
                       onPlayRecommended: recommendedSongs.isEmpty
@@ -439,10 +437,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 recommendedSongs,
                                 startIndex: 0,
                               ),
-                    ),
+                    )),
                     const SizedBox(height: 20),
                   ],
-                  HomeQuickActions(
+                  HomeEntrance(order: 3, child: HomeQuickActions(
                     featuredSong: _featuredSong,
                     playlistCount: systemPlaylists.length,
                     recommendedCount: recommendedSongs.length,
@@ -458,7 +456,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             recommendedSongs,
                             startIndex: 0,
                           ),
-                  ),
+                  )),
                   const SizedBox(height: 28),
                   
                   // Recently Played (Nghe gần đây)
@@ -525,7 +523,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 14),
                     HomePlaylistCarousel(
                       playlists: filteredP,
-                      onPlaylistTap: _onAlbumTap,
+                      onPlaylistTap: (playlist) => _onAlbumTap(playlist, source: CoverSource.featured),
                     ),
                     const SizedBox(height: 28),
                   ],
@@ -646,7 +644,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         separatorBuilder: (_, __) => const SizedBox(width: 14),
                         itemBuilder: (context, index) {
                           final album = officialAlbums[index];
-                          return SizedBox(
+                          return PressScale(child: SizedBox(
                             width: 142,
                             child: InkWell(
                               borderRadius: BorderRadius.circular(14),
@@ -665,7 +663,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  ClipRRect(
+                                  CoverTransition(source: CoverSource.album, id: album.id, child: ClipRRect(
                                     borderRadius: BorderRadius.circular(14),
                                     child: album.coverImage.isNotEmpty
                                         ? Image.network(
@@ -686,7 +684,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             color: HomePalette.card(context),
                                             child: const Icon(Icons.album_rounded, size: 40),
                                           ),
-                                  ),
+                                  )),
                                   const SizedBox(height: 8),
                                   Text(
                                     album.title,
@@ -703,7 +701,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ],
                               ),
                             ),
-                          );
+                          ));
                         },
                       ),
                     ),
@@ -801,7 +799,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 14),
                     HomeNewReleasesSection(
                       playlists: systemPlaylists,
-                      onPlaylistTap: _onAlbumTap,
+                      onPlaylistTap: (playlist) => _onAlbumTap(playlist, source: CoverSource.releases),
                     ),
                   ],
                 ],

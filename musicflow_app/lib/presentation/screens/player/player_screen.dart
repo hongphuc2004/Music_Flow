@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../widgets/music_motion.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/core/audio/audio_player_service.dart';
@@ -908,8 +909,8 @@ class _PlayerScreenState extends State<PlayerScreen>
             math.min(constraints.maxWidth * .84, constraints.maxHeight * .92),
           );
           final url = _currentSong.imageUrl.trim();
-          return Hero(
-            tag: 'album_art',
+          return PlayerArtworkHero(
+            url: url,
             child: Container(
               width: discSize,
               height: discSize,
@@ -929,7 +930,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                       : _discRotationController,
                   child: RepaintBoundary(
                     child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 320),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 320),
                       child: url.isEmpty
                           ? _buildDefaultArt()
                           : Image.network(
@@ -986,24 +989,27 @@ class _PlayerScreenState extends State<PlayerScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Flexible(
-                child: Text(
-                  _currentSong.title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                    shadows: [
-                      Shadow(
-                        color: Colors.black54,
-                        offset: Offset(0, 2),
-                        blurRadius: 8,
-                      ),
-                    ],
+                child: TrackChange(
+                  track: _currentSong.id,
+                  child: Text(
+                    _currentSong.title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                      shadows: [
+                        Shadow(
+                          color: Colors.black54,
+                          offset: Offset(0, 2),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
                 ),
               ),
               if (_currentSong.isPremium) ...[

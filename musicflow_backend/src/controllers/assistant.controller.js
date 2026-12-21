@@ -1,3 +1,5 @@
+const { populateSongs, refresh } = require("../services/assistantSongHistory");
+const { dailyUsage } = require("../services/aiQuota.service");
 const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const AssistantService = require("../services/assistant.service");
@@ -5,21 +7,106 @@ const AssistantConversation = require("../models/assistant-conversation.model");
 const AssistantMessage = require("../models/assistant-message.model");
 const MoodPlaylist = require("../models/mood-playlist.model");
 
-exports.sendMessage = async (req, res) => {
+const Playlist = require("../models/playlist.model");
+const Song = require("../models/song.model");
+const User = require("../models/user.model");
+const pendingMessages = new Set();
+
+// Login and refresh issue userId-only tokens. Resolve a missing role on the server.
+async function isListener(req) {
+  if (req.userRole != null) return req.userRole === "user";
+  return Boolean(await User.exists({ _id: req.userId, role: "user" }));
+}
+
+const moodEdit = require("../services/moodEdit.service");
+
+function listenerAction(handler) {
+  return async (req, res) => {
+    try {
+      if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+        return res.status(400).json({ success: false, message: "Mã playlist không hợp lệ." });
+      }
+      if (!(await isListener(req))) {
+        return res.status(403).json({ success: false, message: "Chỉ dành cho người nghe." });
+      }
+      return await handler(req, res);
+    } catch {
+      return res.status(500).json({ success: false, message: "Không thể cập nhật phiên DJ." });
+    }
+  };
+}
+
+exports.continuePlaylist = listenerAction(async (req, res) => {
+  const queueIds = req.body?.queueIds;
+  if (!Array.isArray(queueIds) || queueIds.length > 200 || !queueIds.every(id => mongoose.isObjectIdOrHexString(id))) {
+    return res.status(400).json({ success: false, message: "Hàng đợi không hợp lệ." });
+  }
+  const songs = await moodEdit.continuePlaylist(req.userId, req.params.id, queueIds);
+  if (!songs) return res.status(404).json({ success: false, message: "Không tìm thấy playlist." });
+  return res.json({ success: true, data: { songs } });
+});
+
+exports.skipTrack = listenerAction(async (req, res) => {
+  const songId = req.body?.songId;
+  if (!mongoose.isObjectIdOrHexString(songId)) {
+    return res.status(400).json({ success: false, message: "Mã bài hát không hợp lệ." });
+  }
+  const track = await Song.findOne({ _id: songId, ...populateSongs.match }).select("artists").lean();
+  if (!track) return res.status(404).json({ success: false, message: "Bài hát không khả dụng." });
+  const skip = { songId, artistIds: track.artists, at: new Date() };
+  const result = await MoodPlaylist.updateOne({ _id: req.params.id, userId: req.userId },
+    { $push: { earlySkips: { $each: [skip], $slice: -30 } } });
+  if (!result.matchedCount) return res.status(404).json({ success: false, message: "Không tìm thấy playlist." });
+  return res.json({ success: true });
+});
+
+exports.savePlaylist = async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isObjectIdOrHexString(id)) return res.status(400).json({ success: false, message: "Mã playlist không hợp lệ." });
   try {
-    const { prompt, conversationId, scope = "global", model, mode } = req.body;
+    if (!(await isListener(req))) {
+      return res.status(403).json({ success: false, message: "Chỉ dành cho người nghe." });
+    }
+    const userId = req.userId;
+    const source = await MoodPlaylist.findOne({ _id: id, userId })
+      .select("title songs").populate({ path: "songs", match: populateSongs.match, select: "_id" }).lean();
+    if (!source) return res.status(404).json({ success: false, message: "Không tìm thấy playlist." });
+    if (!source.songs.length) return res.status(409).json({ success: false, message: "Playlist không còn bài nào khả dụng." });
+    // A fixed id per version makes repeated saves safe without overwriting library edits.
+    const saved = await Playlist.findOneAndUpdate({ _id: id, userId }, {
+      $setOnInsert: { name: source.title, songs: source.songs.map(song => song._id), isPublic: false },
+    }, { upsert: true, returnDocument: "after", runValidators: true }).select("_id name").lean();
+    await User.updateOne({ _id: userId }, { $addToSet: { playlists: saved._id } });
+    return res.json({ success: true, data: saved });
+  } catch {
+    return res.status(500).json({ success: false, message: "Không thể lưu playlist vào thư viện." });
+  }
+};
+
+exports.sendMessage = async (req, res) => {
+  let pendingKey;
+  try {
+    const { sourcePlaylistId, targetSongId, prompt, conversationId, scope = "global", model, mode } = req.body;
     const actorId = req.userId;
     const actorRole = req.userRole || "user";
     const actorType = actorRole === "artist" ? "Artist" : "User";
 
-    if (!prompt || !prompt.trim()) {
+    if (typeof prompt !== "string" || !prompt.trim()) {
       return res.status(400).json({
         success: false,
         message: "Vui lòng nhập nội dung tin nhắn.",
       });
     }
 
+    if (actorRole === "user") {
+      const key = JSON.stringify([actorId, conversationId || scope, prompt.trim(), sourcePlaylistId, targetSongId]);
+      if (pendingMessages.has(key)) return res.status(409).json({ success: false, message: "Yêu cầu này đang được xử lý." });
+      pendingKey = key;
+      pendingMessages.add(key);
+    }
     const result = await AssistantService.processMessage({
+      sourcePlaylistId,
+      targetSongId,
       prompt,
       conversationId,
       actorId,
@@ -48,9 +135,36 @@ exports.sendMessage = async (req, res) => {
     console.error("Assistant sendMessage error:", error);
     const status = error.status || 500;
     return res.status(status).json({
+      code: error.code,
       success: false,
       message: error.message || "Đã xảy ra lỗi khi trợ lý xử lý tin nhắn.",
     });
+  } finally {
+    if (pendingKey) pendingMessages.delete(pendingKey);
+  }
+};
+
+exports.ratePlaylist = async (req, res) => {
+  const { id } = req.params;
+  const feedback = req.body?.feedback;
+  if (req.userRole === "artist") {
+    return res.status(403).json({ success: false, message: "Chỉ dành cho người nghe." });
+  }
+  if (!mongoose.isObjectIdOrHexString(id) || !["like", "dislike", null].includes(feedback)) {
+    return res.status(400).json({ success: false, message: "Phản hồi không hợp lệ." });
+  }
+  try {
+    const playlist = await MoodPlaylist.findOneAndUpdate(
+      { _id: id, userId: req.userId, "songs.0": { $exists: true } },
+      { $set: { feedback, feedbackAt: feedback ? new Date() : null } },
+      { returnDocument: "after", runValidators: true }
+    ).select("feedback").lean();
+    if (!playlist) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy playlist." });
+    }
+    return res.json({ success: true, data: playlist });
+  } catch {
+    return res.status(500).json({ success: false, message: "Không thể lưu phản hồi." });
   }
 };
 
@@ -59,7 +173,7 @@ exports.getConversations = async (req, res) => {
     const actorId = req.userId;
     const { scope } = req.query;
 
-    const filter = { actorId };
+    const filter = { actorId, actorType: req.userRole === "artist" ? "Artist" : "User" };
     if (scope && scope !== "all") {
       filter.scope = scope;
     }
@@ -93,7 +207,8 @@ exports.getConversationDetail = async (req, res) => {
       });
     }
 
-    const conversation = await AssistantConversation.findOne({ _id: id, actorId }).lean();
+    const actorType = req.userRole === "artist" ? "Artist" : "User";
+    const conversation = await AssistantConversation.findOne({ _id: id, actorId, actorType }).lean();
     if (!conversation) {
       return res.status(404).json({
         success: false,
@@ -104,19 +219,22 @@ exports.getConversationDetail = async (req, res) => {
     const [messages, playlists] = await Promise.all([
       AssistantMessage.find({ conversationId: id }).sort({ createdAt: 1, _id: 1 }).lean(),
       MoodPlaylist.find({ conversationId: id })
-        .populate({
-          path: "songs",
-          populate: [
-            { path: "artists", select: "name avatar" },
-            { path: "topicIds", select: "name description" },
-          ],
-        })
+        .select("-songSnapshots -earlySkips").populate(populateSongs)
         .populate("matchedTopicIds", "name description")
         .populate("matchedArtistIds", "name avatar")
         .sort({ createdAt: 1 })
         .lean(),
     ]);
 
+    if (playlists.length && await isListener(req)) {
+      const saved = await Playlist.find({ userId: actorId, _id: { $in: playlists.map(p => p._id) } })
+        .select("_id").lean();
+      const ids = new Set(saved.map(p => String(p._id)));
+      for (const playlist of playlists) {
+        if (ids.has(String(playlist._id))) playlist.libraryStatus = "saved";
+      }
+    }
+    await refresh(messages, req.userRole === "artist" ? actorId : null);
     return res.json({
       success: true,
       data: {
@@ -146,7 +264,8 @@ exports.deleteConversation = async (req, res) => {
       });
     }
 
-    const existing = await AssistantConversation.findOne({ _id: id, actorId }).select("_id");
+    const actorType = req.userRole === "artist" ? "Artist" : "User";
+    const existing = await AssistantConversation.findOne({ _id: id, actorId, actorType }).select("_id actorType");
     if (!existing) {
       return res.status(404).json({
         success: false,
@@ -154,6 +273,7 @@ exports.deleteConversation = async (req, res) => {
       });
     }
 
+    await dailyUsage(req.userId, existing.actorType);
     await Promise.all([
       AssistantMessage.deleteMany({ conversationId: id }),
       MoodPlaylist.deleteMany({ conversationId: id }),

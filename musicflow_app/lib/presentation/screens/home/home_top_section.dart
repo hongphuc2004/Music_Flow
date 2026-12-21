@@ -224,7 +224,20 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
   void initState() {
     super.initState();
     _pageController = PageController(keepPage: false);
-    _startAutoPlay();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAutoPlay();
+  }
+
+  @override
+  void didUpdateWidget(HomeHeroCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.recommendedSongs.length != widget.recommendedSongs.length) {
+      _syncAutoPlay();
+    }
   }
 
   @override
@@ -234,23 +247,27 @@ class _HomeHeroCarouselState extends State<HomeHeroCarousel> {
     super.dispose();
   }
 
-  void _startAutoPlay() {
+  void _syncAutoPlay() {
+    _stopAutoPlay();
+    if (!TickerMode.of(context) ||
+        MediaQuery.disableAnimationsOf(context) ||
+        widget.recommendedSongs.length <= 1) {
+      return;
+    }
     _autoPlayTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
-      if (MediaQuery.disableAnimationsOf(context) ||
-          widget.recommendedSongs.length <= 1) {
+      if (!_pageController.hasClients ||
+          _pageController.position.isScrollingNotifier.value) {
         return;
       }
       int nextPage = _currentPage + 1;
       if (nextPage >= widget.recommendedSongs.length || nextPage >= 4) {
         nextPage = 0;
       }
-      if (_pageController.hasClients) {
-        _pageController.animateToPage(
-          nextPage,
-          duration: const Duration(milliseconds: 600),
-          curve: Curves.easeInOutCubic,
-        );
-      }
+      _pageController.animateToPage(
+        nextPage,
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeInOutCubic,
+      );
     });
   }
 

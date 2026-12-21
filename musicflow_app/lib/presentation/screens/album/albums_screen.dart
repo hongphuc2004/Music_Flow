@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/music_motion.dart';
 import '../../../core/services/language_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/album_model.dart';
@@ -9,11 +10,7 @@ class AlbumsScreen extends StatefulWidget {
   final void Function(Song song)? onSongTap;
   final void Function(List<Song> songs, {int startIndex})? onPlayAll;
 
-  const AlbumsScreen({
-    super.key,
-    this.onSongTap,
-    this.onPlayAll,
-  });
+  const AlbumsScreen({super.key, this.onSongTap, this.onPlayAll});
 
   @override
   State<AlbumsScreen> createState() => _AlbumsScreenState();
@@ -59,102 +56,106 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     final tr = LanguageService().tr;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(tr('albums.title')),
-      ),
+      appBar: AppBar(title: Text(tr('albums.title'))),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      const SizedBox(height: 12),
-                      ElevatedButton(
-                        onPressed: _loadAlbums,
-                        child: Text(tr('rankings.retry')),
-                      ),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: _loadAlbums,
+                    child: Text(tr('rankings.retry')),
                   ),
-                )
-              : _albums.isEmpty
-                  ? Center(child: Text(tr('albums.empty')))
-                  : RefreshIndicator(
-                      onRefresh: _loadAlbums,
-                      child: GridView.builder(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 14,
-                          childAspectRatio: 0.76,
-                        ),
-                        itemCount: _albums.length,
-                        itemBuilder: (context, index) {
-                          final album = _albums[index];
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => OfficialAlbumDetailScreen(
-                                    albumId: album.id,
-                                    initialAlbum: album,
-                                    onSongTap: widget.onSongTap,
-                                    onPlayAll: widget.onPlayAll,
-                                  ),
-                                ),
-                              );
-                            },
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(16),
-                                    child: album.coverImage.isNotEmpty
-                                        ? Image.network(
-                                            album.coverImage,
-                                            width: double.infinity,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) =>
-                                                _albumPlaceholder(isDark),
-                                          )
-                                        : _albumPlaceholder(isDark),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  album.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
-                                    color: isDark
-                                        ? Colors.white
-                                        : AppColors.lightTextPrimary,
-                                  ),
-                                ),
-                                Text(
-                                  '${album.artistNames} • ${album.songCount} ${tr('albums.tracks')}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark
-                                        ? AppColors.darkTextSecondary
-                                        : AppColors.lightTextSecondary,
-                                  ),
-                                ),
-                              ],
+                ],
+              ),
+            )
+          : _albums.isEmpty
+          ? Center(child: Text(tr('albums.empty')))
+          : RefreshIndicator(
+              onRefresh: _loadAlbums,
+              child: GridView.builder(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 14,
+                  crossAxisSpacing: 14,
+                  childAspectRatio: 0.76,
+                ),
+                itemCount: _albums.length,
+                itemBuilder: (context, index) {
+                  final album = _albums[index];
+                  return PressScale(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => OfficialAlbumDetailScreen(
+                              albumId: album.id,
+                              source: CoverSource.albumGrid,
+                              initialAlbum: album,
+                              onSongTap: widget.onSongTap,
+                              onPlayAll: widget.onPlayAll,
                             ),
-                          );
-                        },
+                          ),
+                        );
+                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: CoverTransition(
+                              source: CoverSource.albumGrid,
+                              id: album.id,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: album.coverImage.isNotEmpty
+                                    ? Image.network(
+                                        album.coverImage,
+                                        width: double.infinity,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            _albumPlaceholder(isDark),
+                                      )
+                                    : _albumPlaceholder(isDark),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            album.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              color: isDark
+                                  ? Colors.white
+                                  : AppColors.lightTextPrimary,
+                            ),
+                          ),
+                          Text(
+                            '${album.artistNames} • ${album.songCount} ${tr('albums.tracks')}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? AppColors.darkTextSecondary
+                                  : AppColors.lightTextSecondary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                  );
+                },
+              ),
+            ),
     );
   }
 
@@ -169,6 +170,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
 
 class OfficialAlbumDetailScreen extends StatefulWidget {
   final String albumId;
+  final CoverSource source;
   final AlbumItem? initialAlbum;
   final void Function(Song song)? onSongTap;
   final void Function(List<Song> songs, {int startIndex})? onPlayAll;
@@ -176,6 +178,7 @@ class OfficialAlbumDetailScreen extends StatefulWidget {
   const OfficialAlbumDetailScreen({
     super.key,
     required this.albumId,
+    this.source = CoverSource.album,
     this.initialAlbum,
     this.onSongTap,
     this.onPlayAll,
@@ -223,31 +226,41 @@ class _OfficialAlbumDetailScreenState extends State<OfficialAlbumDetailScreen> {
               children: [
                 if (album != null) ...[
                   Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: album.coverImage.isNotEmpty
-                          ? Image.network(
-                              album.coverImage,
-                              width: 190,
-                              height: 190,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
+                    child: CoverTransition(
+                      source: widget.source,
+                      id: widget.albumId,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: album.coverImage.isNotEmpty
+                            ? Image.network(
+                                album.coverImage,
+                                width: 190,
+                                height: 190,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  width: 190,
+                                  height: 190,
+                                  color: isDark
+                                      ? const Color(0xFF1B233D)
+                                      : Colors.grey.shade200,
+                                  child: const Icon(
+                                    Icons.album_rounded,
+                                    size: 64,
+                                  ),
+                                ),
+                              )
+                            : Container(
                                 width: 190,
                                 height: 190,
                                 color: isDark
                                     ? const Color(0xFF1B233D)
                                     : Colors.grey.shade200,
-                                child: const Icon(Icons.album_rounded, size: 64),
+                                child: const Icon(
+                                  Icons.album_rounded,
+                                  size: 64,
+                                ),
                               ),
-                            )
-                          : Container(
-                              width: 190,
-                              height: 190,
-                              color: isDark
-                                  ? const Color(0xFF1B233D)
-                                  : Colors.grey.shade200,
-                              child: const Icon(Icons.album_rounded, size: 64),
-                            ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),

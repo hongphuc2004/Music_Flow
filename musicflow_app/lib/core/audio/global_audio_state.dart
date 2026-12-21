@@ -183,9 +183,9 @@ class GlobalAudioState extends ChangeNotifier {
   Future<void> _playWithBestSource() async {
     if (_currentSong == null) return;
 
-    final localPath = await OfflineSongService().getLocalPathIfDownloaded(
-      _currentSong!.id,
-    );
+    final song = _currentSong!;
+    final localPath = await OfflineSongService().getLocalPathIfDownloaded(song.id);
+    if (!identical(song, _currentSong)) return;
     final playbackUrl = localPath != null
         ? Uri.file(localPath).toString()
         : (_currentSong!.audioUrl.isNotEmpty
@@ -193,6 +193,7 @@ class GlobalAudioState extends ChangeNotifier {
             : ApiConfig.songStreamUrl(_currentSong!.id));
 
     _audioService.play(
+      song: song,
       url: playbackUrl,
       title: _currentSong!.title,
       artist: _currentSong!.artists.join(', '),
@@ -490,7 +491,7 @@ class GlobalAudioState extends ChangeNotifier {
   }
 
   void stop() {
-    _audioService.player.stop();
+    _audioService.stop();
     _playlist.clear();
     _currentIndex = 0;
     _currentSong = null;

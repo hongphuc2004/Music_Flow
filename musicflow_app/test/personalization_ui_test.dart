@@ -114,6 +114,33 @@ void main() {
     },
   );
 
+  test('Mood playlist keeps feedback and skips hidden tracks in stage labels', () {
+    final playlist = MoodPlaylist.fromJson({
+      '_id': 'playlist',
+      'feedback': 'like',
+      'songs': [
+        {'_id': 'visible', 'title': 'Song'},
+      ],
+      'journey': [
+        {'label': 'Thư giãn', 'songIds': ['hidden', 'visible']},
+        {'label': 'Vui lên', 'songIds': ['deleted']},
+      ],
+    });
+    expect(playlist.feedback, 'like');
+    expect(playlist.stageStarts, {'visible': 'Thư giãn'});
+    expect(MoodPlaylist.fromJson({}).stageStarts, isEmpty);
+  });
+
+  testWidgets('Mood journey suggestion sends the transition', (tester) async {
+    final messages = <String>[];
+    await show(tester, Scaffold(body: MusicAiStarter(onPrompt: messages.add)));
+    final choice = find.text('Từ buồn đến vui');
+    await tester.ensureVisible(choice);
+    await tester.pumpAndSettle();
+    await tester.tap(choice);
+    expect(messages.single, 'Tạo playlist từ buồn đến vui');
+  });
+
   testWidgets('AI DJ opens without a session or a layout exception', (
     tester,
   ) async {

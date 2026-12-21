@@ -101,6 +101,8 @@ tests/
 __tests__/
 *.test.*
 *.spec.*
+!musicflow_backend/src/controllers/assistantApi.integration.test.js
+!musicflow_backend/src/services/moodPlaylist.test.js
 
 # AI Model local caches
 model_cache/

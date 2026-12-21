@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../core/config/api_config.dart';
+import '../../core/audio/assistant_player_control.dart';
 import '../../core/services/language_service.dart';
 import '../../core/services/tts_service.dart';
 import '../../core/services/voice_assistant_service.dart';
@@ -205,10 +206,11 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
         },
         body: json.encode({
           'prompt': cleanPrompt,
+          'scope': 'mood',
           'mode': 'voice',
           if (widget.conversationId != null) 'conversationId': widget.conversationId,
         }),
-      );
+      ).timeout(const Duration(seconds: 60));
 
       final data = json.decode(response.body);
 
@@ -304,11 +306,16 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
 
   /// Triggered when TTS completes speaking or user skips speaking
   void _handleTtsCompleted() {
-    if (!mounted) return;
+    if (!mounted || _state != VoiceState.speaking) return;
     setState(() {
       _state = VoiceState.responding;
     });
 
+    // All voice entry points share this sheet, including the home player.
+    if (_pendingActions?.whereType<Map>().any(handleAssistantPlayerControl) == true) {
+      Navigator.of(context).pop();
+      return;
+    }
     if (_hasPlayAction) {
       // Execute music actions ONLY when AI actually decided to play music!
       if (widget.onExecuteActions != null) {

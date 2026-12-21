@@ -10,7 +10,6 @@ const songSnapshotSchema = new mongoose.Schema(
     title: String,
     artists: [String],
     imageUrl: String,
-    audioUrl: String,
     duration: Number,
   },
   { _id: false }
@@ -82,6 +81,24 @@ const moodPlaylistSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Song",
     }],
+    earlySkips: [{
+      _id: false,
+      songId: { type: mongoose.Schema.Types.ObjectId, ref: "Song", required: true },
+      artistIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Artist" }],
+      at: { type: Date, default: Date.now },
+    }],
+    excludedArtists: [String],
+    excludedSongs: [{ type: mongoose.Schema.Types.ObjectId, ref: "Song" }],
+    preferVietnamese: { type: Boolean, default: false },
+    feedback: { type: String, enum: ["like", "dislike", null], default: null },
+    feedbackAt: Date,
+    journey: [{
+      _id: false,
+      label: { type: String, required: true },
+      mood: { type: String, required: true },
+      energy: { type: String, enum: ["low", "medium", "high"] },
+      songIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Song" }],
+    }],
     songSnapshots: {
       type: [songSnapshotSchema],
       default: [],
@@ -91,5 +108,8 @@ const moodPlaylistSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+moodPlaylistSchema.index({ userId: 1, createdAt: -1 });
+moodPlaylistSchema.index({ userId: 1, feedbackAt: -1 });
 
 module.exports = mongoose.model("MoodPlaylist", moodPlaylistSchema);

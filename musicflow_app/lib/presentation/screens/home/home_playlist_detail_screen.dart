@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/music_motion.dart';
 import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/playlist_model.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
@@ -7,12 +8,14 @@ import 'package:musicflow_app/presentation/widgets/song_options_menu.dart';
 
 class AlbumDetailScreen extends StatefulWidget {
   final Playlist playlist;
+  final CoverSource? source;
   final Function(Song)? onSongTap;
   final Function(List<Song>, {int startIndex})? onPlayAll;
 
   const AlbumDetailScreen({
     super.key,
     required this.playlist,
+    this.source,
     this.onSongTap,
     this.onPlayAll,
   });
@@ -48,17 +51,25 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
       if (!result.success || result.playlist == null) {
         throw Exception(
           result.message ??
-              LanguageService().text('Không thể tải playlist hệ thống', 'Could not load system playlist'),
+              LanguageService().text(
+                'Không thể tải playlist hệ thống',
+                'Could not load system playlist',
+              ),
         );
       }
+      if (!mounted) return;
       setState(() {
         playlistDetail = result.playlist;
         songs = result.playlist!.songs;
         isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        errorMessage = LanguageService().text('Đã xảy ra lỗi: $e', 'An error occurred: $e');
+        errorMessage = LanguageService().text(
+          'Đã xảy ra lỗi: $e',
+          'An error occurred: $e',
+        );
         isLoading = false;
       });
     }
@@ -129,20 +140,24 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                       ),
                     ],
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child:
-                        (playlistDetail?.displayCoverImage ??
-                                widget.playlist.displayCoverImage)
-                            .isNotEmpty
-                        ? Image.network(
-                            playlistDetail?.displayCoverImage ??
-                                widget.playlist.displayCoverImage,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                _buildPlaceholderCover(),
-                          )
-                        : _buildPlaceholderCover(),
+                  child: CoverTransition(
+                    source: widget.source,
+                    id: widget.playlist.id,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child:
+                          (playlistDetail?.displayCoverImage ??
+                                  widget.playlist.displayCoverImage)
+                              .isNotEmpty
+                          ? Image.network(
+                              playlistDetail?.displayCoverImage ??
+                                  widget.playlist.displayCoverImage,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  _buildPlaceholderCover(),
+                            )
+                          : _buildPlaceholderCover(),
+                    ),
                   ),
                 ),
               ),
@@ -174,11 +189,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
 
   Widget _buildBody() {
     if (isLoading) {
-      return const SliverFillRemaining(
-        child: Center(
-          child: CircularProgressIndicator(color: Colors.greenAccent),
-        ),
-      );
+      return const SliverToBoxAdapter(child: MusicSkeleton());
     }
 
     if (errorMessage != null) {
@@ -215,7 +226,10 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
               const Icon(Icons.music_off, size: 64, color: Colors.grey),
               const SizedBox(height: 16),
               Text(
-                LanguageService().text('Chưa có bài hát nào trong playlist này', 'No songs in this playlist yet'),
+                LanguageService().text(
+                  'Chưa có bài hát nào trong playlist này',
+                  'No songs in this playlist yet',
+                ),
                 style: const TextStyle(color: Colors.grey, fontSize: 16),
               ),
             ],
@@ -270,7 +284,10 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
       child: Row(
         children: [
           Text(
-            LanguageService().text('${songs.length} bài hát', '${songs.length} songs'),
+            LanguageService().text(
+              '${songs.length} bài hát',
+              '${songs.length} songs',
+            ),
             style: TextStyle(color: Colors.grey[400], fontSize: 14),
           ),
           const Spacer(),

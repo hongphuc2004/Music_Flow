@@ -12,6 +12,7 @@ import '../../../data/services/favorite_service.dart';
 import '../../../data/services/song_api_service.dart';
 import '../../../data/services/offline_song_service.dart';
 import '../library/history_screen.dart';
+import 'listening_insights_screen.dart';
 
 import '../settings/settings_screen.dart';
 import '../library/your_uploads_screen.dart';
@@ -306,6 +307,8 @@ class LibraryScreenState extends State<LibraryScreen> {
                 children: [
                   const SizedBox(height: AppSpacing.sm),
                   _buildMenuSection(),
+                  const SizedBox(height: 12),
+                  const InsightsLink(),
                   const SizedBox(height: AppSpacing.lg),
                   _buildRecentlyPlayedSection(),
                   const SizedBox(height: AppSpacing.lg),

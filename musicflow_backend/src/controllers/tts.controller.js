@@ -66,14 +66,14 @@ function cleanTextForSpeech(raw) {
 }
 
 /**
- * GET /api/ai/tts?text=...&lang=vi
+ * POST /api/ai/tts
  * Synthesizes Vietnamese speech using Google Vietnamese TTS audio service.
  */
 exports.synthesizeSpeech = async (req, res) => {
   try {
-    const rawText = req.query.text || (req.body && req.body.text) || "";
-    const lang = (req.query.lang || (req.body && req.body.lang) || "vi").trim().toLowerCase();
-
+    const rawText = typeof req.body?.text === "string" ? req.body.text : "";
+    const lang = "vi";
+    res.setHeader("Cache-Control", "private, no-store");
     const cleanText = cleanTextForSpeech(rawText);
 
     if (!cleanText) {
@@ -85,18 +85,18 @@ exports.synthesizeSpeech = async (req, res) => {
       return res.status(400).json({ success: false, message: "Text exceeds maximum allowed length of 1000 characters." });
     }
 
-    const cacheKey = `${lang}:${cleanText}`;
+    const cacheKey = require("node:crypto").createHash("sha256").update(cleanText).digest("hex");
     if (ttsCache.has(cacheKey)) {
       const cachedBuffer = ttsCache.get(cacheKey);
       res.setHeader("Content-Type", "audio/mpeg");
       res.setHeader("Content-Length", cachedBuffer.length);
-      res.setHeader("Cache-Control", "public, max-age=86400");
       return res.send(cachedBuffer);
     }
 
     const chunks = splitTextIntoChunks(cleanText, 180);
     const audioBuffers = [];
 
+    const signal = AbortSignal.timeout(15000);
     for (const chunk of chunks) {
       const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${encodeURIComponent(lang)}&client=tw-ob&q=${encodeURIComponent(chunk)}`;
       const response = await axios.get(url, {
@@ -105,6 +105,7 @@ exports.synthesizeSpeech = async (req, res) => {
           "Referer": "https://translate.google.com/",
         },
         responseType: "arraybuffer",
+        signal,
         timeout: 8000,
       });
 
@@ -122,14 +123,12 @@ exports.synthesizeSpeech = async (req, res) => {
 
     res.setHeader("Content-Type", "audio/mpeg");
     res.setHeader("Content-Length", finalBuffer.length);
-    res.setHeader("Cache-Control", "public, max-age=86400");
     return res.send(finalBuffer);
   } catch (error) {
-    console.error("[TTSController] Error synthesizing speech:", error.message);
+    console.error("[TTSController] Error synthesizing speech:", error.code);
     return res.status(500).json({
       success: false,
       message: "Không thể tạo giọng đọc tiếng Việt lúc này. Vui lòng thử lại sau.",
-      error: error.message,
     });
   }
 };

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import {
@@ -129,7 +129,7 @@ function ClientLibrary() {
   const [imagePreviewDialogOpen, setImagePreviewDialogOpen] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState('');
 
-  const loadLibrary = async () => {
+  const loadLibrary = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
@@ -154,7 +154,7 @@ function ClientLibrary() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [t]);
 
   const handleToggleFollowArtist = async (event, artist) => {
     event.stopPropagation();
@@ -200,7 +200,20 @@ function ClientLibrary() {
 
   useEffect(() => {
     loadLibrary();
-  }, []);
+  }, [loadLibrary]);
+
+  useEffect(() => {
+    const refreshPlaylists = async () => {
+      try {
+        const { data } = await clientPlaylistsApi.getMine();
+        setPlaylists(data.playlists || []);
+      } catch {
+        showToast({ severity: 'warning', message: t('library.loadError') });
+      }
+    };
+    window.addEventListener('musicflow-playlist-saved', refreshPlaylists);
+    return () => window.removeEventListener('musicflow-playlist-saved', refreshPlaylists);
+  }, [showToast, t]);
 
   useEffect(() => {
     const handleFavoriteChanged = (e) => {

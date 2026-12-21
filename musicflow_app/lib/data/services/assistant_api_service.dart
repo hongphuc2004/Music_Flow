@@ -130,6 +130,20 @@ class AssistantSendResult {
 class AssistantApiService {
   static String get baseUrl => ApiConfig.assistantEndpoint;
 
+  static Future<bool> ratePlaylist(String id, String? feedback) async {
+    try {
+      final response = await ApiClient.put(
+        Uri.parse('$baseUrl/playlists/$id/feedback'),
+        requireAuth: true,
+        body: {'feedback': feedback},
+      );
+      return response.statusCode == 200 &&
+          jsonDecode(response.body)['success'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Gửi tin nhắn đến AI Assistant
   static Future<AssistantSendResult> sendMessage({
     required String prompt,

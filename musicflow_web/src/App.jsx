@@ -685,8 +685,8 @@ function App() {
                     <Route path="*" element={<HomeRedirect />} />
                   </Routes>
                 </Suspense>
+                <AssistantHost />
               </RouteProviders>
-              <AssistantHost />
             </AssistantProvider>
           </Router>
         </AppToastProvider>

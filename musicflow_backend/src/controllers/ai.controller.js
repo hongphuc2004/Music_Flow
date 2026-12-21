@@ -1,3 +1,5 @@
+const { populateSongs, refresh } = require("../services/assistantSongHistory");
+const { dailyUsage } = require("../services/aiQuota.service");
 const mongoose = require("mongoose");
 const AssistantService = require("../services/assistant.service");
 const AssistantConversation = require("../models/assistant-conversation.model");
@@ -5,23 +7,21 @@ const AssistantMessage = require("../models/assistant-message.model");
 const MoodPlaylist = require("../models/mood-playlist.model");
 
 async function serializeConversation(conversationId, userId) {
-  const [conversation, messages, playlists] = await Promise.all([
-    AssistantConversation.findOne({ _id: conversationId, actorId: userId }).lean(),
+  const conversation = await AssistantConversation.findOne({
+    _id: conversationId, actorId: userId, actorType: "User", scope: "mood",
+  }).lean();
+  if (!conversation) return { conversation: null };
+  const [messages, playlists] = await Promise.all([
     AssistantMessage.find({ conversationId }).sort({ createdAt: 1 }).lean(),
     MoodPlaylist.find({ conversationId })
-      .populate({
-        path: "songs",
-        populate: [
-          { path: "artists", select: "name avatar" },
-          { path: "topicIds", select: "name description" },
-        ],
-      })
+      .select("-songSnapshots").populate(populateSongs)
       .populate("matchedTopicIds", "name description")
       .populate("matchedArtistIds", "name avatar")
       .sort({ createdAt: 1 })
       .lean(),
   ]);
 
+  await refresh(messages);
   const mappedMessages = (messages || []).map(msg => ({
     ...msg,
     role: msg.role === "model" ? "assistant" : "user",
@@ -44,7 +44,7 @@ exports.aiPlaylist = async (req, res) => {
       });
     }
 
-    if (!prompt || !prompt.trim()) {
+    if (typeof prompt !== "string" || !prompt.trim()) {
       return res.status(400).json({
         success: false,
         message: "Vui lòng nhập mô tả cảm xúc hoặc trạng thái của bạn.",
@@ -92,6 +92,7 @@ exports.aiPlaylist = async (req, res) => {
     }
     const status = error.status || 500;
     return res.status(status).json({
+      code: error.code,
       success: false,
       message: error.message || "Đã xảy ra lỗi khi xử lý AI.",
     });
@@ -101,7 +102,7 @@ exports.aiPlaylist = async (req, res) => {
 exports.getMoodHistory = async (req, res) => {
   try {
     const userId = req.userId;
-    const conversations = await AssistantConversation.find({ actorId: userId, scope: "mood" })
+    const conversations = await AssistantConversation.find({ actorId: userId, actorType: "User", scope: "mood" })
       .sort({ updatedAt: -1 })
       .limit(20)
       .lean();
@@ -110,13 +111,7 @@ exports.getMoodHistory = async (req, res) => {
     const playlists = await MoodPlaylist.find({
       conversationId: { $in: conversationIds },
     })
-      .populate({
-        path: "songs",
-        populate: [
-          { path: "artists", select: "name avatar" },
-          { path: "topicIds", select: "name description" },
-        ],
-      })
+      .select("-songSnapshots").populate(populateSongs)
       .populate("matchedTopicIds", "name description")
       .populate("matchedArtistIds", "name avatar")
       .sort({ createdAt: -1 })
@@ -180,7 +175,9 @@ exports.deleteMoodConversation = async (req, res) => {
     const existing = await AssistantConversation.findOne({
       _id: conversationId,
       actorId: req.userId,
-    }).select("_id");
+      actorType: "User",
+      scope: "mood",
+    }).select("_id actorType");
 
     if (!existing) {
       return res.status(404).json({
@@ -189,6 +186,7 @@ exports.deleteMoodConversation = async (req, res) => {
       });
     }
 
+    await dailyUsage(req.userId, existing.actorType);
     await Promise.all([
       AssistantMessage.deleteMany({ conversationId }),
       MoodPlaylist.deleteMany({ conversationId }),

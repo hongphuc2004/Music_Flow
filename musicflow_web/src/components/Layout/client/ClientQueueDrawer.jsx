@@ -12,7 +12,7 @@ import { useLanguage } from '../../../context/LanguageContext';
 
 function ClientQueueDrawer({ open, onClose, fallbackQueue = [] }) {
   const { t } = useLanguage();
-  const { currentSong, queue, isPlaying, playSong } = useClientPlayer();
+  const { currentSong, queue, isPlaying, playSong, radio, selectRadio } = useClientPlayer();
 
   const displayQueue = Array.isArray(queue) && queue.length > 0 ? queue : (Array.isArray(fallbackQueue) ? fallbackQueue : []);
 
@@ -65,6 +65,12 @@ function ClientQueueDrawer({ open, onClose, fallbackQueue = [] }) {
           </IconButton>
         </Stack>
       </Box>
+
+      {radio?.enabled && (
+        <Button onClick={() => selectRadio(radio.id, false)} sx={{ textTransform: 'none' }}>
+          {t('aiMood.stopRadio')}
+        </Button>
+      )}
 
       {/* Queue List */}
       <Box

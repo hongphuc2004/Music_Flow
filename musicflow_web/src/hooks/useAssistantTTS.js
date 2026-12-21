@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { API_BASE_URL } from '../services/api';
+import { clientAssistantApi } from '../services/api';
 import { useClientPlayerActions } from '../components/Layout/client/ClientPlayerProvider';
 
 /**
  * useAssistantTTS — Hook phát giọng đọc Google Vietnamese TTS streaming từ backend.
  * 
  * Tính năng chính:
- * 1. Stream âm thanh tiếng Việt tự nhiên 100% từ GET /api/ai/tts mà không phụ thuộc vào hệ điều hành.
+ * 1. Stream âm thanh tiếng Việt tự nhiên 100% từ POST /api/ai/tts mà không phụ thuộc vào hệ điều hành.
  * 2. Hạ nhạc nền thông minh (Audio Ducking): Giảm nhạc nền xuống 25% khi AI cất tiếng nói, và phục hồi lại 100% khi AI nói xong.
  * 3. Chế độ Tự động đọc (Auto-TTS): Bật/tắt giọng nói tự động, lưu vào localStorage.
  * 4. Quản lý trạng thái nói: Theo dõi `isSpeaking` và `speakingMessageId` để tạo hiệu ứng âm thanh phát sáng / sóng nhạc.
@@ -26,6 +26,14 @@ export default function useAssistantTTS() {
 
   const { duckAudio } = useClientPlayerActions();
   const audioRef = useRef(null);
+  const request = useRef(null);
+  const objectUrl = useRef(null);
+  const release = useCallback(() => {
+    request.current?.abort();
+    request.current = null;
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+    objectUrl.current = null;
+  }, []);
 
   useEffect(() => {
     const audio = new Audio();
@@ -33,30 +41,28 @@ export default function useAssistantTTS() {
     audioRef.current = audio;
 
     const handleEnded = () => {
+      release();
       setIsSpeaking(false);
       setSpeakingMessageId(null);
       duckAudio?.(false);
     };
 
-    const handleError = (e) => {
-      console.warn('[AssistantTTS] Audio playback error:', e);
-      setIsSpeaking(false);
-      setSpeakingMessageId(null);
-      duckAudio?.(false);
-    };
+    const handleError = handleEnded;
 
     audio.addEventListener('ended', handleEnded);
     audio.addEventListener('error', handleError);
 
     return () => {
+      release();
       audio.pause();
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('error', handleError);
       duckAudio?.(false);
     };
-  }, [duckAudio]);
+  }, [duckAudio, release]);
 
   const stop = useCallback(() => {
+    release();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -64,7 +70,7 @@ export default function useAssistantTTS() {
     setIsSpeaking(false);
     setSpeakingMessageId(null);
     duckAudio?.(false);
-  }, [duckAudio]);
+  }, [duckAudio, release]);
 
   const toggleAutoTTS = useCallback(() => {
     setAutoTTS((prev) => {
@@ -82,7 +88,7 @@ export default function useAssistantTTS() {
     });
   }, [stop]);
 
-  const speak = useCallback((text, messageId = null) => {
+  const speak = useCallback(async (text, messageId = null) => {
     if (!text || typeof text !== 'string') return;
 
     // Lọc bỏ markdown, URLs, link ảnh, code block và emoji trước khi gửi lên TTS
@@ -111,26 +117,24 @@ export default function useAssistantTTS() {
       clean = truncated || clean.slice(0, 500);
     }
 
-    const ttsUrl = `${API_BASE_URL}/ai/tts?text=${encodeURIComponent(clean)}&lang=vi`;
-
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.src = ttsUrl;
-      duckAudio?.(true); // Hạ nhạc nền xuống 25%
-
-      audioRef.current.play()
-        .then(() => {
-          setIsSpeaking(true);
-          setSpeakingMessageId(messageId);
-        })
-        .catch((err) => {
-          console.warn('[AssistantTTS] Playback prevented or blocked:', err);
-          setIsSpeaking(false);
-          setSpeakingMessageId(null);
-          duckAudio?.(false);
-        });
+    stop();
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const { data } = await clientAssistantApi.speech(clean, controller.signal);
+      if (controller.signal.aborted) return;
+      objectUrl.current = URL.createObjectURL(data);
+      const audio = audioRef.current;
+      audio.src = objectUrl.current;
+      duckAudio?.(true);
+      await audio.play();
+      if (controller.signal.aborted) return;
+      setIsSpeaking(true);
+      setSpeakingMessageId(messageId);
+    } catch {
+      if (!controller.signal.aborted) stop();
     }
-  }, [duckAudio]);
+  }, [duckAudio, stop]);
 
   return {
     speak,

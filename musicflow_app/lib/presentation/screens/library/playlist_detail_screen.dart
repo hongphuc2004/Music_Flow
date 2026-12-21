@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../../widgets/music_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:musicflow_app/core/config/api_config.dart';
@@ -173,6 +174,13 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                   SliverAppBar(
                     expandedHeight: 320,
                     pinned: true,
+                    title: Builder(builder:(context){
+                      final bar=context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+                      if(bar==null) return const SizedBox.shrink();
+                      final progress = (1-(bar.currentExtent-bar.minExtent)/56).clamp(0.0,1.0);
+                      return Opacity(opacity:progress,child:Text(_playlist.name,maxLines:1,overflow:TextOverflow.ellipsis,
+                        style:TextStyle(fontWeight:FontWeight.w800,fontSize:16,color:isDark?Colors.white:AppColors.lightTextPrimary)));
+                    }),
                     backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
                     elevation: 0,
                     leading: IconButton(
@@ -236,14 +244,15 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                       background: Stack(
                         fit: StackFit.expand,
                         children: [
-                          if (_playlist.displayCoverImage.isNotEmpty)
+                          CoverTransition(source: CoverSource.library, id: widget.playlist.id,
+                            child: _playlist.displayCoverImage.isNotEmpty ?
                             Image.network(
                               _playlist.displayCoverImage,
                               fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => _buildDefaultCover(),
                             )
-                          else
-                            _buildDefaultCover(),
+                            :
+                              _buildDefaultCover()),
                           // Gradient overlay
                           Container(
                             decoration: BoxDecoration(
@@ -479,16 +488,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
 
                   // Song list
                   if (_isLoading)
-                    const SliverToBoxAdapter(
-                      child: Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(40),
-                          child: CircularProgressIndicator(
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    )
+                    const SliverToBoxAdapter(child: MusicSkeleton())
                   else if (_playlist.songs.isEmpty)
                     SliverToBoxAdapter(
                       child: Padding(

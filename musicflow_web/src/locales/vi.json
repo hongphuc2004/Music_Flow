@@ -959,8 +959,32 @@
     "empty": "Bạn chưa có bài hát yêu thích nào."
   },
   "aiMood": {
+    "stage": "Chặng",
+    "track": "Bài",
+    "extra": "DJ nối tiếp",
+    "playRadio": "Phát DJ liên tục",
+    "enableRadio": "Bật DJ liên tục",
+    "stopRadio": "Tắt DJ liên tục",
+    "inQueue": "bài trong hàng đợi",
+    "radio_loading": "Đang chọn bài tiếp theo…",
+    "radio_empty": "Đã hết bài phù hợp. DJ sẽ dừng ở cuối hàng đợi.",
+    "radio_failed": "Không tải được bài tiếp theo. Tắt và bật lại DJ để thử lại.",
+    "radio_suspended": "Tắt phát ngẫu nhiên và lặp lại để DJ tiếp tục thêm bài.",
+    "save": "Lưu vào thư viện",
+    "saving": "Đang lưu…",
+    "saved": "Đã lưu",
+    "saveError": "Không lưu được, thử lại",
+    "add": "Thêm",
+    "tracks": "bài",
+    "renew": "Tạo lại",
+    "replace": "Đổi bài",
+    "stopWaiting": "Dừng chờ",
+    "minutes": "phút",
     "recommendedCount": "bài hát được gợi ý",
     "closestMatch": "Gợi ý gần nhất",
+    "like": "Đúng gu",
+    "dislike": "Chưa hợp",
+    "ratingError": "Chưa lưu được. Thử lại nhé.",
     "moodMatch": "Khớp tâm trạng",
     "historyTitle": "Lịch sử cuộc trò chuyện",
     "collapseHistory": "Thu gọn danh sách",
@@ -981,6 +1005,14 @@
     "voiceStopTip": "Đang nghe... Bấm để dừng",
     "voiceStartTip": "Trò chuyện bằng giọng nói",
     "prompts": {
+      "lift": {
+        "label": "Từ buồn đến vui",
+        "prompt": "Tạo playlist từ buồn đến vui"
+      },
+      "unwind": {
+        "label": "Dịu dần",
+        "prompt": "Tạo playlist từ sôi động đến thư giãn"
+      },
       "lofi": {
         "label": "Nhạc buồn lofi",
         "prompt": "Nhạc buồn lofi cho đêm mưa"

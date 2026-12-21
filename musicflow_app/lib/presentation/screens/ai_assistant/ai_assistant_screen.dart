@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../widgets/music_ai_chat.dart';
 import 'package:musicflow_app/core/audio/global_audio_state.dart';
+import 'package:musicflow_app/core/audio/assistant_player_control.dart';
 import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/core/theme/app_theme.dart';
 import 'package:musicflow_app/core/utils/app_toast.dart';
@@ -188,6 +189,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     if (res.clientActions.isNotEmpty) {
       for (final action in res.clientActions) {
         if (action is! Map) continue;
+        if (handleAssistantPlayerControl(action)) {
+          hasHandledPlayback = true;
+          break;
+        }
         final type = action['type']?.toString().toUpperCase();
         final payload = action['payload'];
 

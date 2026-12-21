@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/music_motion.dart';
 import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/playlist_model.dart';
 import 'home_shared.dart';
@@ -23,10 +24,12 @@ class HomePlaylistCarousel extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 14),
         itemBuilder: (context, index) {
           final playlist = playlists[index];
-          return _PlaylistCard(
-            playlist: playlist,
-            index: index,
-            onTap: () => onPlaylistTap(playlist),
+          return PressScale(
+            child: _PlaylistCard(
+              playlist: playlist,
+              index: index,
+              onTap: () => onPlaylistTap(playlist),
+            ),
           );
         },
       ),
@@ -81,19 +84,26 @@ class _PlaylistCard extends StatelessWidget {
             children: [
               Stack(
                 children: [
-                  HomeArtwork(
-                    imageUrl: playlist.displayCoverImage,
-                    size: 144,
-                    borderRadius: 18,
-                    iconSize: 42,
-                    fallbackColor: color,
-                    label: playlist.name,
+                  CoverTransition(
+                    source: CoverSource.featured,
+                    id: playlist.id,
+                    child: HomeArtwork(
+                      imageUrl: playlist.displayCoverImage,
+                      size: 144,
+                      borderRadius: 18,
+                      iconSize: 42,
+                      fallbackColor: color,
+                      label: playlist.name,
+                    ),
                   ),
                   Positioned(
                     right: 8,
                     top: 8,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.55),
                         borderRadius: BorderRadius.circular(20),
@@ -128,10 +138,7 @@ class _PlaylistCard extends StatelessWidget {
                         color: Colors.white,
                         shape: BoxShape.circle,
                         boxShadow: [
-                          BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 6,
-                          )
+                          BoxShadow(color: Colors.black26, blurRadius: 6),
                         ],
                       ),
                       child: Icon(
@@ -140,7 +147,7 @@ class _PlaylistCard extends StatelessWidget {
                         size: 16,
                       ),
                     ),
-                  )
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -158,7 +165,10 @@ class _PlaylistCard extends StatelessWidget {
               Text(
                 playlist.description.isNotEmpty
                     ? playlist.description
-                    : LanguageService().text('Bộ sưu tập nhạc tuyệt đỉnh cho bạn.', 'A curated music collection for you.'),
+                    : LanguageService().text(
+                        'Bộ sưu tập nhạc tuyệt đỉnh cho bạn.',
+                        'A curated music collection for you.',
+                      ),
                 style: TextStyle(
                   color: HomePalette.textSecondary(context),
                   fontSize: 11,

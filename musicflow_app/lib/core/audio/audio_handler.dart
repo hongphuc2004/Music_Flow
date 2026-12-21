@@ -1,10 +1,25 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
 import 'dart:async';
+import '../../data/models/song_model.dart';
+import '../../data/services/listening_stats_service.dart';
 
 /// AudioHandler để quản lý background playback với notification controls
 class MusicFlowAudioHandler extends BaseAudioHandler with SeekHandler {
   final AudioPlayer _player = AudioPlayer();
+  final _stats = ListeningStatsService.instance;
+  Song? _loadedSong;
+  String? _owner;
+  int _request = 0;
+  late final StreamSubscription<PlayerState> _stateSubscription;
+
+  void _track(PlayerState state) {
+    _stats.playback(
+      _owner == _stats.user ? _loadedSong : null,
+      state.playing && state.processingState == ProcessingState.ready,
+    );
+  }
+
   String? _currentUrl;
   FutureOr<void> Function()? _onSkipNext;
   FutureOr<void> Function()? _onSkipPrevious;
@@ -17,6 +32,7 @@ class MusicFlowAudioHandler extends BaseAudioHandler with SeekHandler {
   String? get currentUrl => _currentUrl;
 
   void _init() {
+    _stateSubscription = _player.playerStateStream.listen(_track);
     // Broadcast playback state changes
     _player.playbackEventStream.map(_transformEvent).pipe(playbackState);
 
@@ -69,12 +85,28 @@ class MusicFlowAudioHandler extends BaseAudioHandler with SeekHandler {
 
   /// Play a song with URL and metadata
   Future<void> playFromUrl({
+    Song? song,
     required String url,
     required String title,
     required String artist,
     String? artUri,
     Duration? duration,
   }) async {
+    final request = ++_request;
+    _owner = _stats.user;
+    _loadedSong = null;
+    _stats.playback(null, false);
+    Future<void> load() async {
+      if (request != _request) return;
+      _currentUrl = url;
+      await _player.setUrl(url);
+      if (request != _request) return;
+      _loadedSong = song;
+      _track(_player.playerState);
+      _isLoading = false;
+      await _player.play();
+    }
+
     try {
       // Nếu đang loading, stop trước
       if (_isLoading) {
@@ -82,10 +114,12 @@ class MusicFlowAudioHandler extends BaseAudioHandler with SeekHandler {
         await Future.delayed(const Duration(milliseconds: 100));
       }
 
+      if (request != _request) return;
       _isLoading = true;
 
       // Đảm bảo volume = 1.0
       await _player.setVolume(1.0);
+      if (request != _request) return;
 
       // Luôn stop trước khi load URL mới
       if (_currentUrl != null && _currentUrl != url) {
@@ -93,6 +127,7 @@ class MusicFlowAudioHandler extends BaseAudioHandler with SeekHandler {
       }
 
       // Update media item for notification
+      if (request != _request) return;
       mediaItem.add(
         MediaItem(
           id: url,
@@ -106,23 +141,18 @@ class MusicFlowAudioHandler extends BaseAudioHandler with SeekHandler {
       );
 
       // Set URL mới
-      _currentUrl = url;
-      await _player.setUrl(url);
-
-      _isLoading = false;
-
-      await _player.play();
+      await load();
     } catch (e) {
+      if (request != _request) return;
       _isLoading = false;
 
       // Nếu là "Loading interrupted", thử lại một lần
       if (e.toString().contains('interrupted')) {
         await Future.delayed(const Duration(milliseconds: 200));
         try {
-          _currentUrl = url;
-          await _player.setUrl(url);
-          await _player.play();
+          await load();
         } catch (retryError) {
+          if (request != _request) return;
           _currentUrl = null;
         }
       } else {
@@ -139,7 +169,12 @@ class MusicFlowAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
+    final request = ++_request;
+    _isLoading = false;
+    _loadedSong = null;
+    _stats.playback(null, false);
     await _player.stop();
+    if (request != _request) return;
     _currentUrl = null;
     return super.stop();
   }
@@ -162,6 +197,8 @@ class MusicFlowAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> dispose() async {
+    await _stateSubscription.cancel();
+    _stats.playback(null, false);
     await _player.dispose();
   }
 }

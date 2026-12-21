@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../../data/services/auth_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:just_audio/just_audio.dart';
@@ -95,7 +98,7 @@ class TtsService {
   }
 
   bool _voiceConfigured = false;
-  Map<String, String>? _selectedVoice;
+  int _generation = 0;
 
   /// Scans available system voices to find and bind a natural Vietnamese voice for fallback
   Future<void> _configureVietnameseVoice() async {
@@ -137,7 +140,6 @@ class TtsService {
             'name': matchedVoice['name']?.toString() ?? '',
             'locale': matchedVoice['locale']?.toString() ?? matchedVoice['lang']?.toString() ?? 'vi-VN',
           };
-          _selectedVoice = voiceMap;
           await _flutterTts.setVoice(voiceMap);
           await _flutterTts.setLanguage(voiceMap['locale']!);
 
@@ -167,12 +169,26 @@ class TtsService {
       await initialize();
     }
 
+    final generation = _generation + 1;
     await stop();
+    if (_generation != generation) return;
 
     // 1. PRIMARY: High-quality Google Vietnamese TTS via Backend stream
     try {
-      final ttsStreamUrl = ApiConfig.ttsUrl(cleanText);
-      debugPrint('[TtsService] Speaking via Google Vietnamese TTS: "$cleanText"');
+      final token = await AuthService.getToken();
+      if (token == null || token.isEmpty) throw StateError('No session');
+      final response = await http.post(
+        Uri.parse(ApiConfig.ttsEndpoint),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({'text': cleanText}),
+      ).timeout(const Duration(seconds: 18));
+      if (_generation != generation) return;
+      if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+        throw StateError('TTS unavailable');
+      }
 
       _usingStreamingAudio = true;
       _isSpeaking = true;
@@ -191,12 +207,17 @@ class TtsService {
       });
 
       await _audioPlayer
-          .setUrl(ttsStreamUrl)
+          .setAudioSource(
+            AudioSource.uri(
+              Uri.dataFromBytes(response.bodyBytes, mimeType: 'audio/mpeg'),
+            ),
+          )
           .timeout(const Duration(seconds: 5));
+      if (_generation != generation) return;
       await _audioPlayer.play();
       return;
-    } catch (e) {
-      debugPrint('[TtsService] Streaming TTS error: $e. Switching to local fallback.');
+    } catch (_) {
+      if (_generation != generation) return;
       _playerSubscription?.cancel();
       _playerSubscription = null;
       _usingStreamingAudio = false;
@@ -214,7 +235,6 @@ class TtsService {
     try {
       _usingStreamingAudio = false;
       _isSpeaking = true;
-      debugPrint('[TtsService] Fallback to local TTS: "$cleanText" (Voice: ${_selectedVoice?['name'] ?? 'default'})');
       await _flutterTts.speak(cleanText);
     } catch (e) {
       _isSpeaking = false;
@@ -226,6 +246,7 @@ class TtsService {
 
   /// Stops current speech output immediately (both network audio and local engine)
   Future<void> stop() async {
+    _generation++;
     try {
       _isSpeaking = false;
       _playerSubscription?.cancel();

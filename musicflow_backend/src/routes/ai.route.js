@@ -4,9 +4,16 @@ const aiController = require("../controllers/ai.controller");
 const ttsController = require("../controllers/tts.controller");
 const authMiddleware = require("../middleware/auth.middleware");
 
-// Public TTS endpoint for streaming Vietnamese audio responses
-router.get("/tts", ttsController.synthesizeSpeech);
-router.post("/tts", ttsController.synthesizeSpeech);
+const rateLimit = require("express-rate-limit");
+const ttsLimiter = rateLimit({
+  windowMs: 60000,
+  max: 20,
+  keyGenerator: req => String(req.userId),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, code: "TTS_BUSY", message: "Vui lòng thử lại sau." },
+});
+router.post("/tts", authMiddleware, ttsLimiter, ttsController.synthesizeSpeech);
 
 router.post("/playlist", authMiddleware, aiController.aiPlaylist);
 router.get("/mood/history", authMiddleware, aiController.getMoodHistory);

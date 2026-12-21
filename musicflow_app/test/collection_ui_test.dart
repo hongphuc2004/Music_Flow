@@ -1,13 +1,59 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:musicflow_app/data/models/artist_profile_model.dart';
 import 'package:musicflow_app/data/models/playlist_model.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/presentation/screens/artist/artist_header_section.dart';
+import 'package:musicflow_app/presentation/screens/artist/artist_screen.dart';
 import 'package:musicflow_app/presentation/screens/library/playlist_tile.dart';
 import 'package:musicflow_app/presentation/widgets/collection_tile.dart';
+import 'package:musicflow_app/presentation/widgets/mini_player_wrapper.dart';
 
 void main() {
+  testWidgets('Artist play all keeps the playback controls on the same route', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final queue = <Song>[];
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ArtistScreen(
+              artistName: 'Test artist',
+              onPlayAll: (songs, {startIndex = 0}) => queue.addAll(songs),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        final play = find.text('Phát tất cả');
+        await tester.ensureVisible(play);
+        await tester.tap(play);
+        await tester.pump();
+        expect(queue.single.title, 'First song');
+        final wrapper = find.ancestor(
+          of: play,
+          matching: find.byType(MiniPlayerWrapper),
+        );
+        expect(
+          tester.widget<MiniPlayerWrapper>(wrapper).showFloatingNavBar,
+          isFalse,
+        );
+      },
+      () => MockClient(
+        (_) async => http.Response(
+          '{"success":true,"artist":{"_id":"1","name":"Test artist",'
+          '"songs":[{"_id":"s1","title":"First song"}]}}',
+          200,
+        ),
+      ),
+    );
+  });
+
   Future<void> compact(
     WidgetTester tester,
     Widget child, {

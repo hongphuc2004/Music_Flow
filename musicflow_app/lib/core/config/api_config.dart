@@ -6,7 +6,7 @@ import '../utils/slug_util.dart';
 /// - In Debug mode (kDebugMode / cắm USB): Tests local server (192.168.1.148:5001). If reachable -> use Local.
 /// - If local server unreachable (unplugged USB / 4G / out of home) or Release mode -> automatically uses Render Production.
 class ApiConfig {
-  static const String baseUrlDev = "http://172.16.39.71:5001";
+  static const String baseUrlDev = "http://10.20.32.37:5001";
   static const String baseUrlProd = "https://music-flow-30us.onrender.com";
 
   static const String webBaseUrlDev = "http://localhost:5173";
@@ -126,8 +126,7 @@ class ApiConfig {
   static String get markAllNotificationsReadEndpoint => "$notificationsEndpoint/read-all";
   static String songStreamUrl(String songId) => "$songsEndpoint/$songId/stream";
 
-  static String ttsUrl(String text, {String lang = 'vi'}) =>
-      "$baseUrl/api/ai/tts?lang=$lang&text=${Uri.encodeComponent(text)}";
+  static String get ttsEndpoint => "$baseUrl/api/ai/tts";
 
   static String artistProfileUrlByName(String artistName) =>
       "$artistEndpoint/profile?name=${Uri.encodeComponent(artistName)}";

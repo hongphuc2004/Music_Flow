@@ -5,6 +5,22 @@ Evaluates physical boundaries, acoustic confidence, and consistency without fake
 
 from typing import Any, Dict, List, Tuple
 
+
+def transcription_gap(lines, duration):
+    """Find a suspicious span between line starts, including intro and outro.
+
+    End times can stretch across missing verses during forced alignment.
+    A long instrumental break alone is not evidence of missing lyrics.
+    """
+    if not lines or duration <= 0:
+        return None
+    starts = [0.0] + sorted(float(line["startTime"]) for line in lines) + [duration]
+    start, end = max(zip(starts, starts[1:]), key=lambda span: span[1] - span[0])
+    if end - start < max(60, duration * 0.35):
+        return None
+    sparse = len(lines) * 15 < duration and sum(len(line["text"].split()) for line in lines) * 2 < duration
+    return {"start": start, "end": end, "severe": sparse}
+
 def validate_alignment_quality(
     synced_lines: List[Dict[str, Any]],
     plain_lyrics: str,
@@ -55,27 +71,33 @@ def validate_alignment_quality(
 
         for w_idx, w in enumerate(words):
             total_words_aligned += 1
-            w_start = w["startTime"]
-            w_end = w["endTime"]
+            # Whisper uses word/start/end, CTC uses text/startTime/endTime.
+            w_start = w.get("startTime", w.get("start"))
+            w_end = w.get("endTime", w.get("end"))
+            word_text = w.get("text") or w.get("word") or ""
+            if w_start is None or w_end is None:
+                quality_notes.append(f"INVALID_WORD_BOUNDS: Thiếu mốc thời gian tại dòng {l_idx + 1}")
+                has_failure = True
+                continue
             w_dur = w_end - w_start
             w_conf = w.get("confidence")
             if w_conf is not None:
                 all_confidences.append(float(w_conf))
 
             if w_start < 0 or w_end <= w_start:
-                quality_notes.append(f"INVALID_WORD_BOUNDS: Từ '{w['text']}' tại dòng {l_idx + 1}")
+                quality_notes.append(f"INVALID_WORD_BOUNDS: Từ '{word_text}' tại dòng {l_idx + 1}")
                 has_failure = True
 
             if w_start < prev_word_start:
-                quality_notes.append(f"WORD_NON_MONOTONIC: Từ '{w['text']}' tại dòng {l_idx + 1}")
+                quality_notes.append(f"WORD_NON_MONOTONIC: Từ '{word_text}' tại dòng {l_idx + 1}")
                 has_warning = True
             prev_word_start = w_start
 
             if w_dur < 0.03:
-                quality_notes.append(f"ABNORMAL_SHORT_WORD: Từ '{w['text']}' có trường độ {round(w_dur * 1000)}ms < 30ms")
+                quality_notes.append(f"ABNORMAL_SHORT_WORD: Từ '{word_text}' có trường độ {round(w_dur * 1000)}ms < 30ms")
                 has_warning = True
             elif w_dur > 8.0:
-                quality_notes.append(f"ABNORMAL_LONG_WORD: Từ '{w['text']}' có trường độ {round(w_dur, 2)}s > 8s")
+                quality_notes.append(f"ABNORMAL_LONG_WORD: Từ '{word_text}' có trường độ {round(w_dur, 2)}s > 8s")
                 has_warning = True
 
     # 3. Acoustic Confidence Score Analysis
@@ -95,10 +117,13 @@ def validate_alignment_quality(
         if coverage_pct < 0.8:
             quality_notes.append(f"LOW_LYRICS_COVERAGE: Chỉ căn nhịp được {total_words_aligned}/{input_word_count} từ ({round(coverage_pct * 100)}%)")
             has_failure = True
+        elif total_words_aligned != input_word_count:
+            quality_notes.append(f"WORD_COUNT_MISMATCH: Lời có {input_word_count} từ, kết quả có {total_words_aligned} từ được gắn mốc thời gian.")
+            has_warning = True
 
     if has_failure:
         return "FAILED", quality_notes
     if has_warning:
         return "WARNING", quality_notes
 
-    return "GOOD", ["Căn nhịp âm học CTC hoàn chỉnh, 100% mốc thời gian hợp lệ"]
+    return "GOOD", []

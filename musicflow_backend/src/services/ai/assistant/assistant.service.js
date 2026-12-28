@@ -1365,7 +1365,8 @@ class AssistantService {
       if (route.kind === "cover") {
         const image = await require("../providers/imageGenerator.service").generateImage({
           prompt: rawPrompt, title: "Ảnh bìa playlist",
-        }).catch(() => {
+        }).catch(error => {
+          if (["COVER_PROVIDER_LIMIT", "COVER_STORAGE", "COVER_UNAVAILABLE"].includes(error.code)) throw error;
           throw Object.assign(new Error("Dịch vụ tạo ảnh bìa đang gặp sự cố. Bạn thử lại sau ít phút nhé."), {
             status: 503, code: "COVER_UNAVAILABLE",
           });

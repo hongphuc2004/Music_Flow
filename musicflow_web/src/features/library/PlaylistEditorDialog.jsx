@@ -34,6 +34,9 @@ function coverErrorKey(error) {
   const status = error.response?.status;
   const code = error.response?.data?.code;
   if (code === 'AI_QUOTA_EXCEEDED') return 'aiCoverQuota';
+  if (code === 'COVER_PROVIDER_LIMIT') return 'aiCoverProviderLimit';
+  if (code === 'COVER_STORAGE') return 'aiCoverStorage';
+  if (code === 'COVER_UNAVAILABLE') return 'aiCoverUnavailable';
   if (status === 401) return 'aiCoverLogin';
   if (status === 403) return 'aiCoverDenied';
   if (status === 409) return 'aiCoverPending';

@@ -109,6 +109,24 @@ class _PlaylistEditorState extends State<PlaylistEditor> {
   }
 
   String _coverFailure(AssistantSendResult result) {
+    if (result.errorCode == 'COVER_PROVIDER_LIMIT') {
+      return t(
+        'Dịch vụ tạo ảnh đang giới hạn lượt sử dụng. MusicFlow chưa trừ lượt AI của bạn. Hãy thử lại sau hoặc chọn ảnh có sẵn.',
+        'The image provider has reached a usage limit. No MusicFlow AI credit was used. Try again later or choose an existing image.',
+      );
+    }
+    if (result.errorCode == 'COVER_STORAGE') {
+      return t(
+        'MusicFlow chưa lưu được ảnh mới. Ảnh bìa cũ vẫn được giữ. Hãy thử lại sau.',
+        'MusicFlow couldn’t store the new cover. Your previous cover is unchanged. Please retry later.',
+      );
+    }
+    if (result.errorCode == 'COVER_UNAVAILABLE') {
+      return t(
+        'Dịch vụ tạo ảnh chưa trả về ảnh hợp lệ. Bạn thử lại sau nhé.',
+        'The image provider did not return a valid image. Try again later.',
+      );
+    }
     if (result.isQuotaExceeded) {
       return t(
         'Bạn đã hết lượt AI hôm nay. Hãy thử lại sau 0 giờ hoặc chọn ảnh có sẵn.',

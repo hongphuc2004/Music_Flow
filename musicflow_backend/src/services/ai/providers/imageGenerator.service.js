@@ -6,8 +6,10 @@
  */
 
 const axios = require("axios");
+const cloudinary = require("../../../config/cloudinary");
+const { cloudinaryFolder } = require("../../../config/cloudinaryFolders");
 
-// In-memory cache for generated prompt URLs (TTL: 1 hour)
+// Only cache stored images, never links that trigger another generation.
 const imageCache = new Map();
 const CACHE_TTL_MS = 60 * 60 * 1000;
 
@@ -200,7 +202,7 @@ async function buildEnrichedPrompt(userPrompt = "", title = "") {
  * Image Generation Provider: Pollinations AI with Flux Model
  * @param {string} enrichedPrompt 
  * @param {Object} options 
- * @returns {Promise<string>} Image URL
+ * @returns {Promise<Buffer>} Validated image bytes
  */
 async function generateViaPollinations(enrichedPrompt, options = {}) {
   const model = process.env.IMAGE_MODEL || "flux";
@@ -211,9 +213,98 @@ async function generateViaPollinations(enrichedPrompt, options = {}) {
   // Sanitize prompt for Pollinations URL
   const cleanEnglishPrompt = enrichedPrompt.replace(/[^\x00-\x7F]/g, "").trim();
   const encodedPrompt = encodeURIComponent(cleanEnglishPrompt);
-  const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${width}&height=${height}&model=${model}&seed=${seed}&nologo=true&enhance=true`;
+  const key = process.env.POLLINATIONS_API_KEY?.trim();
+  const path = key ? "https://gen.pollinations.ai/image/" : "https://image.pollinations.ai/prompt/";
+  const response = await axios.get(path + encodedPrompt, {
+    params: { width, height, model, seed, nologo: true, enhance: true },
+    headers: key ? { Authorization: "Bearer " + key } : {},
+    responseType: "arraybuffer", timeout: 35000, maxRedirects: 0,
+    maxContentLength: 10 * 1024 * 1024, validateStatus: () => true,
+  }).catch(() => null);
+  const { status, data, headers = {} } = response || {};
+  if ([402, 429].includes(status) || headers["payment-required"] ||
+      (status === 200 && headers["retry-after"])) {
+    throw Object.assign(new Error("Dịch vụ tạo ảnh đã hết lượt khả dụng. Bạn thử lại sau hoặc chọn ảnh có sẵn nhé."), {
+      status: 503, code: "COVER_PROVIDER_LIMIT",
+    });
+  }
+  // The public endpoint can serve its quota notice as an ordinary image.
+  const mime = headers["content-type"]?.split(";")[0];
+  if (status !== 200 || !validImage(data, mime) || (!key && !headers["x-model-used"])) {
+    throw unavailable();
+  }
+  return data;
+}
 
-  return imageUrl;
+function validImage(data, mime) {
+  return Buffer.isBuffer(data) && (
+    (mime === "image/jpeg" && data.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) ||
+    (mime === "image/png" && data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ||
+    (mime === "image/webp" && data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP")
+  );
+}
+
+function unavailable() {
+  return Object.assign(new Error("Dịch vụ tạo ảnh chưa trả về ảnh hợp lệ. Bạn thử lại sau nhé."), {
+    status: 503, code: "COVER_UNAVAILABLE",
+  });
+}
+
+const flux = "@cf/black-forest-labs/flux-1-schnell";
+
+async function requestCover(prompt, width, height) {
+  const started = Date.now();
+  try {
+    const bytes = await generateViaPollinations(prompt, { width, height });
+    return { bytes, provider: "pollinations" };
+  } catch (error) {
+    if (error.code !== "COVER_PROVIDER_LIMIT") throw error;
+    return fallbackCover(prompt, started, error);
+  }
+}
+
+async function fallbackCover(prompt, started, limitError) {
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const token = process.env.CLOUDFLARE_API_TOKEN?.trim();
+  const timeout = Math.min(18000, 35000 - (Date.now() - started));
+  if (timeout < 1000) throw limitError;
+  if (account && token) {
+    const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/${flux}`;
+    const response = await axios.post(endpoint, { prompt, steps: 4 }, {
+      headers: { Authorization: "Bearer " + token },
+      timeout, maxRedirects: 0, maxContentLength: 15 * 1024 * 1024,
+      validateStatus: () => true,
+    }).catch(() => null);
+    const status = response?.status;
+    const body = response?.data;
+    const encoded = body?.result?.image;
+    if (status === 200 && body.success !== false && typeof encoded === "string") {
+      const bytes = Buffer.from(encoded, "base64");
+      if (validImage(bytes, "image/jpeg") || validImage(bytes, "image/png") || validImage(bytes, "image/webp")) {
+        return { bytes, provider: "cloudflare" };
+      }
+    }
+    const detail = body?.errors?.[0]?.message || "";
+    if (status === 429 || status === 402 || /neuron|daily free allocation|quota exceeded/i.test(detail)) throw limitError;
+    throw unavailable();
+  }
+  throw limitError;
+}
+
+function storeCover(data, width, height) {
+  return new Promise((resolve, reject) => {
+    const fail = () => reject(Object.assign(new Error("Chưa lưu được ảnh bìa. Bạn thử lại sau nhé."), {
+      status: 502, code: "COVER_STORAGE",
+    }));
+    const upload = cloudinary.uploader.upload_stream({
+      folder: cloudinaryFolder("playlists"), resource_type: "image", timeout: 12000,
+    }, (error, result) => {
+      if (error || !result?.secure_url || result.width * height !== result.height * width) return fail();
+      resolve(result.secure_url);
+    });
+    upload.on("error", fail);
+    upload.end(data);
+  });
 }
 
 /**
@@ -232,7 +323,7 @@ async function generateImage({ prompt, title = "Tác phẩm AI", width = 1024, h
   }
 
   const cleanPrompt = prompt.trim();
-  const cacheKey = `${cleanPrompt.toLowerCase()}_${width}x${height}`;
+  const cacheKey = `${flux}_${process.env.IMAGE_MODEL || "flux"}_${cleanPrompt.toLowerCase()}_${width}x${height}`;
 
   // Check Cache
   const cached = imageCache.get(cacheKey);
@@ -249,19 +340,8 @@ async function generateImage({ prompt, title = "Tác phẩm AI", width = 1024, h
   }
 
   const enrichedPrompt = await buildEnrichedPrompt(cleanPrompt, title);
-  let imageUrl = "";
-  let provider = process.env.IMAGE_PROVIDER || "pollinations";
-
-  try {
-    // Primary Provider Call
-    imageUrl = await generateViaPollinations(enrichedPrompt, { width, height });
-  } catch (err) {
-    console.warn("[ImageGenerator] Primary provider failed, attempting fallback:", err.message);
-    const safeEnglish = translateSubjectToEnglish(cleanPrompt);
-    const safeEncoded = encodeURIComponent(safeEnglish);
-    imageUrl = `https://image.pollinations.ai/prompt/${safeEncoded}?width=${width}&height=${height}&nologo=true`;
-    provider = "pollinations_fallback";
-  }
+  const { bytes, provider } = await requestCover(enrichedPrompt, width, height);
+  const imageUrl = await storeCover(bytes, width, height);
 
   // Save to Cache
   imageCache.set(cacheKey, {

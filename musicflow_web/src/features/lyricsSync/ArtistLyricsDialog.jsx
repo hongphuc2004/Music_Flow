@@ -47,9 +47,33 @@ import { parseLyrics, parseTtmlToEnhancedLrc } from '../../utils/lyrics';
 import LyricsPreview from './LyricsPreview';
 import { formatTime } from './formatTime';
 import SyncProgress from './SyncProgress';
+import { reviewLrc } from './lrcReview';
 import useAppToast from '../../components/common/js/useAppToast';
 import { useLanguage } from '../../context/LanguageContext';
 
+
+function reviewNotice(review, t) {
+  const label = (key, params = {}) => t('artistPortal.lyricsDialog.' + key, params);
+  const severity = review?.severity || 'warning';
+  const title = label(review?.gap?.severe ? 'lrcSparseTitle' : severity !== 'success'
+    ? 'qualityWarningTitle' : review.auto ? 'lrcTranscriptTitle' : 'lrcVerified');
+  let message;
+  if (!review) message = label('lrcMissing');
+  else if (review.badRow) message = label('lrcBadTime', { row: review.badRow });
+  else if (review.gap) message = label(review.gap.severe ? 'lrcSparse' : 'lrcGap', {
+    lines: review.lineCount, start: formatTime(review.gap.start), end: formatTime(review.gap.end),
+  });
+  else if (review.duplicate) message = label('lrcDuplicate', { row: review.duplicate });
+  else if (!review.hasReference) message = label('lrcNoReference');
+  else if (!review.complete) message = label('lrcMismatch', review);
+  else {
+    const timing = review.longLines.length
+      ? label('lrcLongWords', { rows: review.longLines.join(', ') })
+      : label(review.status === 'GOOD' ? 'lrcValidTimes' : review.status ? 'lrcCheckTimes' : 'lrcUnknownTimes');
+    message = label(review.auto ? 'lrcTranscript' : 'lrcTextMatch', review) + ' ' + timing;
+  }
+  return { title, message, severity };
+}
 
 function formatAiQualityGuidance(qualityNotes, t) {
   if (!Array.isArray(qualityNotes) || qualityNotes.length === 0) return null;
@@ -105,6 +129,7 @@ function formatAiQualityGuidance(qualityNotes, t) {
       return;
     }
 
+    if (note.startsWith('LONG_LYRICS_GAP:')) return;
     const clean = note.replace(/^[A-Z_]+:\s*/, '').trim();
     if (clean && !otherNotes.includes(clean)) otherNotes.push(clean);
   });
@@ -204,7 +229,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
 
   // Polling implementation for AI alignment status
   const startPolling = useCallback(
-    (songId) => {
+    (songId, reference) => {
       stopPolling();
       let pollCount = 0;
       let inFlight = false;
@@ -237,7 +262,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
 
           if (job.status === 'succeeded') {
             stopPolling();
-            const hasWarning = job.qualityStatus === 'WARNING';
+            const review = reviewLrc(reference, job.result?.lrcData, job, song?.duration);
+            const hasWarning = review?.severity !== 'success';
             setAlignmentState(hasWarning ? 'WARNING' : 'SUCCEEDED');
 
             // Check if draft was modified during alignment
@@ -256,11 +282,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                 setLrcText(job.result.lrcData);
               }
               setTabIndex(1);
-              showToast({
-                severity: 'success',
-                title: t('artistPortal.lyricsDialog.aiAlignSuccessTitle', 'AI căn nhịp thành công'),
-                message: t('artistPortal.lyricsDialog.aiAlignSuccessMessage', 'Đã hoàn tất tạo nhịp tự động cho từng dòng và từng từ!'),
-              });
+              showToast(reviewNotice(review, t));
             }
 
             // Refresh draft metadata from server
@@ -288,7 +310,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       pollingRef.current = setInterval(poll, 2500);
       poll();
     },
-    [stopPolling, showToast, onUpdated, t]
+    [stopPolling, showToast, onUpdated, t, song?.duration]
   );
 
   // Fetch lyrics & alignment status when dialog opens
@@ -301,6 +323,10 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       setLyricsData(data);
 
       if (!isSilent) {
+        setDraftConflictNote(null);
+        setAiResultAvailable(null);
+        setAlignmentJob(null);
+        setTranscriptionProgress({});
         const initialPlain = data.plainLyrics !== undefined ? data.plainLyrics : (data.publishedPlainLyrics || '');
         const initialLrc = data.lrcData !== undefined ? data.lrcData : (data.publishedLrcData || '');
         setPlainText(initialPlain);
@@ -310,20 +336,24 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
 
       // Check existing alignment job status
       try {
-        const jobRes = await artistApi.getLyricsAlignmentStatus(song._id);
-        const jobData = jobRes.data?.data;
+        const [jobRes, transcription] = await Promise.all([
+          artistApi.getLyricsAlignmentStatus(song._id).catch(() => null),
+          !isSilent && (data.lrcData || data.publishedLrcData)
+            ? artistApi.getLyricsTranscriptionStatus(song._id).catch(() => null) : null,
+        ]);
+        if (!isSilent) setTranscriptionProgress(transcription?.data?.data || {});
+        const jobData = jobRes?.data?.data;
         if (jobData && jobData.hasJob) {
           setAlignmentJob({ ...jobData, checkedAt: Date.now() });
           if (['pending', 'processing'].includes(jobData.status)) {
             setAlignmentState('PROCESSING');
-            startPolling(song._id);
+            startPolling(song._id, data.plainLyrics);
           } else if (
             jobData.status === 'succeeded' &&
-            data.lyricsType === 'synced' &&
-            data.syncSource === 'ai_alignment' &&
-            data.lrcData
+            ((data.lrcData && data.lrcData === jobData.result?.lrcData) ||
+              jobData.qualityNotes?.some(n => n.includes('DRAFT_MODIFIED_DURING_ALIGNMENT')))
           ) {
-            const hasWarning = jobData.qualityStatus === 'WARNING';
+            const hasWarning = jobData.qualityStatus !== 'GOOD';
             setAlignmentState(hasWarning ? 'WARNING' : 'SUCCEEDED');
             // Check for OCC conflict notice
             const isOccConflict = jobData.qualityNotes?.some((n) =>
@@ -393,12 +423,10 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
         if (data.result?.lrcData) {
           setLrcText(data.result.lrcData);
         }
-        setAlignmentState('SUCCEEDED');
-        showToast({
-          severity: 'info',
-          title: t('artistPortal.lyricsDialog.cachedResultTitle', 'Kết quả từ bộ nhớ đệm'),
-          message: t('artistPortal.lyricsDialog.cachedResultMessage', 'Đã nạp nhanh kết quả AI căn nhịp trước đó với cùng nội dung.'),
-        });
+        setAlignmentJob(data);
+        const review = reviewLrc(plainText, data.result?.lrcData, data, song.duration);
+        setAlignmentState(review?.severity === 'success' ? 'SUCCEEDED' : 'WARNING');
+        showToast(reviewNotice(review, t));
         await fetchLyrics();
         setTabIndex(1);
       } else {
@@ -409,7 +437,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
           title: t('artistPortal.lyricsDialog.aiAlignStartingTitle', 'Đang tạo nhịp AI'),
           message: t('artistPortal.lyricsDialog.aiAlignStartingMessage', 'Hệ thống đang tiến hành bóc tách giọng hát và căn nhịp bằng Neural CTC...'),
         });
-        startPolling(song._id);
+        startPolling(song._id, plainText);
       }
     } catch (err) {
       setAlignmentState('FAILED');
@@ -540,6 +568,8 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
     setConfirmOverwriteOpen(false);
     try {
       setTranscriptionProgress({});
+      setAlignmentJob(null);
+      setAlignmentState('IDLE');
       setActionLoading('transcribe');
       setTranscriptionState('PROCESSING');
       const apiCall = artistApi.startLyricsTranscription || artistApi.triggerLyricsTranscription;
@@ -588,28 +618,32 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
         }
 
         try {
+          const timer = transcribePollingRef.current;
           const res = await artistApi.getLyricsTranscriptionStatus(songId);
+          if (!isMountedRef.current || timer !== transcribePollingRef.current) return;
           const job = res.data?.data;
           if (!job || !job.hasJob) return;
           setTranscriptionProgress({ ...job, checkedAt: Date.now() });
 
           if (job.status === 'succeeded') {
             stopTranscribePolling();
-            setTranscriptionState('SUCCEEDED');
             setActionLoading(null);
             const text = job.normalizedTranscript || job.rawTranscript || '';
-            if (text) {
-              setPlainText(text);
+            const review = reviewLrc(text, job.lrcData, job, song?.duration);
+            if (!review?.lineCount || !text.trim() || review.gap?.severe) {
+              setTranscriptionState('FAILED');
+              const warning = reviewNotice(review?.gap?.severe ? review : null, t);
+              showToast({
+                ...warning,
+                message: warning.message + ' ' + t('artistPortal.lyricsDialog.lrcDraftPreserved'),
+              });
+              return;
             }
-            if (job.lrcData) {
-              setLrcText(job.lrcData);
-              setTabIndex(1);
-            }
-            showToast({
-              severity: 'success',
-              title: t('artistPortal.lyricsDialog.transcribeSuccessTitle', 'Nhận diện & Căn nhịp thành công!'),
-              message: t('artistPortal.lyricsDialog.transcribeSuccessMessage', 'Đã nhận diện lời và tự động căn mốc thời gian hoàn tất!'),
-            });
+            setTranscriptionState('SUCCEEDED');
+            setPlainText(text);
+            setLrcText(job.lrcData);
+            setTabIndex(1);
+            showToast(reviewNotice(review, t));
           } else if (job.status === 'failed') {
             stopTranscribePolling();
             setTranscriptionState('FAILED');
@@ -628,7 +662,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       transcribePollingRef.current = setInterval(poll, 2500);
       poll();
     },
-    [stopTranscribePolling, showToast, t]
+    [stopTranscribePolling, showToast, t, song?.duration]
   );
 
   // Clear synced LRC lyrics while preserving plain text lyrics
@@ -683,11 +717,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       setLrcText(aiResultAvailable.lrcData);
       setTabIndex(1);
       setDraftConflictNote(null);
-      showToast({
-        severity: 'success',
-        title: t('artistPortal.lyricsDialog.applyAiSuccessTitle', 'Đã nạp kết quả AI'),
-        message: t('artistPortal.lyricsDialog.applyAiSuccessMessage', 'Đã đưa các mốc thời gian AI vào khung chỉnh sửa Synced LRC.'),
-      });
+      showToast(reviewNotice(reviewLrc(plainText, aiResultAvailable.lrcData, alignmentJob, song.duration), t));
     }
   };
 
@@ -719,10 +749,15 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
   }, [lrcText, lyricsData?.syncedLines]);
 
 
-  // Parse & format AI quality notes into artist-friendly guidance
-  const qualityGuidance = useMemo(() => {
-    return formatAiQualityGuidance(alignmentJob?.qualityNotes, t);
-  }, [alignmentJob?.qualityNotes, t]);
+  const currentJob = [alignmentJob, transcriptionProgress].find(job =>
+    job?.status === 'succeeded' && String(job.songId) === String(song?._id) &&
+    (job.lrcData || job.result?.lrcData) === lrcText
+  );
+  const review = useMemo(() => reviewLrc(plainText, lrcText, currentJob, song?.duration),
+    [plainText, lrcText, currentJob, song?.duration]);
+  const notice = reviewNotice(review, t);
+  const qualityGuidance = review?.status && review.status !== 'GOOD'
+    ? formatAiQualityGuidance(currentJob?.qualityNotes || currentJob?.result?.qualityNotes, t) : null;
 
 
   // Handle .lrc / .ttml file upload
@@ -909,8 +944,9 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       actionLoading === true ||
       actionLoading === 'alignment' ||
       actionLoading === 'cancel_alignment';
-    const isSucceeded = alignmentState === 'SUCCEEDED';
-    const isWarning = alignmentState === 'WARNING';
+    const completed = currentJob && ['SUCCEEDED', 'WARNING'].includes(alignmentState);
+    const isSucceeded = completed && notice.severity === 'success';
+    const isWarning = completed && notice.severity === 'warning';
 
     if (isProcessing) {
       const pVal = alignmentJob?.progressPercent ?? 0;
@@ -1148,24 +1184,24 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
           </Alert>
         )}
 
-        {/* Quality Warning Notes Banner */}
-        {alignmentState === 'WARNING' && qualityGuidance && !draftConflictNote && (
+        {!loading && tabIndex === 1 && review && !draftConflictNote &&
+          alignmentState !== 'PROCESSING' && actionLoading !== 'transcribe' && (
           <Alert
-            severity="warning"
+            severity={notice.severity}
             sx={{
               mb: 1.5,
               borderRadius: 2.5,
               fontWeight: 500,
-              bgcolor: 'rgba(237, 108, 2, 0.1)',
-              border: '1px solid rgba(237, 108, 2, 0.35)',
-              color: '#ffe0b2',
-              '& .MuiAlert-icon': { color: '#ffa726' },
+              bgcolor: notice.severity === 'success' ? 'rgba(48, 210, 150, 0.1)' : 'rgba(237, 108, 2, 0.1)',
+              border: '1px solid',
+              borderColor: notice.severity === 'success' ? '#276858' : '#895529',
+              color: notice.severity === 'success' ? '#91eed1' : '#ffe0b2',
             }}
           >
-            <AlertTitle sx={{ fontWeight: 800, fontSize: 14, mb: 0.25, color: '#ffca80' }}>
-              {t('artistPortal.lyricsDialog.qualityWarningTitle')}
+            <AlertTitle sx={{ fontWeight: 800, fontSize: 14, mb: 0.25 }}>
+              {notice.title}
             </AlertTitle>
-            {qualityGuidance.issues.join(' ')} {qualityGuidance.advice}
+            {notice.message} {qualityGuidance?.issues.join(' ')} {qualityGuidance?.advice}
           </Alert>
         )}
 
@@ -1363,7 +1399,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
                     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1 }}>
                       <Typography
                         variant="caption"
-                        color={parsedLrc.isSynced ? '#66dfb1' : '#b8c5dd'}
+                        color={notice.severity === 'success' ? '#66dfb1' : '#ffca80'}
                         fontWeight={700}
                       >
                         {parsedLrc.isSynced

@@ -41,7 +41,7 @@ from pipeline.downloader import AudioValidationError, download_audio_asset
 from pipeline.postprocessor import apply_energy_tail_extension, compile_line_and_word_lyrics, format_lrc_timestamp
 from pipeline.onset_snapper import snap_word_onsets
 from pipeline.preprocessor import convert_to_16k_mono
-from pipeline.validator import validate_alignment_quality
+from pipeline.validator import transcription_gap, validate_alignment_quality
 
 class GPUOutOfMemoryError(Exception):
     pass
@@ -504,6 +504,7 @@ class AlignmentWorker:
         song_id = job["songId"]
         target_model = job.get("transcriptionModel") or config.WHISPER_MODEL_SIZE
         target_lang = job.get("language") or config.WHISPER_LANGUAGE
+        rejected_gap = None
 
         logger.info(f"[{job_id}] Processing Auto-Transcription Job for Song {song_id} (model={target_model}, lang={target_lang})")
 
@@ -561,7 +562,7 @@ class AlignmentWorker:
             raw_transcript = ""
             normalized_transcript = ""
             trans_segments = []
-            heuristic_conf = 0.95
+            heuristic_conf = None  # Gemini does not provide a measured confidence.
             alignment_mode_used = "gemini_flash_wav2vec2_ctc"
             actual_provider = "gemini-2.5-flash"
             actual_model = getattr(config, "GEMINI_MODEL", "gemini-2.5-flash")
@@ -615,8 +616,12 @@ class AlignmentWorker:
                         final_synced_lines = synced_lines
                         raw_transcript = plain_lyrics
                         normalized_transcript = plain_lyrics
-                        gemini_success = True
-                        logger.info(f"[{job_id}] {actual_model} + Wav2Vec2 CTC completed: {len(synced_lines)} synced lines generated.")
+                        gap = transcription_gap(synced_lines, duration_sec)
+                        if gap and gap["severe"]:
+                            rejected_gap = gap
+                            logger.warning(f"[{job_id}] Sparse transcription: {len(synced_lines)} lines, gap {gap['start']:.1f}-{gap['end']:.1f}s")
+                        else:
+                            gemini_success = bool(synced_lines and lrc_data.strip())
                     else:
                         logger.warning(f"[{job_id}] Gemini response had insufficient lines, falling back to Whisper.")
                 except Exception as e:
@@ -624,11 +629,14 @@ class AlignmentWorker:
 
             if not gemini_success:
                 # Fallback to Faster-Whisper
-                self.update_job_progress(job_id, "TRANSCRIBING", 30, "Đang nhận diện ca từ bài hát...")
+                progress_start = 85 if rejected_gap else 30
+                self.update_job_progress(job_id, "TRANSCRIBING", progress_start,
+                    "Bản đầu có khoảng trống dài. Đang nhận diện lại từ âm thanh..." if rejected_gap
+                    else "Đang nhận diện ca từ bài hát...")
                 from pipeline.transcriber import transcribe_audio
 
                 def on_whisper_segment(curr_sec, total_sec, text_snippet):
-                    calc_pct = min(80, int(30 + (curr_sec / total_sec) * 50))
+                    calc_pct = min(90, int(85 + (curr_sec / total_sec) * 5)) if rejected_gap else min(80, int(30 + (curr_sec / total_sec) * 50))
                     msg = f"Đang nhận diện lời bài hát ({int((curr_sec/total_sec)*100)}%)..."
                     self.update_job_progress(job_id, "TRANSCRIBING", calc_pct, msg)
 
@@ -653,7 +661,7 @@ class AlignmentWorker:
                 heuristic_conf = trans_res.get("metrics", {}).get("heuristicConfidence", 0.7)
                 alignment_mode_used = "whisper_precision_draft"
                 actual_provider = "faster-whisper"
-                actual_model = target_model
+                actual_model = trans_res.get("transcriptionModel") or whisper_target_model
 
                 flat_words = []
                 for line in final_synced_lines:
@@ -667,7 +675,7 @@ class AlignmentWorker:
 
                 if flat_words:
                     try:
-                        self.update_job_progress(job_id, "ALIGNING", 85, "Đang vi chỉnh điểm mở miệng & độ ngân vang...")
+                        self.update_job_progress(job_id, "ALIGNING", 91 if rejected_gap else 85, "Đang vi chỉnh điểm mở miệng & độ ngân vang...")
                         snapped_words = snap_word_onsets(wav_16k_path, flat_words)
                         processed_words = apply_energy_tail_extension(
                             wav_16k_path,
@@ -714,6 +722,22 @@ class AlignmentWorker:
                     except Exception as e:
                         logger.warning(f"[{job_id}] Onset snapping on Whisper draft skipped: {e}")
 
+            gap = transcription_gap(final_synced_lines, duration_sec)
+            if not final_synced_lines or not final_lrc_data.strip() or not normalized_transcript.strip() or (gap and gap["severe"]):
+                self.mark_job_failed(job_id, "INCOMPLETE_TRANSCRIPTION",
+                    f"Chỉ nhận diện được {len(final_synced_lines)} câu trong {round(duration_sec)} giây. "
+                    "Bản nháp được giữ nguyên. Hãy kiểm tra bản thu hoặc nhập lời thường để căn nhịp.")
+                return
+
+            # Check timing independently of transcription confidence.
+            quality_status, quality_notes = validate_alignment_quality(
+                final_synced_lines, normalized_transcript, duration_sec
+            )
+            if gap:
+                if quality_status == "GOOD":
+                    quality_status = "WARNING"
+                quality_notes.append(f"LONG_LYRICS_GAP: Không có câu mới trong {round(gap['end'] - gap['start'])} giây.")
+
             # 7. Save results to MongoDB
             self.update_job_progress(job_id, "FINALIZING", 95, "Đang hoàn tất lưu kết quả nhận diện...")
             total_duration = round(time.time() - start_time, 2)
@@ -738,6 +762,8 @@ class AlignmentWorker:
                         "transcriptionConfidence": heuristic_conf,
                         "result": {
                             "plainLyrics": normalized_transcript,
+                            "qualityStatus": quality_status,
+                            "qualityNotes": quality_notes,
                             "rawTranscript": raw_transcript,
                             "lrcData": final_lrc_data,
                             "syncedLines": final_synced_lines,
@@ -758,7 +784,12 @@ class AlignmentWorker:
             self.mark_job_failed(job_id, e.code, e.message)
         except Exception as e:
             logger.error(f"[{job_id}] Auto-transcription Error: {e}", exc_info=True)
-            self.mark_job_failed(job_id, "TRANSCRIPTION_FAILED", f"Lỗi nhận diện lời bài hát: {str(e)}")
+            if rejected_gap:
+                self.mark_job_failed(job_id, "INCOMPLETE_TRANSCRIPTION",
+                    "Bản đầu có khoảng trống dài và lần nhận diện lại chưa thành công. "
+                    "Bản nháp được giữ nguyên. Bạn có thể thử lại hoặc nhập lời thường để căn nhịp.")
+            else:
+                self.mark_job_failed(job_id, "TRANSCRIPTION_FAILED", "Không nhận diện được lời từ bản thu. Hãy kiểm tra tệp âm thanh rồi thử lại.")
         finally:
             self.stop_heartbeat()
             if os.path.exists(temp_job_dir):

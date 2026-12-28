@@ -53,7 +53,8 @@ async function executeOnce(input, invoke) {
     result = await invoke();
   } catch (error) {
     // An ambiguous failure after a write must never cause another playlist.
-    if (["AI_BUSY", "AI_QUOTA_EXCEEDED", "QUOTA_EXCEEDED"].includes(error.code) ||
+    if (["AI_BUSY", "AI_QUOTA_EXCEEDED", "QUOTA_EXCEEDED", "COVER_PROVIDER_LIMIT",
+      "COVER_UNAVAILABLE", "COVER_EMPTY", "COVER_STORAGE"].includes(error.code) ||
         [400, 403, 404].includes(error.status)) {
       await Request.deleteOne({ _id, fingerprint });
     }

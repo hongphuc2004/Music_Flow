@@ -59,6 +59,91 @@ function setup(t) {
   return { reserve, finish, run, send };
 }
 
+test("covers use Pollinations first and only fall back to Cloudflare for provider limits", async t => {
+  const images = require("../src/services/ai/providers/imageGenerator.service");
+  const config = { CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), CLOUDFLARE_API_TOKEN: "test-cf", POLLINATIONS_API_KEY: "test-poll" };
+  for (const [key, value] of Object.entries(config)) {
+    const prev = process.env[key];
+    process.env[key] = value;
+    t.after(() => { if (prev === undefined) delete process.env[key]; else process.env[key] = prev; });
+  }
+  images.imageCache.clear();
+  t.after(() => images.imageCache.clear());
+  t.mock.method(require("../src/services/ai/providers/geminiRouter.service"), "executeWithModelRouter",
+    async () => ({ response: { text: () => "vinyl record" } }));
+  const axios = require("axios");
+  const data = Buffer.from([255, 216, 255, 217]);
+  const ok = { status: 200, data: { success: true, result: { image: data.toString("base64") } } };
+  const post = t.mock.method(axios, "post", async () => ok);
+  const get = t.mock.method(axios, "get", async () => ({ status: 200, data, headers: { "content-type": "image/jpeg" } }));
+  const upload = t.mock.method(require("../src/config/cloudinary").uploader, "upload_stream", (_, done) => ({
+    on() {}, end(bytes) { assert.deepEqual(bytes, data); done(null, { secure_url: "cover.jpg", width: 1024, height: 1024 }); },
+  }));
+  const generate = prompt => images.generateImage({ prompt });
+  assert.equal((await generate("first")).provider, "pollinations");
+  assert.equal((await generate("first")).isCached, true);
+  assert.equal(post.mock.callCount(), 0);
+  assert.equal(get.mock.callCount(), 1);
+  const primary = get.mock.calls[0].arguments[1];
+  assert.equal(primary.headers.Authorization, "Bearer test-poll");
+  assert.equal(primary.params.width, 1024);
+  assert.equal(primary.params.height, 1024);
+  for (const status of [429, 402]) {
+    get.mock.mockImplementation(async () => ({ status }));
+    assert.equal((await generate(String(status))).provider, "cloudflare");
+  }
+  assert.equal(post.mock.callCount(), 2);
+  const [url, body, options] = post.mock.calls[0].arguments;
+  assert.match(url, /flux-1-schnell$/);
+  assert.equal(body.steps, 4);
+  assert.equal(options.headers.Authorization, "Bearer test-cf");
+  post.mock.mockImplementation(async () => ({ status: 429 }));
+  await assert.rejects(generate("both limited"), { code: "COVER_PROVIDER_LIMIT" });
+  for (const status of [400, 403, 503]) {
+    get.mock.mockImplementation(async () => ({ status }));
+    await assert.rejects(generate(String(status)), { code: "COVER_UNAVAILABLE" });
+  }
+  get.mock.mockImplementation(async () => ({ status: 200, data, headers: { "content-type": "image/jpeg" } }));
+  upload.mock.mockImplementation((_, done) => ({ on() {}, end() { done(new Error()); } }));
+  await assert.rejects(generate("upload"), { code: "COVER_STORAGE" });
+  assert.equal(post.mock.callCount(), 3);
+});
+
+test("provider quota notices never become covers or consume MusicFlow quota", async t => {
+  const { send, finish } = setup(t);
+  const images = require("../src/services/ai/providers/imageGenerator.service");
+  const previous = process.env.POLLINATIONS_API_KEY;
+  const previousToken = process.env.CLOUDFLARE_API_TOKEN;
+  delete process.env.CLOUDFLARE_API_TOKEN;
+  delete process.env.POLLINATIONS_API_KEY;
+  images.imageCache.clear();
+  t.after(() => {
+    images.imageCache.clear();
+    if (previous !== undefined) process.env.POLLINATIONS_API_KEY = previous;
+    if (previousToken !== undefined) process.env.CLOUDFLARE_API_TOKEN = previousToken;
+  });
+  t.mock.method(require("../src/services/ai/providers/geminiRouter.service"), "executeWithModelRouter",
+    async () => ({ response: { text: () => "vinyl record" } }));
+  const data = Buffer.from([255, 216, 255, 217]);
+  const headers = { "content-type": "image/jpeg" };
+  const get = t.mock.method(require("axios"), "get", async () => ({ status: 402, headers, data }));
+  const upload = t.mock.method(require("../src/config/cloudinary").uploader, "upload_stream", (_, done) => ({
+    on() {}, end() { done(null, { secure_url: "stored.png", width: 1024, height: 1024 }); },
+  }));
+  const prompt = "Tạo ảnh bìa playlist đĩa nhạc";
+  await assert.rejects(send(prompt, "global"), { code: "COVER_PROVIDER_LIMIT" });
+  get.mock.mockImplementation(async () => ({ status: 200, headers, data }));
+  await assert.rejects(send(prompt, "global"), { code: "COVER_UNAVAILABLE" });
+  assert.equal(upload.mock.callCount(), 0);
+  assert.equal(images.imageCache.size, 0);
+  assert.deepEqual(finish.mock.calls.map(c => c.arguments[1]), [false, false]);
+  headers["x-model-used"] = "flux";
+  assert.equal((await send(prompt, "global")).metadata.imageUrl, "stored.png");
+  assert.equal((await images.generateImage({ prompt })).imageUrl, "stored.png");
+  assert.equal(upload.mock.callCount(), 1);
+  assert.equal(get.mock.callCount(), 3);
+});
+
 test("description-only cover requests stay distinct from unrelated chat", () => {
   for (const text of ["Tạo ảnh bìa playlist Đĩa than trên nền tím", "Ảnh bìa playlist: bầu trời đêm", "Playlist cover: night sky"]) {
     assert.equal(domainRoute(text, routeListener(text), false).kind, "cover");

@@ -207,11 +207,15 @@ Bắt đầu nội dung lời bài hát:"""
                 if not candidates:
                     raise ValueError(f"Model '{current_model}' không trả về candidate nào.")
 
-                parts = candidates[0].get("content", {}).get("parts", [])
+                candidate = candidates[0]
+                finish = candidate.get("finishReason")
+                if finish == "MAX_TOKENS":
+                    raise ValueError("Incomplete transcript (MAX_TOKENS)")
+                parts = candidate.get("content", {}).get("parts", [])
                 if not parts:
                     raise ValueError(f"Model '{current_model}' trả về nội dung rỗng.")
 
-                raw_text = parts[0].get("text", "").strip()
+                raw_text = "".join(part.get("text", "") for part in parts if not part.get("thought")).strip()
                 cleaned_text = _normalize_lyrics_text(raw_text)
                 lines = [l for l in cleaned_text.splitlines() if l.strip()]
 

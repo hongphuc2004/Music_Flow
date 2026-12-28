@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/data/models/playlist_model.dart';
 import 'package:musicflow_app/data/services/playlist_api_service.dart';
+import 'package:musicflow_app/presentation/widgets/playlist_editor.dart';
 import 'package:musicflow_app/presentation/widgets/song_options_menu.dart';
 import 'package:musicflow_app/presentation/widgets/mini_player_wrapper.dart';
 import 'package:musicflow_app/core/audio/global_audio_state.dart';
@@ -829,100 +830,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     );
   }
 
-  void _showEditDialog() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final nameController = TextEditingController(text: _playlist.name);
-    final descController = TextEditingController(text: _playlist.description);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1B162E) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          LanguageService().text('Chỉnh sửa playlist', 'Edit playlist'),
-          style: TextStyle(
-            color: isDark ? Colors.white : AppColors.lightTextPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary),
-              decoration: InputDecoration(
-                labelText: LanguageService().text('Tên playlist', 'Playlist name'),
-                labelStyle: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
-                focusedBorder: const UnderlineInputBorder(
-                  borderSide: BorderSide(color: AppColors.primary, width: 2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: descController,
-              style: TextStyle(color: isDark ? Colors.white : AppColors.lightTextPrimary),
-              maxLines: 2,
-              decoration: InputDecoration(
-                labelText: LanguageService().text('Mô tả (tùy chọn)', 'Description (optional)'),
-                labelStyle: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
-                focusedBorder: const UnderlineInputBorder(
-                  borderSide: BorderSide(color: AppColors.primary, width: 2),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              LanguageService().text('Hủy', 'Cancel'),
-              style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-            onPressed: () async {
-              if (nameController.text.trim().isEmpty) return;
-              Navigator.pop(context);
-
-              final result = await PlaylistApiService.updatePlaylist(
-                playlistId: _playlist.id,
-                name: nameController.text.trim(),
-                description: descController.text.trim(),
-              );
-
-              if (result.success && result.playlist != null) {
-                setState(() {
-                  _playlist = result.playlist!;
-                });
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        LanguageService().text('Đã cập nhật thông tin playlist', 'Playlist info updated'),
-                      ),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                }
-              }
-            },
-            child: Text(
-              LanguageService().text('Lưu thay đổi', 'Save changes'),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
+  Future<void> _showEditDialog() async {
+    final saved = await PlaylistEditor.show(context, playlist: _playlist);
+    if (mounted && saved != null) setState(() => _playlist = saved);
   }
 
   void _confirmDelete() {

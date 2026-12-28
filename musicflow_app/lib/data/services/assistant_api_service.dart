@@ -107,6 +107,8 @@ class AssistantQuota {
 }
 
 class AssistantSendResult {
+  final int? status;
+  final String? errorCode;
   final bool success;
   final String message;
   final String? conversationId;
@@ -117,6 +119,8 @@ class AssistantSendResult {
   final bool isQuotaExceeded;
 
   AssistantSendResult({
+    this.status,
+    this.errorCode,
     required this.success,
     required this.message,
     this.conversationId,
@@ -276,18 +280,27 @@ class AssistantApiService {
         );
       } else {
         final errorMsg = data['message']?.toString() ?? 'Gửi tin nhắn thất bại';
-        final isQuota = response.statusCode == 403 && (errorMsg.contains('hạn mức') || errorMsg.contains('quota'));
+        final isQuota = data['code'] == 'AI_QUOTA_EXCEEDED' ||
+            (response.statusCode == 403 && (errorMsg.contains('hạn mức') || errorMsg.contains('quota')));
         return AssistantSendResult(
           success: false,
+          status: response.statusCode,
+          errorCode: data['code']?.toString(),
           message: errorMsg,
           isQuotaExceeded: isQuota,
         );
       }
+    } on NetworkException catch (e) {
+      return AssistantSendResult(
+        success: false,
+        errorCode: e.timedOut ? 'TIMEOUT' : 'NETWORK',
+        message: e.timedOut ? 'Phản hồi mất quá nhiều thời gian. Hãy kiểm tra lịch sử AI trước khi thử lại.' : 'Không thể kết nối với MusicFlow. Hãy kiểm tra mạng rồi thử lại.',
+      );
     } catch (e) {
       debugPrint('[AssistantApiService] Error: $e');
       return AssistantSendResult(
         success: false,
-        message: 'Lỗi kết nối máy chủ: $e',
+        message: 'MusicFlow chưa đọc được phản hồi từ trợ lý. Bạn thử lại sau nhé.',
       );
     }
   }

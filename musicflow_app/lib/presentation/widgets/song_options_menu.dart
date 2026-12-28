@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'playlist_editor.dart';
 import 'package:musicflow_app/core/audio/global_audio_state.dart';
 import 'package:musicflow_app/core/services/language_service.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
@@ -966,88 +967,8 @@ class _PlaylistSelectionSheetState extends State<_PlaylistSelectionSheet> {
     }
   }
 
-  void _showCreatePlaylistDialog(BuildContext context) {
-    final nameController = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1536),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: BorderSide(color: Colors.white.withOpacity(0.12)),
-        ),
-        title: Text(
-          LanguageService().text('Tạo playlist mới', 'Create New Playlist'),
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-        ),
-        content: TextField(
-          controller: nameController,
-          autofocus: true,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            hintText: LanguageService().text('Nhập tên playlist...', 'Enter playlist name...'),
-            hintStyle: TextStyle(color: Colors.white.withOpacity(0.35)),
-            enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
-            ),
-            focusedBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Color(0xFF6C63FF), width: 2),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(
-              LanguageService().text('Hủy', 'Cancel'),
-              style: TextStyle(color: Colors.white.withOpacity(0.6)),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.trim().isEmpty) return;
-
-              Navigator.pop(dialogContext);
-
-              final result = await PlaylistApiService.createPlaylist(
-                name: nameController.text.trim(),
-              );
-
-              if (result.success && result.playlist != null) {
-                await PlaylistApiService.addSongToPlaylist(
-                  playlistId: result.playlist!.id,
-                  songId: widget.song.id,
-                );
-
-                if (mounted) {
-                  Navigator.pop(context); // Close playlist selection sheet
-                  AppToast.showSuccess(
-                    context,
-                    LanguageService().text(
-                      'Đã tạo và thêm vào playlist "${nameController.text.trim()}"',
-                      'Created and added to playlist "${nameController.text.trim()}"',
-                    ),
-                  );
-                }
-              } else {
-                if (mounted) {
-                  AppToast.showError(
-                    context,
-                    result.message ?? LanguageService().text('Tạo playlist thất bại', 'Failed to create playlist'),
-                  );
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6C63FF),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: Text(LanguageService().text('Tạo', 'Create')),
-          ),
-        ],
-      ),
-    );
+  Future<void> _showCreatePlaylistDialog(BuildContext context) async {
+    final saved = await PlaylistEditor.show(context);
+    if (mounted && saved != null) await _addToPlaylist(saved);
   }
 }

@@ -83,6 +83,8 @@ async function translatePromptToEnglishWithGemini(vietnamesePrompt = "") {
  * Robust Vietnamese to English Keyword Dictionary Mapping (Fallback)
  */
 const dictionary = [
+  { vi: /(?:đĩa|dia) (?:nhạc|nhac|than)/gi, en: "vinyl record" },
+  { vi: /(?:ảnh bìa|anh bia|bìa|bia) playlist/gi, en: "playlist cover art" },
   { vi: /bau troi|bầu trời|troi|trời/gi, en: "serene blue sky with soft fluffy white clouds" },
   { vi: /ngan ha|ngân hà|dai ngan ha|dải ngân hà|galaxy/gi, en: "glowing milky way galaxy" },
   { vi: /day sao|đầy sao|vi sao|vì sao|starry/gi, en: "twinkling starry night" },

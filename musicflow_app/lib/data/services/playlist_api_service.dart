@@ -1,9 +1,56 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:musicflow_app/core/config/api_config.dart';
 import 'package:musicflow_app/core/config/api_client.dart';
 import '../models/playlist_model.dart';
 import 'auth_service.dart';
+
+class PlaylistCover {
+  final String url;
+  final String thumbnail;
+  final Map<String, String> metadata;
+  final Uint8List? bytes;
+  final String? format;
+
+  const PlaylistCover({this.url = '', this.thumbnail = '', this.metadata = const {}, this.bytes, this.format});
+
+  factory PlaylistCover.preset(Map data) => PlaylistCover(
+    url: data['coverUrl'] ?? '',
+    thumbnail: data['thumbnailUrl'] ?? data['coverUrl'] ?? '',
+    metadata: {
+      'photoId': data['id'] ?? '',
+      for (final key in ['photographer', 'photographerUrl', 'unsplashUrl'])
+        key: data[key] ?? '',
+    },
+  );
+
+  static const maxBytes = 5 * 1024 * 1024;
+  static PlaylistCover? upload(Uint8List bytes) {
+    if (bytes.length < 12 || bytes.length > maxBytes) return null;
+    final format = switch (bytes) {
+      [0xff, 0xd8, 0xff, ...] => 'jpeg',
+      [137, 80, 78, 71, 13, 10, 26, 10, ...] => 'png',
+      [82, 73, 70, 70, _, _, _, _, 87, 69, 66, 80, ...] => 'webp',
+      _ => null,
+    };
+    return format == null ? null : PlaylistCover(bytes: bytes, format: format);
+  }
+
+  void attach(http.MultipartRequest request) {
+    if (bytes != null) {
+      request.fields['coverSource'] = 'upload';
+      request.files.add(http.MultipartFile.fromBytes('coverImageFile', bytes!,
+        filename: 'cover.$format', contentType: http.MediaType('image', format!)));
+    } else {
+      request.fields.addAll({
+        'coverSource': metadata.isEmpty ? '' : 'unsplash',
+        'coverImage': url,
+        ...metadata,
+      });
+    }
+  }
+}
 
 class PlaylistApiService {
   static String get baseUrl => ApiConfig.playlistsEndpoint;
@@ -132,85 +179,43 @@ class PlaylistApiService {
     }
   }
 
-  // ================= CREATE PLAYLIST =================
-  /// Tạo playlist mới
-  static Future<PlaylistResult> createPlaylist({
-    required String name,
-    String? description,
-    bool isPublic = false,
-    String? coverImage,
-  }) async {
-    try {
-      final response = await ApiClient.post(
-        Uri.parse(baseUrl),
-        body: {
-          'name': name,
-          'description': description ?? '',
-          'isPublic': isPublic,
-          'coverImage': coverImage ?? '',
-        },
-      );
-
-      final data = jsonDecode(response.body);
-
-      if (response.statusCode == 201 && data['success'] == true) {
-        return PlaylistResult(
-          success: true,
-          message: data['message'] ?? 'Tạo playlist thành công',
-          playlist: Playlist.fromJson(data['playlist']),
-        );
-      } else {
-        return PlaylistResult(
-          success: false,
-          message: data['message'] ?? 'Tạo playlist thất bại',
-        );
-      }
-    } on NetworkException catch (ne) {
-      return PlaylistResult(success: false, message: ne.message);
-    } catch (e) {
-      return PlaylistResult(success: false, message: 'Lỗi: $e');
-    }
+  static Future<List<PlaylistCover>> randomCovers() async {
+    final response = await ApiClient.get(Uri.parse('$baseUrl/random-covers'));
+    final data = jsonDecode(response.body);
+    if (data['covers'] is! List) return [];
+    final covers = (data['covers'] as List).whereType<Map>()
+        .map(PlaylistCover.preset).where((cover) => cover.url.isNotEmpty).toList()..shuffle();
+    return covers.take(5).toList();
   }
 
-  // ================= UPDATE PLAYLIST =================
-  /// Cập nhật thông tin playlist
-  static Future<PlaylistResult> updatePlaylist({
-    required String playlistId,
-    String? name,
-    String? description,
-    bool? isPublic,
-    String? coverImage,
+  static Future<PlaylistResult> savePlaylist({
+    String? playlistId,
+    required String name,
+    required String description,
+    required bool isPublic,
+    PlaylistCover? cover,
   }) async {
     try {
-      final body = <String, dynamic>{};
-      if (name != null) body['name'] = name;
-      if (description != null) body['description'] = description;
-      if (isPublic != null) body['isPublic'] = isPublic;
-      if (coverImage != null) body['coverImage'] = coverImage;
-
-      final response = await ApiClient.put(
-        Uri.parse('$baseUrl/$playlistId'),
-        body: body,
-      );
-
+      final create = playlistId == null;
+      final uri = Uri.parse(create ? baseUrl : '$baseUrl/$playlistId');
+      final response = await ApiClient.multipart(() {
+        final request = http.MultipartRequest(create ? 'POST' : 'PUT', uri);
+        request.fields.addAll({
+          'name': name.trim(), 'description': description.trim(), 'isPublic': isPublic.toString(),
+        });
+        // Omit unchanged covers to retain their original source and attribution.
+        cover?.attach(request);
+        return request;
+      });
       final data = jsonDecode(response.body);
-
-      if (response.statusCode == 200 && data['success'] == true) {
-        return PlaylistResult(
-          success: true,
-          message: data['message'] ?? 'Cập nhật playlist thành công',
-          playlist: Playlist.fromJson(data['playlist']),
-        );
-      } else {
-        return PlaylistResult(
-          success: false,
-          message: data['message'] ?? 'Cập nhật playlist thất bại',
-        );
+      if (data['success'] == true && data['playlist'] is Map) {
+        return PlaylistResult(success: true, playlist: Playlist.fromJson(data['playlist']));
       }
-    } on NetworkException catch (ne) {
-      return PlaylistResult(success: false, message: ne.message);
-    } catch (e) {
-      return PlaylistResult(success: false, message: 'Lỗi: $e');
+      return PlaylistResult(success: false, message: data['message']);
+    } on NetworkException catch (e) {
+      return PlaylistResult(success: false, message: e.message);
+    } catch (_) {
+      return PlaylistResult(success: false);
     }
   }
 

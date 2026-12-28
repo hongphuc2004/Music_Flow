@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
 import 'package:musicflow_app/data/models/playlist_model.dart';
 import 'package:musicflow_app/data/services/playlist_api_service.dart';
+import 'package:musicflow_app/presentation/widgets/playlist_editor.dart';
 import 'package:musicflow_app/data/services/auth_service.dart';
 import 'package:musicflow_app/presentation/screens/library/playlist_detail_screen.dart';
 import 'package:musicflow_app/presentation/screens/login/login_screen.dart';
@@ -831,14 +832,14 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                 color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
               ),
               title: Text(
-                LanguageService().text('Đổi tên playlist', 'Rename playlist'),
+                LanguageService().text('Chỉnh sửa playlist', 'Edit playlist'),
                 style: TextStyle(
                   color: isDark ? Colors.white : AppColors.lightTextPrimary,
                 ),
               ),
               onTap: () {
                 Navigator.pop(context);
-                _showRenamePlaylistDialog(playlist);
+                _openEditor(playlist);
               },
             ),
             ListTile(
@@ -865,107 +866,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
     );
   }
 
-  void _showRenamePlaylistDialog(Playlist playlist) {
-    final controller = TextEditingController(text: playlist.name);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E1736) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(
-          LanguageService().text('Đổi tên playlist', 'Rename playlist'),
-          style: TextStyle(
-            color: isDark ? Colors.white : AppColors.lightTextPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: TextStyle(
-            color: isDark ? Colors.white : AppColors.lightTextPrimary,
-          ),
-          decoration: InputDecoration(
-            hintText: LanguageService().text(
-              'Nhập tên mới...',
-              'Enter new name...',
-            ),
-            hintStyle: TextStyle(
-              color: isDark ? Colors.white38 : Colors.black38,
-            ),
-            filled: true,
-            fillColor: isDark
-                ? const Color(0xFF120E24)
-                : const Color(0xFFF3F4F6),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: AppColors.primary,
-                width: 1.5,
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              LanguageService().text('Hủy', 'Cancel'),
-              style: TextStyle(
-                color: isDark
-                    ? AppColors.darkTextSecondary
-                    : AppColors.lightTextSecondary,
-              ),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            onPressed: () async {
-              if (controller.text.trim().isEmpty) return;
-              Navigator.pop(context);
-
-              final result = await PlaylistApiService.updatePlaylist(
-                playlistId: playlist.id,
-                name: controller.text.trim(),
-              );
-
-              if (result.success) {
-                _loadPlaylists();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        LanguageService().text(
-                          'Đã cập nhật tên playlist',
-                          'Playlist name updated',
-                        ),
-                      ),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                }
-              }
-            },
-            child: Text(
-              LanguageService().text('Lưu thay đổi', 'Save changes'),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
+  Future<void> _openEditor([Playlist? playlist]) async {
+    final saved = await PlaylistEditor.show(context, playlist: playlist);
+    if (!mounted || saved == null) return;
+    await _loadPlaylists();
   }
 
   void _confirmDeletePlaylist(Playlist playlist) {
@@ -1049,109 +953,5 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
     );
   }
 
-  Future<void> _showCreatePlaylistDialog() async {
-    var draft = '';
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        backgroundColor: isDark ? const Color(0xFF1E1736) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(
-          LanguageService().text('Tạo playlist mới', 'Create new playlist'),
-          style: TextStyle(
-            color: isDark ? Colors.white : AppColors.lightTextPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: TextField(
-          onChanged: (value) => draft = value.trim(),
-          autofocus: true,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) {
-            if (draft.isNotEmpty) Navigator.pop(context, draft);
-          },
-          style: TextStyle(
-            color: isDark ? Colors.white : AppColors.lightTextPrimary,
-          ),
-          decoration: InputDecoration(
-            hintText: LanguageService().text(
-              'Nhập tên playlist...',
-              'Enter playlist name...',
-            ),
-            hintStyle: TextStyle(
-              color: isDark ? Colors.white38 : Colors.black38,
-            ),
-            filled: true,
-            fillColor: isDark
-                ? const Color(0xFF120E24)
-                : const Color(0xFFF3F4F6),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: AppColors.primary,
-                width: 1.5,
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              LanguageService().text('Hủy', 'Cancel'),
-              style: TextStyle(
-                color: isDark
-                    ? AppColors.darkTextSecondary
-                    : AppColors.lightTextSecondary,
-              ),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            onPressed: () {
-              if (draft.isNotEmpty) Navigator.pop(context, draft);
-            },
-            child: Text(
-              LanguageService().text('Tạo playlist', 'Create playlist'),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (name == null || !mounted) return;
-
-    final result = await PlaylistApiService.createPlaylist(name: name);
-    if (!mounted) return;
-    if (result.success) _loadPlaylists();
-    final l = LanguageService();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          result.success
-              ? l.text('Đã tạo playlist "$name"', 'Created playlist "$name"')
-              : result.message ??
-                    l.text(
-                      'Tạo playlist thất bại',
-                      'Failed to create playlist',
-                    ),
-        ),
-        backgroundColor: result.success ? null : Colors.redAccent,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
+  Future<void> _showCreatePlaylistDialog() => _openEditor();
 }

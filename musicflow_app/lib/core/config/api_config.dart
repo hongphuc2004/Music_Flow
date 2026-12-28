@@ -5,7 +5,7 @@ import '../utils/slug_util.dart';
 
 /// Android debug follows the USB data connection, independently of API health.
 class ApiConfig {
-  static const String baseUrlDev = "http://172.16.39.11:5001";
+  static const String baseUrlDev = "http://192.168.1.9:5001";
   static const String baseUrlProd = "https://music-flow-30us.onrender.com";
 
   static const String webBaseUrlDev = "http://localhost:5173";

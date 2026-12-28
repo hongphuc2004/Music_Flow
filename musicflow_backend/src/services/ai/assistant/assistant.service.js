@@ -1306,7 +1306,7 @@ class AssistantService {
       const useAssistantAI = (usePool || Boolean(process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_PRO)) && ["auto", "gemini", "enrich"].includes(route.kind);
       const toolScope = actorRole === "user" && useAssistantAI ? listenerScope(cleanPrompt) : null;
       const useOrchestrator = !toolScope && !usePool && useAssistantAI && route.kind !== "gemini";
-      const fastPath = actorRole === "user" && (free || ["local", "edit"].includes(route.kind));
+      const fastPath = actorRole === "user" && (free || ["local", "edit", "cover"].includes(route.kind));
       const [recentRaw, actorDoc, userProfile, orchestration] = await Promise.all([
         fastPath ? [] : AssistantMessage.find({
           conversationId: conversation._id,
@@ -1362,7 +1362,22 @@ class AssistantService {
         contextMemorySummary += `[Context Memory - Current Song/Item: ${recentContext.lastSong.title}] `;
       }
 
-      if (route.kind === "showList") {
+      if (route.kind === "cover") {
+        const image = await require("../providers/imageGenerator.service").generateImage({
+          prompt: rawPrompt, title: "Ảnh bìa playlist",
+        }).catch(() => {
+          throw Object.assign(new Error("Dịch vụ tạo ảnh bìa đang gặp sự cố. Bạn thử lại sau ít phút nhé."), {
+            status: 503, code: "COVER_UNAVAILABLE",
+          });
+        });
+        const { imageUrl, title, provider, enrichedPrompt } = image;
+        if (!imageUrl) throw Object.assign(new Error("Không nhận được ảnh bìa từ dịch vụ tạo ảnh. Bạn thử lại sau ít phút nhé."), {
+          status: 502, code: "COVER_EMPTY",
+        });
+        assistantText = "Mình đã tạo ảnh bìa playlist cho bạn.";
+        clientActions.push({ type: "SHOW_IMAGE", payload: { imageUrl, prompt: rawPrompt, title } });
+        metadata = { type: "generate_image", imageUrl, prompt: rawPrompt, title, provider, enrichedPrompt };
+      } else if (route.kind === "showList") {
         // Voice clients autoplay song payloads. A read-only recap is text only.
         assistantText = recentContext.recentSongs.map((song, i) =>
           `${i + 1}. ${song.title} — ${artistNames(song).join(", ")}`).join("\n") || "Chưa có danh sách nào trong cuộc trò chuyện này.";

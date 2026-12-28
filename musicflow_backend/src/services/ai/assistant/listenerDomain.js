@@ -58,8 +58,14 @@ function domainRoute(prompt, route, hasConversation) {
         : redirect;
     return { kind: "outside", reply };
   }
-  if (["local", "social", "control", "playIndex", "showList", "clarify", "edit"].includes(route.kind)) return route;
   const text = normalizeText(prompt);
+  // The web and mobile cover editors already specify the requested operation.
+  if (/^(?:tao anh bia playlist|anh bia playlist|playlist cover)$/.test(text)) {
+    return { kind: "clarify", reply: "Bạn muốn ảnh bìa trông như thế nào? Ví dụ, đĩa than trên nền tím dưới ánh đèn neon." };
+  }
+  if (/^tao anh bia playlist .+/.test(text) ||
+      /^(?:ảnh bìa playlist|playlist cover)\s*[:–—-]\s*\S/iu.test(prompt.trim())) return { kind: "cover" };
+  if (["local", "social", "control", "playIndex", "showList", "clarify", "edit"].includes(route.kind)) return route;
   if (/^(?:ve |tao (?:anh|hinh|tranh) |draw )/.test(text) && !artwork.test(text) && !music.test(text)) return { kind: "outside", reply: redirect };
   if (/^(?:(?:hay|vui long|cho minh|cho toi|toi muon|minh muon) )?(?:phat|mo|bat|nghe|play) (?!may tinh|ung dung|website|trinh duyet|den phong|cua so|file|camera|youtube|google).+/.test(text) ||
       /\b(?:thi truot|rot mon|mat viec|kiet suc|ap luc|that vong|dang code|dang lap trinh)\b/.test(text)) return route;

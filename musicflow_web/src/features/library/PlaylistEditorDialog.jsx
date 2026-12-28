@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   Box,
@@ -30,6 +30,20 @@ import {
 import { clientPlaylistsApi, clientAssistantApi } from '../../services/client.service';
 import useAppToast from '../../components/common/js/useAppToast';
 
+function coverErrorKey(error) {
+  const status = error.response?.status;
+  const code = error.response?.data?.code;
+  if (code === 'AI_QUOTA_EXCEEDED') return 'aiCoverQuota';
+  if (status === 401) return 'aiCoverLogin';
+  if (status === 403) return 'aiCoverDenied';
+  if (status === 409) return 'aiCoverPending';
+  if (status === 429) return 'aiCoverBusy';
+  if (status === 504 || ['ECONNABORTED', 'ETIMEDOUT'].includes(error.code)) return 'aiCoverTimeout';
+  if (error.code === 'ERR_NETWORK') return 'aiCoverNetwork';
+  if (code === 'COVER_EMPTY') return 'aiCoverError';
+  return 'aiCoverFailed';
+}
+
 export default function PlaylistEditorDialog({ playlist, onClose, onSaved }) {
   const { t } = useLanguage();
   const { showToast } = useAppToast();
@@ -52,6 +66,7 @@ export default function PlaylistEditorDialog({ playlist, onClose, onSaved }) {
   const [playlistCoverImageFile, setPlaylistCoverImageFile] = useState(null);
   const [aiCoverPrompt, setAiCoverPrompt] = useState('');
   const [aiCoverGenerating, setAiCoverGenerating] = useState(false);
+  const coverRetry = useRef(null);
   const [imagePreviewDialogOpen, setImagePreviewDialogOpen] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState('');
   const [playlistCoverImageFilePreview, setPreviewUrl] = useState('');
@@ -96,11 +111,18 @@ export default function PlaylistEditorDialog({ playlist, onClose, onSaved }) {
   };
 
   const handleGenerateAiCover = async () => {
-    if (!aiCoverPrompt.trim() || aiCoverGenerating) return;
+    if (!aiCoverPrompt.trim() || aiCoverGenerating || playlistSaving) return;
+    const prompt = `Tạo ảnh bìa playlist ${aiCoverPrompt.trim()}`;
+    if (coverRetry.current?.prompt !== prompt || coverRetry.current.until < Date.now()) {
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        byte => byte.toString(16).padStart(2, '0')).join('');
+      coverRetry.current = { prompt, id, until: Date.now() + 300000 };
+    }
     setAiCoverGenerating(true);
     try {
       const res = await clientAssistantApi.sendMessage({
-        prompt: `tạo 1 tấm hình ${aiCoverPrompt.trim()}`,
+        prompt,
+        requestId: coverRetry.current.id,
         scope: 'global',
       });
       const imageUrl =
@@ -109,16 +131,29 @@ export default function PlaylistEditorDialog({ playlist, onClose, onSaved }) {
         res.data?.data?.clientActions?.find((a) => a.type === 'SHOW_IMAGE')?.payload?.imageUrl;
 
       if (imageUrl) {
-        setPlaylistCoverSource('unsplash');
+        // The provider returns a URL before the image has actually rendered.
+        const preview = new Image();
+        preview.src = imageUrl;
+        try {
+          await preview.decode();
+        } catch {
+          showToast({ severity: 'error', title: t('library.errorTitle', 'Lỗi'), message: t('library.aiCoverLoadError') });
+          return;
+        }
+        coverRetry.current = null;
+        setPlaylistCoverSource('');
+        setPlaylistCoverMetadata({});
         setPlaylistCoverImage(imageUrl);
         setPlaylistCoverImageFile(null);
         showToast({ severity: 'success', title: t('library.successTitle', 'Thành công'), message: t('library.aiCoverSuccess', 'Đã tạo ảnh bìa AI nghệ thuật cho playlist!') });
       } else {
-        showToast({ severity: 'error', title: t('library.errorTitle', 'Lỗi'), message: t('library.aiCoverError', 'Không thể tạo ảnh bìa AI. Vui lòng thử lại!') });
+        coverRetry.current = null;
+        const decision = res.data?.data?.metadata?.domainDecision;
+        showToast({ severity: 'error', title: t('library.errorTitle', 'Lỗi'),
+          message: t(decision === 'outside' || decision === 'clarify' ? 'library.aiCoverDescription' : 'library.aiCoverError') });
       }
     } catch (err) {
-      console.error('Generate AI Cover Error:', err);
-      showToast({ severity: 'error', title: t('library.failedTitle', 'Thất bại'), message: t('library.aiCoverFailed', 'Tạo ảnh bìa AI thất bại. Vui lòng thử lại!') });
+      showToast({ severity: 'error', title: t('library.failedTitle', 'Thất bại'), message: t(`library.${coverErrorKey(err)}`) });
     } finally {
       setAiCoverGenerating(false);
     }
@@ -320,7 +355,7 @@ export default function PlaylistEditorDialog({ playlist, onClose, onSaved }) {
             <Button
               variant="outlined"
               component="label"
-              disabled={playlistSaving}
+              disabled={playlistSaving || aiCoverGenerating}
               startIcon={<UploadIcon />}
               sx={{
                 borderRadius: '12px',
@@ -447,7 +482,7 @@ export default function PlaylistEditorDialog({ playlist, onClose, onSaved }) {
               {currentPresets.map((preset, i) => (
                 <Box
                   key={preset.id || i}
-                  onClick={() => !playlistSaving && handleSelectPreset(preset)}
+                  onClick={() => !playlistSaving && !aiCoverGenerating && handleSelectPreset(preset)}
                   sx={{
                     flexShrink: 0,
                     width: 58,

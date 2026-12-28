@@ -7,7 +7,8 @@ import 'api_config.dart';
 
 class NetworkException implements Exception {
   final String message;
-  NetworkException(this.message);
+  final bool timedOut;
+  NetworkException(this.message, {this.timedOut = false});
 
   @override
   String toString() => message;
@@ -37,6 +38,35 @@ class ApiClient {
       headers.addAll(extraHeaders);
     }
     return headers;
+  }
+
+  /// Rebuild the multipart stream only after a rejected token. A timeout
+  /// may mean the server already created the resource.
+  static Future<http.Response> multipart(
+    http.MultipartRequest Function() build,
+  ) async {
+    final origin = ApiConfig.baseUrl;
+    void checkOrigin() {
+      if (origin != ApiConfig.baseUrl) {
+        throw NetworkException('Máy chủ đã thay đổi. Vui lòng thử lại.');
+      }
+    }
+
+    Future<http.Response> send() async {
+      final headers = await _getHeaders()..remove('Content-Type');
+      checkOrigin();
+      final request = build()..headers.addAll(headers);
+      final response = await request.send().then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 60));
+      checkOrigin();
+      return response;
+    }
+
+    final response = await send();
+    if (response.statusCode == 401 && await AuthService.tryRefreshToken()) {
+      return send();
+    }
+    return response;
   }
 
   /// Sends a generalized HTTP request with automatic retries and custom timeout
@@ -99,7 +129,7 @@ class ApiClient {
         rethrow;
       } on TimeoutException {
         if (attempts >= maxRetries) {
-          throw NetworkException('Kết nối quá chậm. Vui lòng kiểm tra mạng.');
+          throw NetworkException('Kết nối quá chậm. Vui lòng kiểm tra mạng.', timedOut: true);
         }
       } on SocketException {
         if (attempts >= maxRetries) {

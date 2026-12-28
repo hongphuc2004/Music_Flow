@@ -59,6 +59,34 @@ function setup(t) {
   return { reserve, finish, run, send };
 }
 
+test("description-only cover requests stay distinct from unrelated chat", () => {
+  for (const text of ["Tạo ảnh bìa playlist Đĩa than trên nền tím", "Ảnh bìa playlist: bầu trời đêm", "Playlist cover: night sky"]) {
+    assert.equal(domainRoute(text, routeListener(text), false).kind, "cover");
+  }
+  assert.notEqual(domainRoute("Bầu trời đêm", routeListener("Bầu trời đêm"), false).kind, "cover");
+  assert.equal(domainRoute("Tạo ảnh bìa playlist ...", {}, false).kind, "clarify");
+});
+
+test("playlist editor requests return a cover even when the description contains another command", async t => {
+  const { send, run, finish } = setup(t);
+  const images = require("../src/services/ai/providers/imageGenerator.service");
+  const prompt = "Tạo ảnh bìa playlist tạo cho tôi 1 hình ảnh đĩa nhạc";
+  assert.match(images.translateSubjectToEnglish(prompt), /vinyl record/);
+  const generate = t.mock.method(images, "generateImage", async ({ title, prompt }) =>
+    ({ title, prompt, imageUrl: "cover.png" }));
+  const result = await send(prompt, "global");
+  assert.equal(result.metadata.imageUrl, "cover.png");
+  assert.equal(result.clientActions[0].type, "SHOW_IMAGE");
+  assert.equal(result.clientActions[0].payload.imageUrl, result.metadata.imageUrl);
+  assert.equal(result.playlist, null);
+  assert.equal(generate.mock.callCount(), 1);
+  assert.equal(run.mock.callCount(), 0);
+  assert.deepEqual(finish.mock.calls[0].arguments, ["ticket", true]);
+  generate.mock.mockImplementation(async () => ({}));
+  await assert.rejects(send("Tạo ảnh bìa playlist nhạc vui", "global"), /Không nhận được ảnh/);
+  assert.deepEqual(finish.mock.calls[1].arguments, ["ticket", false]);
+});
+
 test(invalid.length + " off-topic variants in both scopes bypass quota and inference", async t => {
   const { send, reserve, finish, run } = setup(t);
   reserve.mock.mockImplementation(async () => { throw new Error("quota exhausted"); });

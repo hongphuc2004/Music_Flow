@@ -118,14 +118,16 @@ export const AssistantProvider = ({ children }) => {
   }, []);
 
   // Load list of conversations for current role
-  const loadConversations = useCallback(async (filterScope = 'all') => {
+  const historyVersion = useRef(0);
+  const loadConversations = useCallback(async () => {
+    const version = ++historyVersion.current;
     const requestSessionKey = actorSessionKeyRef.current;
     try {
       checkUserQuota();
-      const res = await clientAssistantApi.getConversations({ scope: filterScope });
+      const res = await clientAssistantApi.getConversations({ scope: 'all' });
       if (res.data?.success) {
         const convList = res.data.data || [];
-        if (actorSessionKeyRef.current !== requestSessionKey) return [];
+        if (actorSessionKeyRef.current !== requestSessionKey || version !== historyVersion.current) return [];
         setConversations(convList);
         return convList;
       }
@@ -233,6 +235,7 @@ export const AssistantProvider = ({ children }) => {
     try {
       const payload = {
         prompt: text,
+        mode: edit.mode,
         sourcePlaylistId: edit.sourcePlaylistId,
         targetSongId: edit.targetSongId,
         conversationId: activeConversationId || undefined,
@@ -242,7 +245,7 @@ export const AssistantProvider = ({ children }) => {
       };
 
       const signature = JSON.stringify([requestSessionKey, activeConversationId, scope, text.trim(),
-        preferredModel, edit.sourcePlaylistId, edit.targetSongId]);
+        preferredModel, edit.sourcePlaylistId, edit.targetSongId, edit.mode]);
       if (retryRef.current?.signature !== signature || retryRef.current.until < Date.now()) {
         const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
           value => value.toString(16).padStart(2, '0')).join('');
@@ -297,7 +300,7 @@ export const AssistantProvider = ({ children }) => {
         }
 
         // Refresh conversation history list
-        loadConversations(scope);
+        loadConversations();
 
         return res.data.data;
       }
@@ -336,6 +339,7 @@ export const AssistantProvider = ({ children }) => {
         if (actorSessionKeyRef.current !== requestSessionKey) return;
         showToast({ message: 'Đã xóa cuộc hội thoại.', severity: 'success' });
         
+        historyVersion.current++;
         setConversations((prev) => prev.filter((c) => String(c._id) !== String(convId)));
 
         const isDeletingActive = !activeConversationId || String(activeConversationId) === String(convId);
@@ -352,10 +356,11 @@ export const AssistantProvider = ({ children }) => {
 
   // Load conversation lists when opening panel
   useEffect(() => {
-    if (isOpen) {
-      loadConversations(scope);
-    }
-  }, [isOpen, scope, loadConversations, actorSessionKey]);
+    if (!isOpen) return;
+    loadConversations();
+    window.addEventListener('focus', loadConversations);
+    return () => window.removeEventListener('focus', loadConversations);
+  }, [isOpen, loadConversations, actorSessionKey]);
 
   // Sync current playing song ref and state
   const [currentSong, setCurrentSongState] = useState(null);

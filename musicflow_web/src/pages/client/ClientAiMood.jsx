@@ -399,7 +399,7 @@ function ThinkingBubble() {
 }
 
 const AiMoodInputDock = memo(forwardRef(function AiMoodInputDock(
-  { isLoading, isVoiceListening, onSend, onToggleVoice, onStopVoice, isVoicePromptRef, t },
+  { isLoading, isVoiceListening, onSend, onToggleVoice, onStopVoice, onCancelVoice, isVoicePromptRef, t },
   ref
 ) {
   const { state } = useLocation();
@@ -504,6 +504,7 @@ const AiMoodInputDock = memo(forwardRef(function AiMoodInputDock(
           maxRows={4}
           value={prompt}
           onChange={(e) => {
+            if (isVoicePromptRef.current || isVoiceListening) onCancelVoice();
             setPrompt(e.target.value);
             isVoicePromptRef.current = false;
           }}
@@ -600,6 +601,7 @@ export default function ClientAiMood() {
   const inputDockRef = useRef(null);
 
   const {
+    isOpen,
     conversations,
     activeConversationId,
     messages,
@@ -626,7 +628,16 @@ export default function ClientAiMood() {
     isListening: isVoiceListening,
     startListening: startVoiceListening,
     stopListening: stopVoiceListening,
+    cancelListening,
   } = useVoiceRecognition();
+
+  const finishDictation = useCallback(() => {
+    cancelListening();
+    if (wasPlayingRef.current) {
+      wasPlayingRef.current = false;
+      resumeSong?.();
+    }
+  }, [cancelListening, resumeSong]);
 
   const {
     speak: speakTTS,
@@ -703,7 +714,7 @@ export default function ClientAiMood() {
     setError('');
     startVoiceListening({
       lang: 'vi-VN',
-      silenceTimeoutMs: 1400,
+      silenceTimeoutMs: 5000,
       onResult: (text) => {
         inputDockRef.current?.setPromptText(text);
         isVoicePromptRef.current = true;
@@ -713,7 +724,7 @@ export default function ClientAiMood() {
           wasPlayingRef.current = false;
           resumeSong?.();
         }
-        const text = cleanedText || rawText || '';
+        const text = rawText || cleanedText || '';
         if (text) {
           inputDockRef.current?.setPromptText(text);
           isVoicePromptRef.current = true;
@@ -731,6 +742,7 @@ export default function ClientAiMood() {
   };
 
   const setHistoryPanelVisibility = (open) => {
+    if (open) loadConversations();
     setHistoryPanelOpen(open);
     localStorage.setItem('musicflow-ai-history-open', String(open));
   };
@@ -738,6 +750,11 @@ export default function ClientAiMood() {
   const { containerRef, contentRef } = useChatScroll(activeConversationId, messages, !isHistoryLoading);
   const { isLoggedIn, userId } = useClientSession();
   const hasInitializedRef = useRef(false);
+  useEffect(() => {
+    if (!isLoggedIn || isOpen) return;
+    window.addEventListener('focus', loadConversations);
+    return () => window.removeEventListener('focus', loadConversations);
+  }, [isLoggedIn, isOpen, loadConversations]);
 
   // Load history on mount or when session changes
   useEffect(() => {
@@ -750,7 +767,7 @@ export default function ClientAiMood() {
     }
 
     if (!activeConversationId) setScope('mood');
-    loadConversations('mood')
+    loadConversations()
       .then((convs) => {
         if (
           isSubscribed &&
@@ -779,13 +796,14 @@ export default function ClientAiMood() {
     if (!text || isLoading) return;
 
     const isVoice = isVoiceOverride || isVoicePromptRef.current;
+    finishDictation();
     isVoicePromptRef.current = false;
     pendingUserPromptRef.current = true;
     pendingVoicePromptRef.current = isVoice;
 
     setError('');
     
-    const data = await sendMessage(text);
+    const data = await sendMessage(text, undefined, { mode: isVoice ? 'voice' : undefined });
 
     if (data && isVoice && autoTTS) {
       const assistantMsg = data.message || (data.messages && data.messages.find((m) => m.role === 'model' || m.role === 'assistant'));
@@ -798,7 +816,7 @@ export default function ClientAiMood() {
         speakTTS(textToSpeak, msgId);
       }
     }
-  }, [isLoading, sendMessage, autoTTS, speakTTS]);
+  }, [isLoading, sendMessage, autoTTS, speakTTS, finishDictation]);
 
   const handleNewConversation = () => {
     startNewConversation('mood');
@@ -1389,11 +1407,12 @@ export default function ClientAiMood() {
 
               <AiMoodInputDock
                 ref={inputDockRef}
-                isLoading={isLoading}
+                isLoading={isLoading || isHistoryLoading}
                 isVoiceListening={isVoiceListening}
                 onSend={handleSend}
                 onToggleVoice={handleToggleVoice}
                 onStopVoice={stopVoiceListening}
+                onCancelVoice={finishDictation}
                 isVoicePromptRef={isVoicePromptRef}
                 t={t}
               />

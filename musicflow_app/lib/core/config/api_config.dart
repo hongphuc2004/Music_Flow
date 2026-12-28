@@ -1,12 +1,11 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
+import 'package:flutter/services.dart';
 import '../utils/slug_util.dart';
 
-/// API config with smart dynamic environment detection:
-/// - In Debug mode (kDebugMode / cắm USB): Tests local server (192.168.1.148:5001). If reachable -> use Local.
-/// - If local server unreachable (unplugged USB / 4G / out of home) or Release mode -> automatically uses Render Production.
+/// Android debug follows the USB data connection, independently of API health.
 class ApiConfig {
-  static const String baseUrlDev = "http://192.168.1.9:5001";
+  static const String baseUrlDev = "http://172.16.39.11:5001";
   static const String baseUrlProd = "https://music-flow-30us.onrender.com";
 
   static const String webBaseUrlDev = "http://localhost:5173";
@@ -19,82 +18,64 @@ class ApiConfig {
   static String _activeBaseUrl = baseUrlProd;
   static bool _hasInitialized = false;
 
-  static Future<bool> _isReachable(String url) async {
-    try {
-      final response = await http
-          .get(Uri.parse('$url/api/songs?limit=1'))
-          .timeout(const Duration(milliseconds: 1500));
-      return response.statusCode >= 200 && response.statusCode < 500;
-    } catch (_) {
-      return false;
+  static const _usb = MethodChannel('musicflow/usb');
+  static Timer? _pendingChange;
+  static VoidCallback? onEnvironmentChanged;
+  static bool get followsUsb => kDebugMode && !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      _customApiBaseUrl.isEmpty && _customAppEnv != 'prod';
+  static String get _loopback =>
+      Uri.parse(baseUrlDev).replace(host: '127.0.0.1').toString();
+
+  static void _setUsb(bool connected) {
+    final next = connected ? _loopback : baseUrlProd;
+    if (_activeBaseUrl == next) return;
+    _activeBaseUrl = next;
+    if (_hasInitialized) {
+      debugPrint('[ApiConfig] USB connected=$connected, API: $next');
+      onEnvironmentChanged?.call();
     }
   }
 
-  /// Khởi tạo và tự động phát hiện môi trường:
-  /// Nếu local backend khả dụng -> dùng local. Nếu không -> tự động chuyển sang Render Production.
+  static Future<void> watchUsb() async {
+    if (!followsUsb) return;
+    _usb.setMethodCallHandler((call) async {
+      if (call.method != 'changed' || call.arguments is! bool) return;
+      _pendingChange?.cancel();
+      // A USB mode change may briefly report a disconnect.
+      _pendingChange = Timer(const Duration(milliseconds: 800),
+          () => _setUsb(call.arguments as bool));
+    });
+    try {
+      final connected = await _usb.invokeMethod<bool>('watch');
+      if (connected != null) _setUsb(connected);
+    } on MissingPluginException {
+      debugPrint('[ApiConfig] USB status unavailable, keeping current API');
+    } on PlatformException catch (e) {
+      debugPrint('[ApiConfig] USB status unavailable: ${e.code}');
+    }
+  }
+
   static Future<void> init() async {
     if (_hasInitialized) return;
 
     if (_customApiBaseUrl.isNotEmpty) {
-      if (await _isReachable(_customApiBaseUrl)) {
-        _activeBaseUrl = _customApiBaseUrl;
-        _hasInitialized = true;
-        debugPrint('[ApiConfig] Using custom defined API_BASE_URL: $_activeBaseUrl');
-        return;
-      }
-
-      // Check alternate local ports if custom defined port is unresponsive
-      if (_customApiBaseUrl.contains(':5001') &&
-          await _isReachable(_customApiBaseUrl.replaceFirst(':5001', ':5080'))) {
-        _activeBaseUrl = _customApiBaseUrl.replaceFirst(':5001', ':5080');
-        _hasInitialized = true;
-        debugPrint('[ApiConfig] Custom 5001 down -> Auto switched to Docker port 5080: $_activeBaseUrl');
-        return;
-      }
-      if (_customApiBaseUrl.contains(':5080') &&
-          await _isReachable(_customApiBaseUrl.replaceFirst(':5080', ':5001'))) {
-        _activeBaseUrl = _customApiBaseUrl.replaceFirst(':5080', ':5001');
-        _hasInitialized = true;
-        debugPrint('[ApiConfig] Custom 5080 down -> Auto switched to port 5001: $_activeBaseUrl');
-        return;
-      }
-
-      // Fallback to Production
+      _activeBaseUrl = _customApiBaseUrl.replaceFirst(RegExp(r'/+$'), '');
+    } else if (_customAppEnv == 'prod' || !kDebugMode) {
       _activeBaseUrl = baseUrlProd;
-      _hasInitialized = true;
-      debugPrint('[ApiConfig] Custom API_BASE_URL unreachable -> fallback to Production: $_activeBaseUrl');
-      return;
+    } else if (followsUsb) {
+      _activeBaseUrl = _loopback;
+      await watchUsb();
+    } else {
+      _activeBaseUrl = kIsWeb ? _loopback : baseUrlDev;
     }
-
-    if (_customAppEnv == "prod" || !kDebugMode) {
-      _activeBaseUrl = baseUrlProd;
-      _hasInitialized = true;
-      debugPrint('[ApiConfig] Release/Prod mode -> using Production: $_activeBaseUrl');
-      return;
-    }
-
-    // Đang ở Debug Mode: Thử ping local server (hỗ trợ localhost, LAN và Docker dev port)
-    final candidates = [
-      kIsWeb ? "http://localhost:5001" : baseUrlDev,
-      kIsWeb ? "http://localhost:5080" : "http://192.168.1.148:5080",
-    ];
-
-    for (final candidate in candidates) {
-      if (await _isReachable(candidate)) {
-        _activeBaseUrl = candidate;
-        _hasInitialized = true;
-        debugPrint('[ApiConfig] Local dev server reachable -> using: $_activeBaseUrl');
-        return;
-      }
-    }
-
-    _activeBaseUrl = baseUrlProd;
     _hasInitialized = true;
-    debugPrint('[ApiConfig] Local dev server unreachable -> auto fallback to Production: $_activeBaseUrl');
+    if (kDebugMode) debugPrint('[ApiConfig] API: ${Uri.parse(baseUrl).origin}');
   }
 
   static String get baseUrl => _activeBaseUrl;
-  static String get webBaseUrl => _activeBaseUrl == baseUrlDev ? webBaseUrlDev : webBaseUrlProd;
+  static bool get isProduction => baseUrl == baseUrlProd;
+  static String get webBaseUrl => isProduction ? webBaseUrlProd : webBaseUrlDev;
 
   // Dynamic API endpoints
   static String get songsEndpoint => "$baseUrl/api/songs";

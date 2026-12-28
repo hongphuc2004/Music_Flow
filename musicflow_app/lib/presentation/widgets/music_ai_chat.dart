@@ -2,6 +2,53 @@ import 'package:flutter/material.dart';
 import '../../core/services/language_service.dart';
 import '../../core/theme/app_theme.dart';
 
+/// Keep each queue independently scrollable inside the conversation.
+class MusicAiTrackList extends StatefulWidget {
+  const MusicAiTrackList({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
+
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  @override
+  State<MusicAiTrackList> createState() => _MusicAiTrackListState();
+}
+
+class _MusicAiTrackListState extends State<MusicAiTrackList> {
+  final _controller = ScrollController(keepScrollOffset: false);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 280),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Scrollbar(
+          controller: _controller,
+          thumbVisibility: true,
+          child: ListView.builder(
+            controller: _controller,
+            primary: false,
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(right: 8),
+            itemCount: widget.itemCount,
+            itemBuilder: widget.itemBuilder,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class MusicAiStarter extends StatelessWidget {
   final ValueChanged<String>? onPrompt;
   const MusicAiStarter({super.key, required this.onPrompt});

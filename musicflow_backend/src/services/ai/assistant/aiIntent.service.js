@@ -172,19 +172,17 @@ function cleanText(text = "") {
   if (!text || typeof text !== "string") return "";
   let s = text.trim();
 
-  // Normalize common Vietnamese chat shorthands
-  s = s.replace(/\b(ko|k|hok|hổng)\b/gi, "không")
-       .replace(/\b(đc|dc)\b/gi, "được")
-       .replace(/\b(vs)\b/gi, "với")
-       .replace(/\b(bùn|bun)\b/gi, "buồn")
-       .replace(/\b(đê|nhe|nhó)\b/gi, "đi")
-       .replace(/\b(cx)\b/gi, "cũng")
-       .replace(/\b(ntn)\b/gi, "như thế nào")
-       .replace(/\b(thui)\b/gi, "thôi")
-       .replace(/\b(mún|mun)\b/gi, "muốn")
-       .replace(/\b(mik|mk)\b/gi, "mình")
-       .replace(/\b(chx)\b/gi, "chưa")
-       .replace(/\b(j)\b/gi, "gì")
+  // ASCII word boundaries split Vietnamese tokens such as "kê" after "k".
+  const shorthand = {
+    ko: "không", k: "không", hok: "không", hổng: "không", đc: "được", dc: "được",
+    vs: "với", bùn: "buồn", bun: "buồn", đê: "đi", nhe: "đi", nhó: "đi",
+    cx: "cũng", ntn: "như thế nào", thui: "thôi", mún: "muốn", mun: "muốn",
+    mik: "mình", mk: "mình", chx: "chưa", j: "gì",
+  };
+  s = s.replace(/[\p{L}\p{M}\p{N}_]+/gu, word => {
+         const key = word.toLowerCase();
+         return Object.hasOwn(shorthand, key) ? shorthand[key] : word;
+       })
        .replace(/\s+/g, " ");
 
   return s;

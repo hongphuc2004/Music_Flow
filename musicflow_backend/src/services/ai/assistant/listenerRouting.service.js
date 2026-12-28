@@ -1,7 +1,8 @@
+const { parsePlayback } = require("./listenerPositions");
 const { normalizeText } = require("../../../utils/string.util");
 const { ARTIST_ALIASES, INTENTS, recommendationFilters, identifyLyrics, resolveGenreFromPrompt, resolveArtistFromPrompt } = require("./aiIntent.service");
 const { journeyFor } = require("../mood/moodSelection.service");
-const { analyzeMood } = require("../mood/moodPlaylist.service");
+const { analyzeMood, plainMoodRequest } = require("../mood/moodPlaylist.service");
 const { emotionalSignals } = require("../../../ai/rules/intent.json");
 
 const signals = emotionalSignals.map(normalizeText);
@@ -44,13 +45,18 @@ function routeListener(prompt) {
   for (const [pattern, control, reply] of controls) {
     if (pattern.test(command)) return { kind: "control", control, reply };
   }
-  const ordinal = command.match(/^(?:phat|mo|bat|nghe|cho (?:toi |minh )?nghe) bai (?:thu |so )?([1-9]\d?|dau tien|dau|nhat|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)(?: trong (?:danh sach|playlist)(?: nay| do)?)?$/);
-  if (ordinal) {
-    const numbers = ["", "mot", "hai", "ba", "bon", "nam", "sau", "bay", "tam", "chin", "muoi"];
-    const index = Number(ordinal[1]) || Math.max(1, numbers.indexOf(ordinal[1]));
-    return { kind: "playIndex", intent: INTENTS.FOLLOW_UP, index };
+  if (/^(?:(?:dung|khong) (?:phat|bat|mo)(?: nhac)? )?(?:chi )?(?:liet ke|xem lai|hien thi)(?: cac bai| danh sach| playlist)?(?: nay| do| vua roi)?(?: thoi)?(?: dung phat)?$/.test(command)) {
+    return { kind: "showList" };
   }
+  if (/^(?:phat|bat|mo|nghe) (?:tat ca|ca danh sach|het danh sach|playlist nay|danh sach nay|nhac ngay)$/.test(command)) {
+    return { kind: "playIndex", intent: INTENTS.FOLLOW_UP, index: 1, fromHere: true };
+  }
+  const playback = parsePlayback(command);
+  if (playback) return { kind: "playIndex", intent: INTENTS.FOLLOW_UP, ...playback };
   if (journeyFor(prompt)) return { kind: "local", intent: INTENTS.CREATE_PLAYLIST };
+  if (plainMoodRequest(command) === "vi") {
+    return { kind: "local", intent: INTENTS.CREATE_PLAYLIST };
+  }
   const filters = recommendationFilters(prompt);
   if (filters) return { kind: "local", intent: INTENTS.RECOMMEND_SONG, ...filters };
   if (/^(?:(?:toi|minh|tui|em) )?(?:dang )?(?:hoi )?buon ngu(?: qua| roi| ghe| lam)*$/.test(command)) {

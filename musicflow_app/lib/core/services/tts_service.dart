@@ -165,17 +165,19 @@ class TtsService {
       return;
     }
 
+    final generation = _generation + 1;
     if (!_isInitialized) {
       await initialize();
+      if (_generation + 1 != generation) return;
     }
 
-    final generation = _generation + 1;
     await stop();
     if (_generation != generation) return;
 
     // 1. PRIMARY: High-quality Google Vietnamese TTS via Backend stream
     try {
       final token = await AuthService.getToken();
+      if (_generation != generation) return;
       if (token == null || token.isEmpty) throw StateError('No session');
       final response = await http.post(
         Uri.parse(ApiConfig.ttsEndpoint),
@@ -194,9 +196,17 @@ class TtsService {
       _isSpeaking = true;
       onStart?.call();
 
+      await _audioPlayer
+          .setAudioSource(
+            AudioSource.uri(
+              Uri.dataFromBytes(response.bodyBytes, mimeType: 'audio/mpeg'),
+            ),
+          )
+          .timeout(const Duration(seconds: 5));
+      if (_generation != generation) return;
       _playerSubscription?.cancel();
       _playerSubscription = _audioPlayer.playerStateStream.listen((state) {
-        if (state.processingState == ProcessingState.completed) {
+        if (_generation == generation && state.processingState == ProcessingState.completed) {
           debugPrint('[TtsService] Streaming TTS playback completed.');
           _isSpeaking = false;
           _usingStreamingAudio = false;
@@ -206,14 +216,6 @@ class TtsService {
         }
       });
 
-      await _audioPlayer
-          .setAudioSource(
-            AudioSource.uri(
-              Uri.dataFromBytes(response.bodyBytes, mimeType: 'audio/mpeg'),
-            ),
-          )
-          .timeout(const Duration(seconds: 5));
-      if (_generation != generation) return;
       await _audioPlayer.play();
       return;
     } catch (_) {
@@ -224,13 +226,14 @@ class TtsService {
     }
 
     // 2. FALLBACK: Local system TTS
-    await _speakViaLocalFlutterTts(cleanText);
+    await _speakViaLocalFlutterTts(cleanText, generation);
   }
 
-  Future<void> _speakViaLocalFlutterTts(String cleanText) async {
+  Future<void> _speakViaLocalFlutterTts(String cleanText, int generation) async {
     if (!_voiceConfigured) {
       await _configureVietnameseVoice();
     }
+    if (_generation != generation) return;
 
     try {
       _usingStreamingAudio = false;

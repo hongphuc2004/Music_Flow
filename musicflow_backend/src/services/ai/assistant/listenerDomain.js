@@ -58,7 +58,7 @@ function domainRoute(prompt, route, hasConversation) {
         : redirect;
     return { kind: "outside", reply };
   }
-  if (["local", "social", "control", "playIndex", "clarify", "edit"].includes(route.kind)) return route;
+  if (["local", "social", "control", "playIndex", "showList", "clarify", "edit"].includes(route.kind)) return route;
   const text = normalizeText(prompt);
   if (/^(?:ve |tao (?:anh|hinh|tranh) |draw )/.test(text) && !artwork.test(text) && !music.test(text)) return { kind: "outside", reply: redirect };
   if (/^(?:(?:hay|vui long|cho minh|cho toi|toi muon|minh muon) )?(?:phat|mo|bat|nghe|play) (?!may tinh|ung dung|website|trinh duyet|den phong|cua so|file|camera|youtube|google).+/.test(text) ||

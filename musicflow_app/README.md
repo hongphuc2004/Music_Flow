@@ -44,10 +44,15 @@ flutter pub get
 
 | Môi trường chạy | Lệnh khởi chạy | Ghi chú |
 | :--- | :--- | :--- |
-| **Android Emulator** | `flutter run` | Mặc định tự kết nối về `http://10.0.2.2:5001` (localhost máy chủ). |
-| **iOS Simulator** | `flutter run` | Mặc định tự kết nối về `http://localhost:5001`. |
+| **Android qua USB** | `adb reverse tcp:5001 tcp:5001` rồi `flutter run` | Chạy lại lệnh adb khi kết nối lại USB. |
+| **Android Emulator** | `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5001` | Dùng backend trên máy tính. |
+| **iOS Simulator** | `flutter run --dart-define=API_BASE_URL=http://localhost:5001` | Dùng backend trên máy tính. |
 | **Điện thoại Android thật (Physical Device)** | `flutter run --dart-define=API_BASE_URL=http://<IP-LAN-MAY-TINH>:5001` | Điện thoại và máy tính phải **cùng kết nối chung 1 mạng Wi-Fi**. |
 | **Production Backend** | `flutter run --dart-define=APP_ENV=prod` | Tự động trỏ về domain Render Production cấu hình trong `api_config.dart`. |
+
+Trên điện thoại Android chạy debug, cắm USB dữ liệu vào máy tính để dùng backend local qua `adb reverse`. Rút dây để dùng production. App tự tải lại phiên đăng nhập khi đổi môi trường. Nếu backend local ngừng chạy trong lúc cắm dây, app vẫn giữ local. Nếu kết nối lại USB mà mất chuyển tiếp cổng, chạy lại `adb reverse tcp:5001 tcp:5001`.
+
+`API_BASE_URL` luôn được ưu tiên. Bản release và `APP_ENV=prod` dùng production mặc định. Mỗi địa chỉ backend có phiên đăng nhập riêng. Để xem cùng lịch sử AI, đăng nhập cùng tài khoản trên web và app dùng chung backend.
 
 > **Cách lấy IP LAN máy tính:**
 > - Trên Windows: Chạy lệnh `ipconfig` trong terminal, tìm dòng `IPv4 Address` (ví dụ: `192.168.1.53`).

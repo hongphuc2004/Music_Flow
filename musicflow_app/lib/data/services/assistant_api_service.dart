@@ -126,6 +126,40 @@ class AssistantSendResult {
     this.clientActions = const [],
     this.isQuotaExceeded = false,
   });
+
+  /// Voice can play a returned list even when the API only asks to show it.
+  ({List<Song> songs, int startIndex}) get voiceQueue {
+    final actions = clientActions.whereType<Map>();
+    final play = actions.where((a) => a['type'] == 'PLAY_SONG').firstOrNull;
+    final action = play ?? actions.where((a) => const {
+      'LOAD_PLAYLIST', 'PLAY_PLAYLIST', 'SHOW_SEARCH_RESULTS',
+    }.contains(a['type'])).firstOrNull;
+    if (action == null && actions.isNotEmpty) {
+      return (songs: const <Song>[], startIndex: 0);
+    }
+    final payload = action?['payload'];
+    final data = payload is Map ? payload : const {};
+    final selected = data['song'];
+    final target = selected is Map
+        ? Song.fromJson(Map<String, dynamic>.from(selected))
+        : null;
+    final targetId = data['songId']?.toString() ?? target?.id;
+    var queue = songs.where((s) => s.audioUrl.trim().isNotEmpty).toList();
+    // PLAY_SONG may return only the selected song at the top level.
+    final raw = data['songs'] ?? playlist?['songs'];
+    if (raw is List && raw.length > queue.length) {
+      final fullQueue = raw.whereType<Map>()
+          .map((s) => Song.fromJson(Map<String, dynamic>.from(s)))
+          .where((s) => s.audioUrl.trim().isNotEmpty)
+          .toList();
+      if (fullQueue.length > queue.length) queue = fullQueue;
+    }
+    final index = queue.indexWhere((s) => s.id == targetId);
+    if (index < 0 && target != null && target.audioUrl.trim().isNotEmpty) {
+      queue.insert(0, target);
+    }
+    return (songs: queue, startIndex: index < 0 ? 0 : index);
+  }
 }
 
 /// Reuse a turn ID after a lost response, scoped to one chat screen.
@@ -176,6 +210,7 @@ class AssistantApiService {
     String? requestId,
     String? conversationId,
     String scope = 'global',
+    bool voice = false,
   }) async {
     try {
       final response = await ApiClient.post(
@@ -184,6 +219,7 @@ class AssistantApiService {
         timeout: const Duration(seconds: 60),
         body: {
           'prompt': prompt,
+          if (voice) 'mode': 'voice',
           if (requestId != null) 'requestId': requestId,
           if (conversationId != null && conversationId.isNotEmpty) 'conversationId': conversationId,
           'scope': scope,
@@ -273,7 +309,7 @@ class AssistantApiService {
   }
 
   /// Lấy danh sách các cuộc hội thoại đã lưu
-  static Future<List<AssistantConversation>> getConversations({String scope = 'global'}) async {
+  static Future<List<AssistantConversation>> getConversations({String scope = 'all'}) async {
     try {
       final uri = Uri.parse('$baseUrl/conversations').replace(
         queryParameters: {'scope': scope},

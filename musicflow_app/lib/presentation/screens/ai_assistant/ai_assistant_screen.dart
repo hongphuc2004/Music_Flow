@@ -58,7 +58,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     super.dispose();
   }
 
-  Future<void> _loadInitialData() async {
+  String get _activeScope => _conversations
+      .where((c) => c.id == _activeConversationId)
+      .firstOrNull?.scope ?? 'global';
+
+  Future<void> _loadInitialData({String? savedId}) async {
     setState(() => _isLoading = true);
 
     try {
@@ -75,8 +79,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
         });
 
         // Tự động tải cuộc hội thoại gần nhất nếu có
-        if (_conversations.isNotEmpty) {
-          _selectConversation(_conversations.first.id);
+        if (savedId != null || _conversations.isNotEmpty) {
+          _selectConversation(savedId ?? _conversations.first.id);
         }
       }
     } catch (_) {
@@ -140,6 +144,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
       final res = await AssistantApiService.sendMessage(
         prompt: cleanText,
         requestId: _turn.begin(cleanText, _activeConversationId),
+        scope: _activeScope,
         conversationId: _activeConversationId,
       );
 
@@ -342,39 +347,22 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     VoiceAiDjSheet.show(
       context,
       conversationId: _activeConversationId,
-      onExecuteActions: (actions, songs) {
-        if (actions == null || actions.isEmpty) return;
-        final hasPlay = actions.any((a) {
-          final type = (a is Map ? a['type'] : null)?.toString().toUpperCase();
-          return type == 'PLAY_SONG' ||
-              type == 'LOAD_PLAYLIST' ||
-              type == 'PLAY_PLAYLIST';
-        });
-        if (hasPlay && songs.isNotEmpty) {
-          final isPlaylist = actions.any((a) {
-            final type = (a is Map ? a['type'] : null)
-                ?.toString()
-                .toUpperCase();
-            return type == 'LOAD_PLAYLIST' || type == 'PLAY_PLAYLIST';
-          });
-          if (isPlaylist) {
-            _playAllSongs(songs);
-          } else {
-            _playSong(songs.first);
-          }
-        }
-
-        // Tải lại tin nhắn mới từ cuộc hội thoại
-        if (_activeConversationId != null) {
-          _selectConversation(_activeConversationId!);
-        } else {
-          _loadInitialData();
-        }
+      scope: _activeScope,
+      onSaved: (id) {
+        if (mounted) _loadInitialData(savedId: id);
       },
+      onPlayAll: _playAllSongs,
     );
   }
 
-  void _showConversationsHistorySheet() {
+  Future<void> _showConversationsHistorySheet() async {
+    setState(() => _isLoading = true);
+    final latest = await AssistantApiService.getConversations();
+    if (!mounted) return;
+    setState(() {
+      _conversations = latest;
+      _isLoading = false;
+    });
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sheetBg = isDark ? const Color(0xFF140E26) : AppColors.lightSurface;
     final textSecondary = isDark
@@ -1111,59 +1099,62 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
           ),
           const SizedBox(height: 6),
 
-          // Top 3 preview songs
-          ...songs
-              .take(4)
-              .map(
-                (s) => ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: Image.network(
-                      s.imageUrl,
+          MusicAiTrackList(
+            key: ValueKey(msg.id),
+            itemCount: songs.length,
+            itemBuilder: (context, index) {
+              final s = songs[index];
+              void play() => _playAllSongs(songs, startIndex: index);
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.network(
+                    s.imageUrl,
+                    width: 36,
+                    height: 36,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
                       width: 36,
                       height: 36,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        width: 36,
-                        height: 36,
-                        color: isDark ? Colors.grey[800] : Colors.grey[200],
-                        child: Icon(
-                          Icons.music_note,
-                          size: 18,
-                          color: textSecondary,
-                        ),
+                      color: isDark ? Colors.grey[800] : Colors.grey[200],
+                      child: Icon(
+                        Icons.music_note,
+                        size: 18,
+                        color: textSecondary,
                       ),
                     ),
                   ),
-                  title: Text(
-                    s.title,
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    s.artists.join(', '),
-                    style: TextStyle(color: textSecondary, fontSize: 11),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: IconButton(
-                    icon: const Icon(
-                      Icons.play_circle_fill_rounded,
-                      color: Color(0xFF6C63FF),
-                      size: 28,
-                    ),
-                    onPressed: () => _playSong(s),
-                  ),
-                  onTap: () => _playSong(s),
                 ),
-              ),
+                title: Text(
+                  s.title,
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  s.artists.join(', '),
+                  style: TextStyle(color: textSecondary, fontSize: 11),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: IconButton(
+                  icon: const Icon(
+                    Icons.play_circle_fill_rounded,
+                    color: Color(0xFF6C63FF),
+                    size: 28,
+                  ),
+                  onPressed: play,
+                ),
+                onTap: play,
+              );
+            },
+          ),
         ],
       ),
     );

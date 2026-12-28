@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:musicflow_app/data/services/auth_service.dart';
+import 'api_config.dart';
 
 class NetworkException implements Exception {
   final String message;
@@ -48,10 +49,17 @@ class ApiClient {
     Duration timeout = defaultTimeout,
   }) async {
     int attempts = 0;
+    final origin = ApiConfig.baseUrl;
+    void checkEnvironment() {
+      if (origin != ApiConfig.baseUrl) {
+        throw NetworkException('Máy chủ đã thay đổi. Vui lòng thử lại.');
+      }
+    }
     final allHeaders = await _getHeaders(requireAuth: requireAuth, extraHeaders: headers);
     final String? bodyStr = body is String ? body : (body != null ? jsonEncode(body) : null);
 
     while (attempts < maxRetries) {
+      checkEnvironment();
       try {
         attempts++;
         late http.Response response;
@@ -67,9 +75,11 @@ class ApiClient {
           response = await http.patch(uri, headers: allHeaders, body: bodyStr).timeout(timeout);
         }
         if (response.statusCode == 401 && requireAuth) {
+          checkEnvironment();
           final refreshed = await AuthService.tryRefreshToken();
           if (refreshed) {
             final refreshedHeaders = await _getHeaders(requireAuth: true, extraHeaders: headers);
+            checkEnvironment();
             if (method == 'GET') {
               response = await http.get(uri, headers: refreshedHeaders).timeout(timeout);
             } else if (method == 'POST') {
@@ -83,7 +93,10 @@ class ApiClient {
             }
           }
         }
+        checkEnvironment();
         return response;
+      } on NetworkException {
+        rethrow;
       } on TimeoutException {
         if (attempts >= maxRetries) {
           throw NetworkException('Kết nối quá chậm. Vui lòng kiểm tra mạng.');

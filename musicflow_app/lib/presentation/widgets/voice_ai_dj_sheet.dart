@@ -1,41 +1,52 @@
-import 'dart:convert';
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import '../../core/config/api_config.dart';
+import '../../data/services/assistant_api_service.dart';
 import '../../core/audio/assistant_player_control.dart';
+import '../../core/audio/global_audio_state.dart';
 import '../../core/services/language_service.dart';
 import '../../core/services/tts_service.dart';
 import '../../core/services/voice_assistant_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/song_model.dart';
-import '../../data/services/auth_service.dart';
 import 'rive/rive_audio_visualizer.dart';
 import '../screens/premium/premium_screen.dart';
 
-enum VoiceState { idle, listening, processing, speaking, responding, error }
+enum VoiceState { idle, listening, ready, processing, speaking, responding, error }
 
 class VoiceAiDjSheet extends StatefulWidget {
-  final Function(List<dynamic>? actions, List<Song> songs)? onExecuteActions;
+  final void Function(List<Song>, {int startIndex}) onPlayAll;
+  final VoiceAssistantService? voiceService;
+  final TtsService? ttsService;
   final String? conversationId;
+  final String scope;
+  final ValueChanged<String>? onSaved;
 
   const VoiceAiDjSheet({
     super.key,
-    this.onExecuteActions,
+    required this.onPlayAll,
+    this.voiceService,
+    this.ttsService,
     this.conversationId,
+    this.scope = 'mood',
+    this.onSaved,
   });
 
   static Future<void> show(
     BuildContext context, {
-    Function(List<dynamic>? actions, List<Song> songs)? onExecuteActions,
+    void Function(List<Song>, {int startIndex})? onPlayAll,
     String? conversationId,
+    String scope = 'mood',
+    ValueChanged<String>? onSaved,
   }) async {
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => VoiceAiDjSheet(
-        onExecuteActions: onExecuteActions,
+        onPlayAll: onPlayAll ?? GlobalAudioState().playPlaylist,
         conversationId: conversationId,
+        scope: scope,
+        onSaved: onSaved,
       ),
     );
   }
@@ -46,8 +57,8 @@ class VoiceAiDjSheet extends StatefulWidget {
 
 class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
     with SingleTickerProviderStateMixin {
-  final VoiceAssistantService _voiceService = VoiceAssistantService();
-  final TtsService _ttsService = TtsService();
+  late final _voiceService = widget.voiceService ?? VoiceAssistantService();
+  late final _ttsService = widget.ttsService ?? TtsService();
 
   VoiceState _state = VoiceState.idle;
   String _liveTranscript = '';
@@ -55,9 +66,11 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
   String _errorMessage = '';
   List<Song> _actionSongs = [];
   bool _isSubmitting = false;
+  final _turn = AssistantTurn();
+  late String? _conversationId = widget.conversationId;
 
   List<dynamic>? _pendingActions;
-  List<Song> _pendingSongs = [];
+  int _startIndex = 0;
 
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
@@ -76,11 +89,6 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
 
     // Setup TTS callbacks
     _ttsService.initialize();
-    _ttsService.onStart = () {
-      if (mounted) {
-        setState(() => _state = VoiceState.speaking);
-      }
-    };
     _ttsService.onCompletion = () {
       _handleTtsCompleted();
     };
@@ -99,48 +107,61 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
   @override
   void dispose() {
     _pulseController.dispose();
+    _ttsService.onCompletion = null;
+    _ttsService.onError = null;
     _voiceService.cancelListening();
     _ttsService.stop();
     super.dispose();
   }
 
-  Future<void> _startVoiceSession() async {
+  Future<void> _startVoiceSession({String prefix = ''}) async {
     if (!mounted || _isSubmitting) return;
 
     // Interruption handling: stop any active speech before starting to listen
+    _state = VoiceState.idle;
     await _ttsService.stop();
+    if (!mounted) return;
 
     setState(() {
       _state = VoiceState.listening;
-      _liveTranscript = '';
+      _liveTranscript = prefix;
       _assistantReply = '';
       _errorMessage = '';
       _actionSongs = [];
       _pendingActions = null;
-      _pendingSongs = [];
+      _startIndex = 0;
     });
 
     final success = await _voiceService.startListening(
+      pauseFor: const Duration(seconds: 5),
+      listenFor: const Duration(seconds: 60),
       onResult: (partialText) {
-        if (!mounted || _isSubmitting) return;
+        if (!mounted || _state != VoiceState.listening || partialText.trim().isEmpty) return;
         setState(() {
-          _liveTranscript = partialText;
+          _liveTranscript = '$prefix $partialText'.trim();
         });
       },
       onComplete: (finalText) {
-        if (!mounted || _isSubmitting) return;
-        _sendTranscriptToAssistant(finalText);
+        if (!mounted || _state != VoiceState.listening) return;
+        setState(() {
+          _liveTranscript = '$prefix $finalText'.trim();
+          _state = VoiceState.ready;
+        });
       },
       onError: (errorMsg) {
-        if (!mounted || _isSubmitting) return;
+        if (!mounted || _isSubmitting || _state != VoiceState.listening) return;
         setState(() {
+          if (_liveTranscript.trim().isNotEmpty) {
+            _state = VoiceState.ready;
+            return;
+          }
           _state = VoiceState.error;
           _errorMessage = errorMsg;
         });
       },
     );
 
-    if (!success && mounted && _state != VoiceState.error) {
+    if (!success && mounted && _state == VoiceState.listening) {
       setState(() {
         _state = VoiceState.error;
         _errorMessage = LanguageService().text(
@@ -152,191 +173,102 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
   }
 
   Future<void> _stopAndSubmit() async {
-    if (_isSubmitting) return;
-    await _voiceService.stopListening();
-    if (_liveTranscript.trim().length >= 2) {
-      _sendTranscriptToAssistant(_liveTranscript.trim());
-    } else if (mounted) {
-      setState(() {
-        _state = VoiceState.error;
-        _errorMessage = LanguageService().text(
-          'Chưa nghe rõ câu nói. Bạn hãy bấm Micro thử lại nhé!',
-          'Could not hear clearly. Please tap the Mic to try again!',
-        );
-      });
-    }
-  }
+    final prompt = _liveTranscript.trim();
+    if (_isSubmitting || prompt.isEmpty) return;
 
-  Future<void> _sendTranscriptToAssistant(String prompt) async {
-    final cleanPrompt = prompt.trim();
-    if (cleanPrompt.length < 2 || _isSubmitting || !mounted) return;
-
-    _isSubmitting = true;
-    _voiceService.stopListening();
-    await _ttsService.stop();
-
+    // Claim this turn before stopping the mic, which can emit a final result.
     setState(() {
+      _isSubmitting = true;
       _state = VoiceState.processing;
-      _liveTranscript = cleanPrompt;
     });
-
-    debugPrint('[VoiceAiDjSheet] Sending STT prompt to AI: "$cleanPrompt"');
-
-    final token = await AuthService.getToken();
-
-    if (token == null || token.isEmpty) {
-      if (!mounted) return;
-      setState(() {
-        _state = VoiceState.error;
-        _errorMessage = LanguageService().text(
-          'Vui lòng đăng nhập để dùng trợ lý giọng nói AI.',
-          'Please sign in to use the AI voice assistant.',
-        );
-        _isSubmitting = false;
-      });
-      return;
-    }
-
+    final onSaved = widget.onSaved;
     try {
-      final response = await http.post(
-        Uri.parse(ApiConfig.assistantMessagesEndpoint),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: json.encode({
-          'prompt': cleanPrompt,
-          'scope': 'mood',
-          'mode': 'voice',
-          if (widget.conversationId != null) 'conversationId': widget.conversationId,
-        }),
-      ).timeout(const Duration(seconds: 60));
-
-      final data = json.decode(response.body);
-
-      if (response.statusCode == 200 && data['success'] == true) {
-        final responseData = data['data'] as Map? ?? {};
-        final assistantText = responseData['assistantMessage']?.toString() ??
-            (responseData['messages'] is List && (responseData['messages'] as List).isNotEmpty
-                ? (responseData['messages'] as List).last['content']?.toString() ?? ''
-                : '');
-
-        final responseSongs = (responseData['songs'] as List? ?? [])
-            .whereType<Map>()
-            .map((item) => Song.fromJson(Map<String, dynamic>.from(item)))
-            .toList();
-
-        final actions = responseData['clientActions'] as List?;
-
-        _pendingActions = actions;
-        _pendingSongs = responseSongs;
-
-        final cleanReply = assistantText.isNotEmpty
-            ? assistantText
-            : LanguageService().text(
-                'Đã nhận lệnh thành công!',
-                'Command received!',
-              );
-
-        debugPrint('[VoiceAiDjSheet] Received AI Response text: "$cleanReply"');
-
-        if (!mounted) return;
-        setState(() {
-          _state = VoiceState.speaking;
-          _assistantReply = cleanReply;
-          _actionSongs = responseSongs;
-        });
-
-        // Sequential rule: AI speaks response first via TTS
-        await _ttsService.speak(cleanReply);
-      } else {
-        if (!mounted) return;
+      await _voiceService.cancelListening();
+      if (!mounted) return;
+      final result = await AssistantApiService.sendMessage(
+        prompt: prompt,
+        conversationId: _conversationId,
+        scope: widget.scope,
+        voice: true,
+        requestId: _turn.begin(prompt, _conversationId),
+      );
+      if (result.success) {
+        _turn.reset();
+        _conversationId = result.conversationId;
+        if (_conversationId != null) onSaved?.call(_conversationId!);
+      }
+      if (!mounted) return;
+      if (!result.success) {
         setState(() {
           _state = VoiceState.error;
-          _errorMessage = data['message'] ??
-              LanguageService().text(
-                'Rất tiếc, AI chưa thể xử lý yêu cầu lúc này.',
-                'Sorry, AI could not process your request right now.',
-              );
+          _errorMessage = result.message;
         });
+        return;
       }
-    } catch (e) {
+
+      _pendingActions = result.clientActions;
+      final queue = result.voiceQueue;
+      setState(() {
+        _state = VoiceState.speaking;
+        _assistantReply = result.assistantMessage!.content;
+        _actionSongs = queue.songs;
+        _startIndex = queue.startIndex;
+      });
+      final readSummary = _hasPlayAction && result.clientActions
+          .whereType<Map>().any((action) => action['type'] == 'SHOW_SEARCH_RESULTS');
+      final speech = readSummary
+          ? LanguageService().text(
+              'Mình tìm thấy ${_actionSongs.length} bài. Mình sẽ phát ${_actionSongs[_startIndex].title} trước nhé.',
+              'Found ${_actionSongs.length} tracks. Playing ${_actionSongs[_startIndex].title} first.',
+            )
+          : _assistantReply;
+      unawaited(_ttsService.speak(speech).catchError((Object _) {
+        _handleTtsCompleted();
+      }));
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _state = VoiceState.error;
         _errorMessage = LanguageService().text(
-          'Lỗi kết nối mạng. Vui lòng thử lại sau.',
-          'Network connection error. Please try again later.',
+          'Không thể xử lý giọng nói. Vui lòng thử lại.',
+          'Could not process voice input. Please try again.',
         );
       });
     } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
+      _isSubmitting = false;
     }
   }
 
-  bool get _hasPlayAction {
-    final actions = _pendingActions;
-    if (actions != null && actions.isNotEmpty) {
-      final hasAction = actions.any((a) {
-        final type = (a is Map ? a['type'] : null)?.toString().toUpperCase();
-        return type == 'PLAY_SONG' ||
-            type == 'LOAD_PLAYLIST' ||
-            type == 'PLAY_PLAYLIST';
-      });
-      if (hasAction) return true;
+  bool get _hasPlayAction => _actionSongs.isNotEmpty;
+
+  // Claim the reply before stopping TTS. Some engines report completion on stop.
+  Future<void> _handleTtsCompleted({bool skip = false}) async {
+    if (!mounted || _state != VoiceState.speaking ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    setState(() => _state = VoiceState.responding);
+    if (skip) await _ttsService.stop();
+    if (!mounted || _state != VoiceState.responding ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
     }
 
-    if (_pendingSongs.isNotEmpty) {
-      final replyLower = _assistantReply.toLowerCase();
-      if (replyLower.contains('đang phát') ||
-          replyLower.contains('dang phat') ||
-          replyLower.contains('đang bật') ||
-          replyLower.contains('dang bat') ||
-          replyLower.contains('thưởng thức nhé') ||
-          replyLower.contains('mình đang phát') ||
-          replyLower.contains('mình đang bật')) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  /// Triggered when TTS completes speaking or user skips speaking
-  void _handleTtsCompleted() {
-    if (!mounted || _state != VoiceState.speaking) return;
-    setState(() {
-      _state = VoiceState.responding;
-    });
-
-    // All voice entry points share this sheet, including the home player.
     if (_pendingActions?.whereType<Map>().any(handleAssistantPlayerControl) == true) {
       Navigator.of(context).pop();
       return;
     }
     if (_hasPlayAction) {
-      // Execute music actions ONLY when AI actually decided to play music!
-      if (widget.onExecuteActions != null) {
-        widget.onExecuteActions!(_pendingActions, _pendingSongs);
-      }
-    } else {
-      // AI asked a question or offered choices without playing:
-      // DO NOT play music! Wait for user to answer!
-      // Auto-rearm microphone after a brief pause so user can answer seamlessly!
-      Future.delayed(const Duration(milliseconds: 600), () {
-        if (mounted && _state == VoiceState.responding) {
-          _startVoiceSession();
-        }
-      });
+      Navigator.of(context).pop();
+      widget.onPlayAll(_actionSongs, startIndex: _startIndex);
+      return;
     }
-  }
 
-  /// Allows user to skip the remaining speech and immediately start music
-  Future<void> _skipVoiceAndPlay() async {
-    await _ttsService.stop();
-    _handleTtsCompleted();
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    if (mounted && _state == VoiceState.responding &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      _startVoiceSession();
+    }
   }
 
   @override
@@ -401,6 +333,7 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                 IconButton(
                   icon: Icon(Icons.close, color: isDark ? Colors.white70 : AppColors.lightTextSecondary),
                   onPressed: () {
+                    _state = VoiceState.idle;
                     _ttsService.stop();
                     _voiceService.cancelListening();
                     Navigator.pop(context);
@@ -435,6 +368,7 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
     final accentCyan = isDark ? AppColors.secondary : const Color(0xFF0891B2);
 
     switch (_state) {
+      case VoiceState.ready:
       case VoiceState.listening:
         return Column(
           children: [
@@ -464,10 +398,12 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
             ),
             const SizedBox(height: 20),
             Text(
-              LanguageService().text(
-                'Đang lắng nghe giọng nói của bạn...',
-                'Listening to your voice...',
-              ),
+              _state == VoiceState.ready
+                  ? LanguageService().text('Bấm Gửi để hỏi AI', 'Tap Send to ask AI')
+                  : LanguageService().text(
+                      'Đang lắng nghe giọng nói của bạn...',
+                      'Listening to your voice...',
+                    ),
               style: TextStyle(color: textSecondary, fontSize: 14),
             ),
             const SizedBox(height: 12),
@@ -657,7 +593,7 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                 ),
               ),
             ),
-            if (_hasPlayAction && _actionSongs.isNotEmpty) ...[
+            if (_hasPlayAction) ...[
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -667,8 +603,8 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                   Flexible(
                     child: Text(
                       LanguageService().text(
-                        'Sẽ phát ${_actionSongs.length} bài hát sau khi nói xong',
-                        'Will play ${_actionSongs.length} songs after speaking',
+                        'Đọc xong sẽ đóng cửa sổ và phát nhạc',
+                        'Will close and play music after speaking',
                       ),
                       style: const TextStyle(color: Colors.greenAccent, fontSize: 13),
                     ),
@@ -740,44 +676,6 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
                 ],
               ),
             ),
-            if (_hasPlayAction && _actionSongs.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.music_note, color: Colors.greenAccent, size: 18),
-                  const SizedBox(width: 6),
-                  Text(
-                    LanguageService().text(
-                      'Đang phát ${_actionSongs.length} bài hát được gợi ý',
-                      'Playing ${_actionSongs.length} recommended songs',
-                    ),
-                    style: const TextStyle(color: Colors.greenAccent, fontSize: 13),
-                  ),
-                ],
-              ),
-            ] else if (!_hasPlayAction && _assistantReply.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.mic, color: AppColors.secondary, size: 18),
-                  const SizedBox(width: 6),
-                  Text(
-                    _state == VoiceState.listening
-                        ? LanguageService().text(
-                            'Đang lắng nghe câu trả lời của bạn...',
-                            'Listening for your reply...',
-                          )
-                        : LanguageService().text(
-                            'Sẵn sàng nghe câu trả lời của bạn',
-                            'Ready to hear your reply',
-                          ),
-                    style: const TextStyle(color: AppColors.secondary, fontSize: 13),
-                  ),
-                ],
-              ),
-            ],
           ],
         );
 
@@ -837,7 +735,7 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
     final cancelTextColor = isDark ? Colors.white70 : AppColors.lightTextSecondary;
     final cancelBorderColor = isDark ? Colors.white24 : AppColors.lightBorder;
 
-    if (_state == VoiceState.listening) {
+    if (_state == VoiceState.listening || _state == VoiceState.ready) {
       return Row(
         children: [
           Expanded(
@@ -848,19 +746,26 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
               },
               icon: Icon(Icons.close, color: cancelTextColor),
               label: Text(
-            LanguageService().text('Hủy', 'Cancel'),
-            style: TextStyle(color: cancelTextColor),
-          ),
+                LanguageService().text('Hủy', 'Cancel'),
+                style: TextStyle(color: cancelTextColor),
+              ),
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: cancelBorderColor),
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          if (_state == VoiceState.ready)
+            IconButton(
+              tooltip: LanguageService().text('Nói tiếp', 'Continue speaking'),
+              onPressed: () => _startVoiceSession(prefix: _liveTranscript),
+              icon: const Icon(Icons.mic),
+            )
+          else
+            const SizedBox(width: 12),
           Expanded(
             child: ElevatedButton.icon(
-              onPressed: _stopAndSubmit,
+              onPressed: _liveTranscript.trim().isEmpty ? null : _stopAndSubmit,
               icon: const Icon(Icons.send, color: Colors.white),
               label: Text(
                 LanguageService().text('Gửi', 'Send'),
@@ -881,10 +786,7 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
         children: [
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () {
-                _ttsService.stop();
-                _startVoiceSession();
-              },
+              onPressed: _startVoiceSession,
               icon: const Icon(Icons.mic, color: AppColors.secondary),
               label: Text(
                 LanguageService().text('Nói câu khác', 'Speak again'),
@@ -899,10 +801,12 @@ class _VoiceAiDjSheetState extends State<VoiceAiDjSheet>
           const SizedBox(width: 12),
           Expanded(
             child: ElevatedButton.icon(
-              onPressed: _skipVoiceAndPlay,
+              onPressed: () => _handleTtsCompleted(skip: true),
               icon: const Icon(Icons.fast_forward_rounded, color: Colors.white),
               label: Text(
-                LanguageService().text('Nghe nhạc ngay', 'Play now'),
+                _hasPlayAction
+                    ? LanguageService().text('Nghe nhạc ngay', 'Play now')
+                    : LanguageService().text('Bỏ qua', 'Skip'),
                 style: const TextStyle(color: Colors.white),
               ),
               style: ElevatedButton.styleFrom(

@@ -20,6 +20,7 @@ const promptBuilder = require("../../../ai/promptBuilder.service");
 const aiIntent = require("./aiIntent.service");
 const { journeyFor } = require("../mood/moodSelection.service");
 const { parseEdit, editPlaylist } = require("../mood/moodEdit.service");
+const { resolveList } = require("./listenerList");
 const { routeListener, listeningGoal } = require("./listenerRouting.service");
 const { listenerScope, listenerRequest } = require("./listenerRequest");
 const { recommendByMetadata } = require("../mood/metadataRecommendations");
@@ -245,21 +246,12 @@ function extractRecentContextFromHistory(messages = []) {
 
     const meta = msg.metadata;
 
-    if (Array.isArray(meta.songs) && meta.songs.length > 0 && context.recentSongs.length === 0) {
-      context.recentSongs = meta.songs.map((s) => ({
-        _id: s._id || s.songId,
-        title: s.title || s.name || "",
-        artists: s.artists || (s.artist ? [s.artist] : []),
-      })).filter((s) => s.title);
+    if (meta.index == null && meta.songs?.length && !context.recentSongs.length) {
+      context.recentSongs = meta.songs;
     }
 
-    if ((meta.songId || meta.song) && !context.lastSong) {
-      const s = meta.song || {};
-      context.lastSong = {
-        _id: meta.songId || s._id,
-        title: s.title || meta.title || "",
-        artists: s.artists || (s.artist ? [s.artist] : []),
-      };
+    if (!context.lastSong) {
+      context.lastSong = meta.song || meta.songs?.find(song => String(song._id) === String(meta.songId)) || null;
     }
 
     if (meta.genre && !context.lastGenre) {
@@ -699,7 +691,7 @@ class AssistantService {
     let genre = intentData.genre || params.genre || null;
     const mood = intentData.mood || params.mood || null;
     const query = intentData.query || params.query || cleanPrompt;
-    const index = intentData.index || params.index || params.targetIndex || null;
+    const index = intentData.index ?? params.index ?? params.targetIndex ?? null;
     const referenceType = intentData.referenceType || params.referenceType || params.followUpType || null;
     const isLyrics = intentData.isLyrics ?? params.isLyrics ?? false;
     const lyricsSnippet = intentData.lyricsSnippet || params.lyricsSnippet || null;
@@ -893,22 +885,23 @@ class AssistantService {
 
     // 1. FOLLOW_UP / ORDINAL / CONTEXTUAL REFERENCE
     if (intent === aiIntent.INTENTS.FOLLOW_UP || (referenceType && referenceType !== "none") || index) {
-      if (index || referenceType === "first" || referenceType === "ordinal") {
-        const targetIdx = index || (referenceType === "first" ? 1 : 1);
-        const targetSong = recentContext?.recentSongs?.[targetIdx - 1];
-        if (targetSong) {
-          const fullSong = targetSong.audioUrl ? targetSong : (await findSongByTitle(targetSong.title)) || targetSong;
+      if (index !== null || referenceType === "first" || referenceType === "ordinal") {
+        const list = recentContext.recentSongs || [];
+        const targetIdx = index === "last" ? list.length : index ?? 1;
+        const fullSong = list[targetIdx - 1];
+        if (fullSong) {
+          const queue = params.fromHere ? list.slice(targetIdx - 1) : [fullSong];
           const artistList = artistNames(fullSong).join(", ");
           assistantText = `Được rồi, mình đang bật bài "${fullSong.title}"${artistList ? ` của ${artistList}` : ""} cho bạn thưởng thức nhé! 🎵`;
           clientActions.push({
             type: "PLAY_SONG",
-            payload: { songId: fullSong._id, song: fullSong, songs: [fullSong] },
+            payload: { songId: fullSong._id, song: fullSong, songs: queue },
           });
           songs = [fullSong];
           metadata = { type: "play_song", songId: fullSong._id, song: fullSong, index: targetIdx };
           return { assistantText, clientActions, playlist, songs, metadata };
         } else {
-          assistantText = `Trước đó mình chưa có danh sách bài hát nào để chọn bài số ${targetIdx}. Bạn muốn nghe bài hát hoặc thể loại gì nào? 🎵`;
+          assistantText = list.length ? `Danh sách có ${list.length} bài. Bạn chọn từ 1 đến ${list.length} nhé.` : "Mình chưa có danh sách bài hát để chọn. Bạn muốn nghe nhạc gì?";
           metadata = { type: "follow_up_no_context" };
           return { assistantText, clientActions, playlist, songs, metadata };
         }
@@ -932,8 +925,7 @@ class AssistantService {
         }
 
         const existingIds = new Set((recentContext?.recentSongs || []).map(s => String(s._id || s.songId)));
-        const filteredSongs = moreSongs.filter(s => !existingIds.has(String(s._id)));
-        const candidates = filteredSongs.length > 0 ? filteredSongs : moreSongs;
+        const candidates = moreSongs.filter(s => !existingIds.has(String(s._id)));
 
         if (candidates.length > 0) {
           const titles = candidates.slice(0, 5).map((s, idx) => `${idx + 1}. ${s.title} - ${artistNames(s).join(", ")}`).join("\n");
@@ -975,7 +967,7 @@ class AssistantService {
       if (referenceType === "pronoun") {
         const targetSong = recentContext?.lastSong || recentContext?.recentSongs?.[0];
         if (targetSong) {
-          const fullSong = (await findSongByTitle(targetSong.title)) || targetSong;
+          const fullSong = targetSong;
           const artistList = artistNames(fullSong).join(", ");
           assistantText = `Được rồi, mình đang bật bài "${fullSong.title}"${artistList ? ` của ${artistList}` : ""} cho bạn nghe nhé! 🎵`;
           clientActions.push({
@@ -1268,7 +1260,7 @@ class AssistantService {
       throw new Error("Prompt is empty");
     }
 
-    const edit = actorRole === "user" ? parseEdit(rawPrompt) : null;
+    const edit = actorRole === "user" ? parseEdit(rawPrompt, Boolean(conversationId)) : null;
     if ((sourcePlaylistId || targetSongId) && (!edit || !mongoose.isObjectIdOrHexString(sourcePlaylistId)
         || !mongoose.isObjectIdOrHexString(conversationId)
         || (targetSongId && (edit.kind !== "replace" || !mongoose.isObjectIdOrHexString(targetSongId))))) {
@@ -1279,7 +1271,7 @@ class AssistantService {
     const route = actorRole === "user"
       ? domainRoute(rawPrompt, edit ? { kind: "edit" } : routeListener(cleanPrompt), Boolean(conversationId))
       : { kind: actorRole !== "artist" && journeyFor(cleanPrompt) ? "local" : "auto" };
-    const free = ["social", "control", "playIndex", "clarify", "outside"].includes(route.kind);
+    const free = ["social", "control", "playIndex", "showList", "clarify", "outside"].includes(route.kind);
     let domainDecision = ["outside", "clarify"].includes(route.kind) ? route.kind : null;
     const reservation = free ? null : await quota.reserve(actorId, actorRole);
     let consumed = false;
@@ -1316,7 +1308,7 @@ class AssistantService {
       const useOrchestrator = !toolScope && !usePool && useAssistantAI && route.kind !== "gemini";
       const fastPath = actorRole === "user" && (free || ["local", "edit"].includes(route.kind));
       const [recentRaw, actorDoc, userProfile, orchestration] = await Promise.all([
-        fastPath && route.kind !== "playIndex" ? [] : AssistantMessage.find({
+        fastPath ? [] : AssistantMessage.find({
           conversationId: conversation._id,
           "metadata.domainDecision": { $exists: false },
         })
@@ -1339,6 +1331,10 @@ class AssistantService {
       const recentMessages = recentRaw.reverse();
       await songHistory.refresh(recentMessages, actorRole === "artist" ? actorId : null);
       const recentContext = extractRecentContextFromHistory(recentMessages);
+      if (["playIndex", "showList"].includes(route.kind) && conversationId) {
+        const list = await resolveList({ userId: actorId, conversationId: conversation._id });
+        recentContext.recentSongs = list?.songs || [];
+      }
 
       let assistantText = "";
       let clientActions = [];
@@ -1366,12 +1362,17 @@ class AssistantService {
         contextMemorySummary += `[Context Memory - Current Song/Item: ${recentContext.lastSong.title}] `;
       }
 
-      if (route.kind === "edit") {
+      if (route.kind === "showList") {
+        // Voice clients autoplay song payloads. A read-only recap is text only.
+        assistantText = recentContext.recentSongs.map((song, i) =>
+          `${i + 1}. ${song.title} — ${artistNames(song).join(", ")}`).join("\n") || "Chưa có danh sách nào trong cuộc trò chuyện này.";
+        metadata = { type: "list_recap" };
+      } else if (route.kind === "edit") {
         const result = await editPlaylist({ userId: actorId, conversationId: conversation._id, sourcePlaylistId, edit });
         assistantText = result.assistantText;
         playlist = result.playlist || null;
         songs = result.songs || [];
-        metadata = playlist ? { type: "create_mood_playlist", playlistId: playlist._id } : { type: "playlist_unchanged" };
+        metadata = playlist ? { type: "create_mood_playlist", playlistId: playlist._id, songs } : { type: "playlist_unchanged" };
       } else if (domainDecision) {
         assistantText = route.reply;
         metadata = { type: "chat_only" };
@@ -1387,7 +1388,7 @@ class AssistantService {
       } else if (route.kind === "local" || route.kind === "playIndex") {
         const result = await this.executeMusicAction({
           intent: route.intent || aiIntent.INTENTS.CREATE_PLAYLIST,
-          index: route.index, goal: route.goal,
+          index: route.index, fromHere: route.fromHere, goal: route.goal,
           artist: route.artist, action: route.action, count: route.count, localOnly: fastPath,
           cleanPrompt, actorId, actorRole,
           conversationId: conversation._id, recentContext, userTier, mode,
@@ -1839,7 +1840,9 @@ class AssistantService {
       const delivered = Boolean(playlist || songs.length || metadata.imageUrl || metadata.song);
       const toolFailed = metadata.type === "tool_execution_failed" ||
         metadata.toolResults?.some(result => result.metadata?.type === "tool_execution_failed");
-      const charge = !free && !domainDecision && (actorRole !== "user" || delivered ||
+      const noMatch = (route.kind === "edit" && !playlist) || (playlist && !songs.length) ||
+        ["follow_up_no_context", "search_music_no_more"].includes(metadata.type);
+      const charge = !free && !domainDecision && !noMatch && (actorRole !== "user" || delivered ||
         (!inferenceFailed && !toolFailed && Boolean(assistantText?.trim())));
       if (actorRole === "user") metadata.quotaConsumed = charge;
       if (domainDecision) metadata.domainDecision = domainDecision;

@@ -88,6 +88,8 @@ class VoiceAssistantService {
     Function(String errorMsg)? onError,
     Function(String status)? onStatus,
     String localeId = 'vi_VN',
+    Duration pauseFor = const Duration(seconds: 2),
+    Duration listenFor = const Duration(seconds: 30),
     ListenMode listenMode = ListenMode.dictation,
   }) async {
     _currentOnError = onError;
@@ -133,8 +135,8 @@ class VoiceAssistantService {
         cancelOnError: false,
         partialResults: true,
         listenMode: listenMode,
-        pauseFor: const Duration(seconds: 2),
-        listenFor: const Duration(seconds: 30),
+        pauseFor: pauseFor,
+        listenFor: listenFor,
       );
       return true;
     } catch (e) {

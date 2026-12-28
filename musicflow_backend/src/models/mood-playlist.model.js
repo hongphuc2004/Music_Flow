@@ -90,6 +90,7 @@ const moodPlaylistSchema = new mongoose.Schema(
     excludedArtists: [String],
     excludedSongs: [{ type: mongoose.Schema.Types.ObjectId, ref: "Song" }],
     preferVietnamese: { type: Boolean, default: false },
+    vietnameseOnly: { type: Boolean, default: false },
     feedback: { type: String, enum: ["like", "dislike", null], default: null },
     feedbackAt: Date,
     journey: [{

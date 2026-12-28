@@ -103,12 +103,15 @@ class MoodConversation {
   final String id;
   final String title;
 
-  MoodConversation({required this.id, required this.title});
+  final String scope;
+
+  MoodConversation({required this.id, required this.title, required this.scope});
 
   factory MoodConversation.fromJson(Map<String, dynamic> json) {
     return MoodConversation(
       id: json['_id']?.toString() ?? '',
       title: json['title']?.toString() ?? 'Mood Music',
+      scope: json['scope']?.toString() ?? 'mood',
     );
   }
 }
@@ -147,7 +150,12 @@ class _AiDjScreenState extends State<AiDjScreen> {
     };
   }
 
-  Future<void> _loadHistory() async {
+  String get _activeScope => _conversations
+      .where((c) => c.id == _activeConversationId)
+      .firstOrNull?.scope ?? 'mood';
+
+  Future<void> _loadHistory({String? savedId}) async {
+    if (savedId != null) setState(() => _isHistoryLoading = true);
     final headers = await _authHeaders();
     if (headers == null) {
       if (!mounted) return;
@@ -164,7 +172,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
     try {
       final response = await http.get(
         Uri.parse(ApiConfig.assistantConversationsEndpoint).replace(
-          queryParameters: {'scope': 'mood'},
+          queryParameters: {'scope': 'all'},
         ),
         headers: headers,
       );
@@ -188,8 +196,8 @@ class _AiDjScreenState extends State<AiDjScreen> {
           _errorMessage = '';
         });
 
-        if (conversations.isNotEmpty) {
-          _loadConversation(conversations.first.id);
+        if (savedId != null || conversations.isNotEmpty) {
+          _loadConversation(savedId ?? conversations.first.id);
         }
       } else {
         setState(() {
@@ -371,7 +379,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
         body: json.encode({
           'prompt': prompt,
           'requestId': _turn.begin(prompt, _activeConversationId),
-          'scope': 'mood',
+          'scope': _activeScope,
           if (_activeConversationId != null)
             'conversationId': _activeConversationId,
         }),
@@ -1089,28 +1097,26 @@ class _AiDjScreenState extends State<AiDjScreen> {
               ),
             ),
           const Divider(height: 16),
-          if (playlist.stageStarts.isNotEmpty)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 340),
-              child: ListView(
-                primary: false,
-                shrinkWrap: true,
+          MusicAiTrackList(
+            key: ValueKey(playlist.id),
+            itemCount: playlist.songs.length,
+            itemBuilder: (context, index) {
+              final song = playlist.songs[index];
+              final tile = _buildSongTile(playlist.songs, song);
+              final label = playlist.stageStarts[song.id];
+              if (label == null) return tile;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final song in playlist.songs) ...[
-                    if (playlist.stageStarts[song.id] case final label?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12, bottom: 4),
-                        child: Text(label, style: theme.textTheme.titleSmall),
-                      ),
-                    _buildSongTile(playlist.songs, song),
-                  ],
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 4),
+                    child: Text(label, style: theme.textTheme.titleSmall),
+                  ),
+                  tile,
                 ],
-              ),
-            )
-          else
-            ...playlist.songs.take(6).map(
-              (song) => _buildSongTile(playlist.songs, song),
-            ),
+              );
+            },
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -1187,12 +1193,11 @@ class _AiDjScreenState extends State<AiDjScreen> {
     VoiceAiDjSheet.show(
       context,
       conversationId: _activeConversationId,
-      onExecuteActions: (actions, songs) {
-        if (actions != null && actions.isNotEmpty) {
-          _executeClientActions(actions);
-        }
-        _loadHistory();
+      scope: _activeScope,
+      onSaved: (id) {
+        if (mounted) _loadHistory(savedId: id);
       },
+      onPlayAll: widget.onPlayAll,
     );
   }
 }

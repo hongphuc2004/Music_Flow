@@ -468,6 +468,256 @@ test("Google quota sync reads paginated daily effective limits only for exact mo
 const { parseEdit, revise } = require("../src/services/ai/mood/moodEdit.service");
 const track = (id, name = id) => ({ _id: id, title: id, artists: [{ _id: name, name }] });
 
+test("artist additions understand spoken counts and distinguish mixing from appending", () => {
+  for (const prompt of ["trộn lẫn thêm năm bài của Hoàng Dũng", "xen kẽ 5 ca khúc của Hoàng Dũng vào danh sách này"]) {
+    assert.deepEqual(parseEdit(prompt), {
+      kind: "add", artistName: "hoang dung", count: 5, interleave: true,
+    });
+  }
+  assert.deepEqual(parseEdit("Thêm ba bài hát của ca sĩ Hoàng Dũng nhé"), {
+    kind: "add", artistName: "hoang dung", count: 3, interleave: false,
+  });
+  assert.equal(parseEdit("Phát năm bài của Hoàng Dũng"), null);
+});
+
+test("artist mix uses the latest search card, saves the new order and refunds an unmatched edit", async t => {
+  const Message = require("../src/models/assistant-message.model");
+  const Playlist = require("../src/models/mood-playlist.model");
+  const Song = require("../src/models/song.model");
+  const mood = require("../src/services/ai/mood/moodPlaylist.service");
+  const quota = require("../src/services/ai/assistant/aiQuota.service");
+  const actorId = "listener";
+  const conversationId = "0123456789abcdef01234567";
+  const original = Array.from({ length: 10 }, (_, i) => track(String(i + 1).padStart(24, "0"), "Đức Phúc"));
+  const extra = Array.from({ length: 6 }, (_, i) => track("new" + i, "Hoàng Dũng"));
+  const charges = [];
+  t.mock.method(quota, "reserve", async () => null);
+  t.mock.method(quota, "finish", async (_, consumed) => charges.push(consumed));
+  t.mock.method(require("../src/models/assistant-conversation.model"), "findOne", async filter => {
+    assert.equal(filter.actorId, actorId);
+    assert.equal(filter._id, conversationId);
+    return { _id: conversationId, save: async () => {} };
+  });
+  t.mock.method(Message, "findOne", filter => {
+    assert.equal(filter.conversationId, conversationId);
+    assert.equal(filter.role, "model");
+    return {
+      sort(order) { assert.deepEqual(order, { createdAt: -1, _id: -1 }); return this; },
+      select() { return this; },
+      lean: async () => ({ metadata: { type: "search_artist", artistId: "old", artist: "Đức Phúc",
+        songs: original.map(({ _id }) => ({ _id })) } }),
+    };
+  });
+  t.mock.method(Song, "find", filter => {
+    assert.equal(filter.isPublic, true);
+    return { select() { return this; }, populate() { return this; }, lean: async () => [...original].reverse() };
+  });
+  const saved = [];
+  t.mock.method(Message, "create", async msg => {
+    if (msg.role === "model") saved.push(msg.metadata);
+    return { ...msg };
+  });
+  t.mock.method(Playlist, "findOne", () => assert.fail("an older playlist must not override the search card"));
+  const created = t.mock.method(Playlist, "create", async data => {
+    assert.equal(data.userId, actorId);
+    assert.equal(data.conversationId, conversationId);
+    assert.deepEqual(data.matchedArtistIds, ["old", "new"]);
+    return { toObject: () => ({ ...data, _id: "mix" }) };
+  });
+  t.mock.method(require("../src/services/ai/mood/moodSelection.service"), "preferences", async () => ({}));
+  t.mock.method(mood, "findMatchedArtists", async () => [{ _id: "new", name: "Hoàng Dũng" }]);
+  t.mock.method(mood, "findSongsByArtists", async (artists, limit, exclude) => {
+    assert.deepEqual(artists.map(a => a._id), ["new"]);
+    assert.deepEqual(exclude, original.map(s => s._id));
+    return [original[0], extra[0], ...extra];
+  });
+  const request = { actorId, actorRole: "user", actorType: "User", scope: "mood",
+    prompt: "trộn lẫn thêm năm bài của Hoàng Dũng", conversationId };
+  const result = await assistantService.processMessage(request);
+  assert.equal(result.songs.length, 15);
+  assert.deepEqual(result.songs.filter((_, i) => i % 3 !== 2), original);
+  assert.deepEqual(result.songs.filter((_, i) => i % 3 === 2), extra.slice(0, 5));
+  assert.deepEqual(saved[0].songs, result.songs.map(({ _id }) => ({ _id })));
+  assert.match(result.assistantMessage, /5 bài của Hoàng Dũng/);
+  const missing = await assistantService.processMessage({ ...request, prompt: "thêm 5 bài của Hoàng Dũng khác" });
+  assert.equal(missing.playlist, null);
+  assert.equal(created.mock.callCount(), 1);
+  assert.deepEqual(charges, [true, false]);
+});
+
+test("spoken positions work across playback and edits without consuming titles", () => {
+  const { cleanText } = require("../src/services/ai/assistant/aiIntent.service");
+  assert.equal(cleanText("liệt kê Ký Ức của Kỳ Phương"), "liệt kê Ký Ức của Kỳ Phương");
+  assert.equal(cleanText("mik k nghe đc"), "mình không nghe được");
+  const { routeListener } = require("../src/services/ai/assistant/listenerRouting.service");
+  const words = ["nhất", "hai", "ba", "tư", "năm", "sáu", "bảy", "tám", "chín", "mười",
+    "mười một", "mười hai", "mười ba", "mười bốn", "mười lăm", "mười sáu", "mười bảy", "mười tám", "mười chín", "hai mươi"];
+  for (const [i, word] of words.entries()) {
+    for (const slot of ["thứ " + word, "số " + (i + 1)]) {
+      for (const verb of ["phát", "bật", "mở", "nghe"]) {
+        assert.equal(routeListener(verb + " bài " + slot).index, i + 1);
+      }
+      for (const verb of ["đổi", "bỏ", "thay"]) {
+        assert.equal(parseEdit(verb + " bài " + slot).index, i);
+      }
+    }
+  }
+  assert.notEqual(routeListener("phát bài Mười Năm của Đen").kind, "playIndex");
+  assert.deepEqual(parseEdit("bỏ bài 2, 4, 6").indexes, [1, 3, 5]);
+  assert.equal(parseEdit("đổi bài ba thành bài của Hoàng Dũng").artistName, "hoang dung");
+});
+
+test("voice and chat share a list across playback, compound edits, failure and undo", async t => {
+  const Message = require("../src/models/assistant-message.model");
+  const Playlist = require("../src/models/mood-playlist.model");
+  const mood = require("../src/services/ai/mood/moodPlaylist.service");
+  const quota = require("../src/services/ai/assistant/aiQuota.service");
+  const conversationId = "0123456789abcdef01234567";
+  const original = ["A", "B", "C"].map(id => ({ ...track(id), title: "Trùng tên", audioUrl: id }));
+  const lists = new Map([["original", { songs: original, matchedTopicIds: [], prompt: "nhạc vui", mood: "happy" }]]);
+  const history = [{ playlistId: "original" }];
+  const charges = [];
+  t.mock.method(quota, "reserve", async () => null);
+  t.mock.method(quota, "finish", async (_, used) => charges.push(used));
+  t.mock.method(require("../src/models/assistant-conversation.model"), "findOne", async () =>
+    ({ _id: conversationId, save: async () => {} }));
+  t.mock.method(Message, "create", async msg => {
+    if (msg.role === "model" && msg.metadata.songs?.length) history.unshift(msg.metadata);
+    return { ...msg };
+  });
+  t.mock.method(Message, "findOne", filter => ({
+    sort() { return this; }, select() { return this; }, skip(n) { this.offset = n; return this; },
+    async lean() {
+      assert.deepEqual(filter["metadata.index"], { $exists: false });
+      return { metadata: history.filter(m => m.index == null)[this.offset || 0] };
+    },
+  }));
+  t.mock.method(Playlist, "findOne", filter => ({
+    sort() { return this; }, populate() { return this; },
+    async lean() {
+      assert.equal(filter.userId, "listener");
+      assert.equal(filter.conversationId, conversationId);
+      return structuredClone(lists.get(filter._id));
+    },
+  }));
+  const extra = [track("D", "Hoàng Dũng"), track("E", "Vũ")];
+  t.mock.method(Playlist, "create", async data => {
+    const _id = String(lists.size);
+    lists.set(_id, { ...data, songs: data.songs.map(id => [...original, ...extra].find(s => s._id === id)) });
+    return { toObject: () => ({ ...data, _id }) };
+  });
+  t.mock.method(require("../src/services/ai/mood/moodSelection.service"), "preferences", async () => ({}));
+  t.mock.method(mood, "findMatchedArtists", async () => extra.map(s => s.artists[0]));
+  t.mock.method(mood, "findSongsByArtists", async ([artist]) => extra.filter(s => s.artists[0].name === artist.name));
+  const send = (prompt, mode = "chat") => assistantService.processMessage({
+    actorId: "listener", actorRole: "user", actorType: "User", scope: "mood", conversationId, prompt, mode,
+  });
+  const ids = result => result.songs.map(s => s._id);
+  const play = await send("phát từ bài thứ hai", "voice");
+  assert.deepEqual(ids(play.clientActions[0].payload), ["B", "C"]);
+  assert.equal((await send("phát bài cuối")).clientActions[0].payload.songId, "C");
+  assert.match((await send("phát bài 8")).assistantText, /3 bài/);
+  const recap = await send("đừng phát, chỉ liệt kê", "voice");
+  assert.match(recap.assistantText, /3\. Trùng tên/);
+  assert.deepEqual(recap.clientActions, []);
+  assert.deepEqual(recap.songs, []);
+  assert.deepEqual(ids((await send("phát tất cả")).clientActions[0].payload), ["A", "B", "C"]);
+  assert.deepEqual(charges, []);
+  for (const prompt of ["bỏ bài số 99", "bỏ bài của Vũ", "thêm hai bài của anh ấy", "bỏ bài cuối rồi thêm hai bài của Vũ"]) {
+    assert.equal((await send(prompt)).metadata.quotaConsumed, false);
+  }
+  assert.equal(lists.size, 1);
+  assert.deepEqual(ids(await send("bỏ bài cuối rồi thêm một bài của Hoàng Dũng và một bài của Vũ")), ["A", "B", "D", "E"]);
+  assert.deepEqual(ids(await send("chỉ giữ bài của Hoàng Dũng")), ["D"]);
+  assert.deepEqual(ids(await send("quay lại danh sách trước")), ["A", "B", "D", "E"]);
+  const shuffled = ids(await send("xáo trộn danh sách"));
+  assert.notDeepEqual(shuffled, ["A", "B", "D", "E"]);
+  assert.deepEqual(shuffled.sort(), ["A", "B", "D", "E"]);
+  assert.deepEqual(charges, [false, false, false, false, true, true, true, true]);
+});
+
+test("plain mood playlists include Vietnamese matches without overriding explicit international requests", () => {
+  const { selectMoodMix, isVietnamese } = require("../src/services/ai/mood/moodPlaylist.service");
+  const pool = Array.from({ length: 20 }, (_, i) => ({
+    ...track(String(i)), topicIds: [{ name: i >= 15 ? "Việt Nam" : "US-UK" }],
+  }));
+  const mixed = selectMoodMix(pool, 15, {}, "Tạo cho tôi danh sách nhạc vui vẻ");
+  assert.equal(new Set(mixed.map(s => s._id)).size, 15);
+  assert.equal(mixed.filter(isVietnamese).length, 5);
+  assert.equal(selectMoodMix(pool, 15, {}, "Nhạc vui vẻ US-UK").filter(isVietnamese).length, 0);
+});
+
+test("Vietnamese follow-up keeps mood, retains Vietnamese tracks and never pads with foreign songs", async () => {
+  const { routeListener } = require("../src/services/ai/assistant/listenerRouting.service");
+  assert.equal(routeListener("Tạo cho tôi danh sách nhạc Việt vui vẻ").kind, "local");
+  assert.equal(parseEdit("nhạc Việt", false), null);
+  assert.equal(parseEdit("không lấy nhạc Việt"), null);
+  assert.equal(parseEdit("mở bài Nhạc Việt"), null);
+  const vn = { ...track("vn"), topicIds: [{ name: "Việt Nam" }] };
+  const pop = { ...track("pop"), topicIds: [{ name: "V-Pop" }] };
+  const base = { mood: "happy", songs: [track("a"), vn, track("b")] };
+  for (const prompt of ["nhạc Việt", "doi sang nhac viet di", "V-Pop nhé", "chỉ nhạc Việt thôi"]) {
+    const result = await revise(base, parseEdit(prompt), async stage => {
+      assert.equal(stage.mood, "happy");
+      return [track("foreign"), pop, vn];
+    });
+    assert.deepEqual(result.songs.map(s => s._id), ["pop", "vn"]);
+    assert.equal(result.partial, true);
+    assert.equal(result.vietnameseOnly, true);
+    const more = await revise({ ...base, ...result }, parseEdit("thêm 2 bài"), async () => [track("foreign")]);
+    assert.equal(more.songs, undefined);
+  }
+});
+
+test("short voice refinement uses only the latest playlist in this conversation", async t => {
+  const conversationId = "0123456789abcdef01234567";
+  const actorId = "listener";
+  const quota = require("../src/services/ai/assistant/aiQuota.service");
+  const MoodPlaylist = require("../src/models/mood-playlist.model");
+  const mood = require("../src/services/ai/mood/moodPlaylist.service");
+  const charges = [];
+  t.mock.method(quota, "reserve", async () => null);
+  t.mock.method(quota, "finish", async (_, consumed) => charges.push(consumed));
+  t.mock.method(require("../src/models/assistant-conversation.model"), "findOne", async () =>
+    ({ _id: conversationId, save: async () => {} }));
+  t.mock.method(require("../src/models/assistant-message.model"), "create", async msg => msg);
+  t.mock.method(require("../src/models/assistant-message.model"), "findOne", () => ({
+    sort() { return this; }, select() { return this; }, lean: async () => null,
+  }));
+  t.mock.method(require("../src/services/ai/mood/moodSelection.service"), "preferences", async () => ({}));
+  t.mock.method(MoodPlaylist, "findOne", filter => {
+    assert.deepEqual(filter, { userId: actorId, conversationId });
+    return {
+      sort(order) { assert.deepEqual(order, { createdAt: -1, _id: -1 }); return this; },
+      populate() { return this; },
+      lean: async () => ({
+        prompt: "tạo cho tôi danh sách nhạc vui vẻ", mood: "happy", matchedTopicIds: [],
+        songs: [track("foreign")], matchStatus: "matched",
+      }),
+    };
+  });
+  let pool = [{ ...track("vn"), topicIds: [{ name: "V-Pop" }] }];
+  t.mock.method(mood, "findSongsByMood", async (analysis, topics, priority, count, options) => {
+    assert.equal(analysis.mood, "happy");
+    assert.equal(options.vietnameseOnly, true);
+    assert.equal(options.queryVector, null);
+    return pool;
+  });
+  t.mock.method(MoodPlaylist, "create", async data => ({ toObject: () => ({ ...data, _id: "new" }) }));
+  const request = { actorId, actorRole: "user", actorType: "User", scope: "mood",
+    prompt: "nhạc Việt", mode: "voice", conversationId };
+  const result = await assistantService.processMessage(request);
+  assert.equal(result.playlist.vietnameseOnly, true);
+  assert.equal(result.playlist.mood, "happy");
+  assert.equal(result.messages[1].metadata.playlistId, "new");
+  assert.deepEqual(result.songs.map(s => s._id), ["vn"]);
+  pool = [];
+  const missing = await assistantService.processMessage(request);
+  assert.equal(missing.playlist, null);
+  assert.match(missing.assistantMessage, /giữ nguyên playlist/);
+  assert.deepEqual(charges, [true, false]);
+});
+
 test("local playlist edits preserve journey order, artist exclusions and Vietnamese preference", async () => {
   const base = {
     songs: [track("1", "Vũ."), track("2"), track("3")],
@@ -480,11 +730,11 @@ test("local playlist edits preserve journey order, artist exclusions and Vietnam
     ? [track("2"), track("4", "Vũ."), track("5"), track("6"), { ...track("7"), topicIds: [{ name: "Nhạc Việt" }] }]
     : [track("5"), track("8")];
   const edited = await revise(base, parseEdit("Bỏ những bài của Vũ đi"), pools);
-  assert.deepEqual(edited.songs.map(s => s._id), ["5", "2", "3"]);
-  assert.deepEqual(edited.journey[0].songIds, ["5", "2"]);
+  assert.deepEqual(edited.songs.map(s => s._id), ["2", "3"]);
+  assert.deepEqual(edited.journey[0].songIds, ["2"]);
   const extended = await revise(edited, parseEdit("Thêm 2 bài nữa, ưu tiên nhạc Việt"), pools);
-  assert.deepEqual(extended.songs.map(s => s._id), ["5", "2", "7", "3", "8"]);
-  assert.deepEqual(extended.journey[1].songIds, ["3", "8"]);
+  assert.deepEqual(extended.songs.map(s => s._id), ["2", "7", "3", "5"]);
+  assert.deepEqual(extended.journey[1].songIds, ["3", "5"]);
   assert.equal(base.songs[0]._id, "1");
   assert.equal(parseEdit("Thêm bài này vào thư viện"), null);
   assert.equal(parseEdit("Tạo playlist buồn"), null);

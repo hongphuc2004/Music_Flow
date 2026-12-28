@@ -14,9 +14,13 @@ class AuthService {
   static const Duration timeout = Duration(seconds: 15);
 
   // Keys cho SharedPreferences
-  static const String _tokenKey = 'auth_token';
-  static const String _refreshTokenKey = 'refresh_token';
-  static const String _userKey = 'user_data';
+  // Never send an existing production session to the local development API.
+  static String get _sessionPrefix => ApiConfig.isProduction
+      ? ''
+      : '${Uri.parse(ApiConfig.baseUrl).origin}:';
+  static String get _tokenKey => '${_sessionPrefix}auth_token';
+  static String get _refreshTokenKey => '${_sessionPrefix}refresh_token';
+  static String get _userKey => '${_sessionPrefix}user_data';
   static final FlutterSecureStorage _secureStorage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
@@ -31,9 +35,10 @@ class AuthService {
     required String password,
   }) async {
     try {
+      final endpoint = baseUrl;
       final response = await http
           .post(
-            Uri.parse("$baseUrl/register"),
+            Uri.parse("$endpoint/register"),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'name': name,
@@ -45,6 +50,7 @@ class AuthService {
 
       final data = jsonDecode(response.body);
 
+      if (endpoint != baseUrl) throw StateError('API changed');
       if (response.statusCode == 201 && data['success'] == true) {
         // Lưu token, refresh token và user
         await _saveAuthData(data['token'], data['refreshToken'], data['user']);
@@ -75,9 +81,10 @@ class AuthService {
     required String password,
   }) async {
     try {
+      final endpoint = baseUrl;
       final response = await http
           .post(
-            Uri.parse("$baseUrl/login"),
+            Uri.parse("$endpoint/login"),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'email': email, 'password': password}),
           )
@@ -85,6 +92,7 @@ class AuthService {
 
       final data = jsonDecode(response.body);
 
+      if (endpoint != baseUrl) throw StateError('API changed');
       if (response.statusCode == 200 && data['success'] == true) {
         // Lưu token, refresh token và user
         await _saveAuthData(data['token'], data['refreshToken'], data['user']);
@@ -121,6 +129,7 @@ class AuthService {
   );
 
   static Future<AuthResult> signInWithGoogle() async {
+    final endpoint = baseUrl;
     try {
       // Đăng xuất trước để đảm bảo chọn tài khoản mới
       await _googleSignIn.signOut();
@@ -150,7 +159,7 @@ class AuthService {
         );
       }
 
-      // Gửi thông tin lên backend
+      if (endpoint != baseUrl) throw StateError('API changed');
       final response = await http
           .post(
             Uri.parse("$baseUrl/google"),
@@ -165,7 +174,7 @@ class AuthService {
       final data = jsonDecode(response.body);
 
       if (response.statusCode == 200 && data['success'] == true) {
-        // Lưu token và user
+        if (endpoint != baseUrl) throw StateError('API changed');
         await _saveAuthData(data['token'], data['refreshToken'], data['user']);
 
         return AuthResult(
@@ -191,16 +200,13 @@ class AuthService {
 
   // ================= LOGOUT =================
   static Future<void> logout() async {
+    final endpoint = baseUrl;
     // Đăng xuất Google nếu đã đăng nhập
     try {
       await _googleSignIn.signOut();
     } catch (_) {}
 
-    final prefs = await SharedPreferences.getInstance();
-    await _secureStorage.delete(key: _tokenKey);
-    await _secureStorage.delete(key: _refreshTokenKey);
-    await prefs.remove(_userKey);
-    currentUserNotifier.value = null;
+    if (endpoint == baseUrl) await clearAuthData();
   }
 
   // ================= CHECK LOGIN STATUS =================
@@ -262,13 +268,14 @@ class AuthService {
     String? refreshToken,
     Map<String, dynamic> user,
   ) async {
+    final prefix = _sessionPrefix;
     final prefs = await SharedPreferences.getInstance();
-    await _secureStorage.write(key: _tokenKey, value: token);
+    await _secureStorage.write(key: '${prefix}auth_token', value: token);
     if (refreshToken != null) {
-      await _secureStorage.write(key: _refreshTokenKey, value: refreshToken);
+      await _secureStorage.write(key: '${prefix}refresh_token', value: refreshToken);
     }
-    await prefs.setString(_userKey, jsonEncode(user));
-    currentUserNotifier.value = User.fromJson(user);
+    await prefs.setString('${prefix}user_data', jsonEncode(user));
+    if (prefix == _sessionPrefix) currentUserNotifier.value = User.fromJson(user);
   }
 
   static Future<String?> getRefreshToken() async {
@@ -276,22 +283,25 @@ class AuthService {
   }
 
   static Future<void> clearAuthData() async {
+    final prefix = _sessionPrefix;
     final prefs = await SharedPreferences.getInstance();
-    await _secureStorage.delete(key: _tokenKey);
-    await _secureStorage.delete(key: _refreshTokenKey);
-    await prefs.remove(_userKey);
-    currentUserNotifier.value = null;
+    await _secureStorage.delete(key: '${prefix}auth_token');
+    await _secureStorage.delete(key: '${prefix}refresh_token');
+    await prefs.remove('${prefix}user_data');
+    if (prefix == _sessionPrefix) currentUserNotifier.value = null;
   }
 
   // Hàm tự động refresh access token nếu hết hạn (401)
   static Future<bool> tryRefreshToken() async {
+    final endpoint = baseUrl;
     final refreshToken = await getRefreshToken();
-    if (refreshToken == null) return false;
+    if (refreshToken == null || endpoint != baseUrl) return false;
     final response = await http.post(
       Uri.parse("$baseUrl/refresh"),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'refreshToken': refreshToken}),
     );
+    if (endpoint != baseUrl) return false;
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
       await _saveAuthData(data['token'], data['refreshToken'], data['user']);
@@ -305,8 +315,9 @@ class AuthService {
   // ================= GET PROFILE (với token) =================
   static Future<AuthResult> getProfile() async {
     try {
+      final endpoint = baseUrl;
       final token = await getToken();
-      if (token == null) {
+      if (token == null || endpoint != baseUrl) {
         return AuthResult(success: false, message: 'Chưa đăng nhập');
       }
 

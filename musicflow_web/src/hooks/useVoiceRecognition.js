@@ -93,10 +93,9 @@ export default function useVoiceRecognition() {
       }
 
       if (isStartingRef.current) return false;
-      isStartingRef.current = true;
-
       // Clean up any ongoing session
       stopListening();
+      isStartingRef.current = true;
 
       // 1. Prime microphone hardware with Noise Suppression & Echo Cancellation
       if (navigator?.mediaDevices?.getUserMedia) {
@@ -108,6 +107,10 @@ export default function useVoiceRecognition() {
               autoGainControl: true,
             },
           });
+          if (!isStartingRef.current) {
+            stream.getTracks().forEach((track) => track.stop());
+            return false;
+          }
           activeStreamRef.current = stream;
         } catch (streamErr) {
           // If user denies mic or device busy, SpeechRecognition will capture it
@@ -115,6 +118,7 @@ export default function useVoiceRecognition() {
         }
       }
 
+      if (!isStartingRef.current) return false;
       const SpeechRecognition =
         window.SpeechRecognition || window.webkitSpeechRecognition;
       const recognition = new SpeechRecognition();
@@ -136,6 +140,7 @@ export default function useVoiceRecognition() {
       };
 
       recognition.onresult = (event) => {
+        if (recognitionRef.current !== recognition) return;
         let interimTranscript = '';
         let finalTranscript = '';
 
@@ -168,6 +173,7 @@ export default function useVoiceRecognition() {
       };
 
       recognition.onerror = (event) => {
+        if (recognitionRef.current !== recognition) return;
         clearSilenceTimer();
         if (event.error === 'no-speech') {
           // Graceful silent timeout: do not annoy user with scary error toasts
@@ -191,6 +197,8 @@ export default function useVoiceRecognition() {
       };
 
       recognition.onend = () => {
+        if (recognitionRef.current !== recognition) return;
+        recognitionRef.current = null;
         clearSilenceTimer();
         setIsListening(false);
         if (activeStreamRef.current) {
@@ -211,7 +219,7 @@ export default function useVoiceRecognition() {
         recognitionRef.current = recognition;
         return true;
       } catch (err) {
-        setIsListening(false);
+        stopListening();
         setError(err.message);
         onError(err);
         return false;
@@ -220,11 +228,23 @@ export default function useVoiceRecognition() {
     [isSupported, stopListening, clearSilenceTimer]
   );
 
+  // A submitted or manually edited draft must not be replaced by late STT events.
+  const cancelListening = useCallback(() => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    try {
+      recognition?.abort();
+    } catch {
+      // The browser may already have closed the session.
+    }
+    stopListening();
+  }, [stopListening]);
+
   useEffect(() => {
     return () => {
-      stopListening();
+      cancelListening();
     };
-  }, [stopListening]);
+  }, [cancelListening]);
 
   return {
     isSupported,
@@ -232,6 +252,7 @@ export default function useVoiceRecognition() {
     transcript,
     error,
     startListening,
+    cancelListening,
     stopListening,
   };
 }

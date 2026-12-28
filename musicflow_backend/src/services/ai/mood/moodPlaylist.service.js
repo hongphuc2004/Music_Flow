@@ -29,6 +29,45 @@ function cachedCatalog(load) {
 }
 const getArtists = cachedCatalog(() => Artist.find({}).select("name avatar isVerified followersCount").lean());
 const getTopics = cachedCatalog(() => Topic.find({}).select("name description").lean());
+const isVietnameseTopic = topic =>
+  /^(?:nhac viet(?: nam)?|viet nam|v[ -]?pop|nation-vn)$/.test(normalizeText(topic?.name));
+const isVietnamese = song => (song.topicIds || []).some(isVietnameseTopic);
+function requestsVietnamese(prompt) {
+  const text = normalizeText(prompt);
+  return /\b(?:nhac viet(?: nam)?|tieng viet|v[ -]?pop)\b/.test(text) &&
+    !/\b(?:khong|ko|tranh|bo|loai|tru|dung|uu tien)(?: nghe| lay| chon| muon| thich)* (?:nhac viet|tieng viet|v[ -]?pop)\b/.test(text);
+}
+async function vietnameseFilter() {
+  const topics = await getTopics();
+  return { topicIds: { $in: topics.filter(isVietnameseTopic).map(t => t._id) } };
+}
+
+function plainMoodRequest(prompt) {
+  const subject = normalizeText(prompt)
+    .replace(/^(?:tao|lap|lam|goi y|phat|mo|bat|nghe) /, "")
+    .replace(/^cho (?:toi|minh) /, "")
+    .replace(/^(?:mot |1 )?(?:playlist|danh sach(?: phat)?) /, "")
+    .replace(/^\d+ bai /, "")
+    .replace(/ (?:nhe|di)$/, "");
+  const music = subject.replace(/ (?:vui(?: ve)?|buon|chill|thu gian|tap trung|lang man|soi dong|de ngu)$/, "");
+  if (/^(?:nhac viet(?: nam)?|nhac tieng viet|v[ -]?pop)$/.test(music)) return "vi";
+  return music === "nhac" && music !== subject ? "mixed" : null;
+}
+
+// For a plain mood request, avoid letting one popular international genre
+// fill the entire list. Leave explicit artist, genre and country choices alone.
+function selectMoodMix(candidates, limit, preferences, prompt) {
+  const ranked = selection.selector(preferences)(candidates, limit);
+  if (limit < 3 || ranked.some(isVietnamese) || plainMoodRequest(prompt) !== "mixed") {
+    return ranked;
+  }
+  const choose = selection.selector(preferences);
+  const local = choose(candidates.filter(isVietnamese), Math.floor(limit / 3));
+  if (!local.length) return ranked;
+  const mix = choose(candidates, limit - local.length);
+  local.forEach((song, i) => mix.splice(i * 3 + 1, 0, song));
+  return mix;
+}
 const MOOD_CANDIDATE_POOL_MULTIPLIER = 5;
 const MIN_MOOD_CANDIDATE_POOL = 80;
 const EMBEDDING_TIMEOUT_MS = 1200;
@@ -292,11 +331,12 @@ async function findMatchedArtists(prompt) {
   });
 }
 
-async function findSongsByArtists(artists, limit = DEFAULT_PLAYLIST_SONGS, exclude = []) {
+async function findSongsByArtists(artists, limit = DEFAULT_PLAYLIST_SONGS, exclude = [], vietnameseOnly = false) {
   if (!artists.length) return [];
 
   const query = Song.find({
     ...playable,
+    ...(vietnameseOnly && await vietnameseFilter()),
     ...(exclude.length && { _id: { $nin: exclude } }),
     artists: { $in: artists.map((artist) => artist._id) },
   });
@@ -494,6 +534,8 @@ async function findSongsByMood(
   }
 
   const queryFilter = { ...playable };
+  // Apply the country constraint alongside the mood alternatives before limiting.
+  if (options.vietnameseOnly) Object.assign(queryFilter, await vietnameseFilter());
   if (orConditions.length) queryFilter.$or = orConditions;
   if (options.exclude?.length) queryFilter._id = { $nin: options.exclude };
   if (options.artistId) queryFilter.artists = options.artistId;
@@ -586,6 +628,7 @@ async function generatePlaylist({
     : DEFAULT_PLAYLIST_SONGS;
 
   const allTopics = await getTopics();
+  const vietnameseOnly = requestsVietnamese(prompt);
   const mockPrompt = artistHint ? `${prompt} ${artistHint}` : prompt;
   const analysis = analyzeMood(prompt);
   if (!analysis.score && MOOD_TOPIC_MAP[mood] && !analysis.excludedMoods.includes(mood)) {
@@ -639,24 +682,27 @@ async function generatePlaylist({
       const stage = analyzeMood(mood);
       stage.mood = mood;
       const tracks = await findSongsByMood(stage, topics[i], topics[i], targetLimit, {
-        strictTopicOnly: true, userProfile, recentProfile, fullPool: true, queryVector: null,
+        strictTopicOnly: true, userProfile, recentProfile, fullPool: true, queryVector: null, vietnameseOnly,
         artistId: artistRequested ? primaryArtist._id : null,
       });
       return [mood, tracks];
     }));
     ({ songs, journey, complete } = selection.buildJourney(plan, Object.fromEntries(pools), targetLimit, choose));
   } else if (artistOnly) {
-    const candidates = await findSongsByArtists([primaryArtist], targetLimit * 5);
+    const candidates = await findSongsByArtists([primaryArtist], targetLimit * 5, [], vietnameseOnly);
     songs = choose(filterExcluded(candidates, analysis), targetLimit);
   } else {
     const candidates = await findSongsByMood(analysis, matchedTopics, prioritizedTopics, targetLimit, {
+      vietnameseOnly,
       fullPool: true,
       queryVector: localOnly ? null : undefined,
       strictTopicOnly: hasMoodSignal, userProfile, recentProfile,
       prompt: analysis.wakeRequest ? "Nhạc sôi động, nhiều năng lượng để tỉnh táo" : mockPrompt,
       artistId: artistRequested ? primaryArtist._id : null,
     });
-    songs = choose(candidates, targetLimit);
+    songs = artistRequested || vietnameseOnly || !hasMoodSignal
+      ? choose(candidates, targetLimit)
+      : selectMoodMix(candidates, targetLimit, preferences, prompt);
   }
   const partial = !complete || songs.length < targetLimit;
   const matchStatus = !songs.length ? "fallback" : partial ? "partial" : "matched";
@@ -686,6 +732,7 @@ async function generatePlaylist({
     energy: analysis.energy,
     inputKeywords: analysis.keywords,
     matchedTopicIds: topicIds,
+    vietnameseOnly,
     matchedArtistIds,
     matchStatus,
     source,
@@ -707,6 +754,9 @@ async function generatePlaylist({
 }
 
 module.exports = {
+  selectMoodMix,
+  isVietnamese,
+  plainMoodRequest,
   DEFAULT_PLAYLIST_SONGS,
   MAX_PLAYLIST_SONGS_LIMIT,
   MOOD_TAG_ALIASES,

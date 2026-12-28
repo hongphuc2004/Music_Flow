@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:musicflow_app/data/models/song_model.dart';
+import 'package:musicflow_app/data/services/auth_service.dart';
 import 'package:musicflow_app/presentation/widgets/mini_player.dart';
 import 'package:musicflow_app/presentation/screens/splash/splash_screen.dart';
 import 'package:musicflow_app/presentation/screens/home/home_screen.dart';
@@ -30,6 +31,17 @@ void main() async {
   await AppSettingsService().init();
   await LanguageService().init();
   runApp(const MusicFlowApp());
+  if (ApiConfig.followsUsb) {
+    ApiConfig.onEnvironmentChanged = () {
+      AuthService.currentUserNotifier.value = null;
+      if (GlobalAudioState().currentSong != null) GlobalAudioState().stop();
+      DeepLinkService.navigatorKey.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const SplashScreen()),
+        (_) => false,
+      );
+    };
+    AppLifecycleListener(onResume: ApiConfig.watchUsb);
+  }
   unawaited(_bootstrapAudioServices());
 }
 

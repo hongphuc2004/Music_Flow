@@ -61,6 +61,7 @@ export default function AssistantHost() {
     isLoading,
     sendMessage,
     cancelRequest,
+    loadConversations,
     loadConversationDetail,
     startNewConversation,
     deleteConversation,
@@ -90,7 +91,16 @@ export default function AssistantHost() {
     isListening: isVoiceListening,
     startListening: startVoiceListening,
     stopListening: stopVoiceListening,
+    cancelListening,
   } = useVoiceRecognition();
+
+  const finishDictation = () => {
+    cancelListening();
+    if (wasPlayingRef.current) {
+      wasPlayingRef.current = false;
+      resumeSong?.();
+    }
+  };
 
   const {
     speak: speakTTS,
@@ -164,7 +174,7 @@ export default function AssistantHost() {
 
     startVoiceListening({
       lang: 'vi-VN',
-      silenceTimeoutMs: 1400,
+      silenceTimeoutMs: 5000,
       onResult: (text) => {
         setInputText(text);
         isVoicePromptRef.current = true;
@@ -174,7 +184,7 @@ export default function AssistantHost() {
           wasPlayingRef.current = false;
           resumeSong?.();
         }
-        const text = cleanedText || rawText || '';
+        const text = rawText || cleanedText || '';
         if (text) {
           setInputText(text);
           isVoicePromptRef.current = true;
@@ -437,12 +447,13 @@ export default function AssistantHost() {
     if (!text) return;
 
     const isVoice = isVoiceOverride || isVoicePromptRef.current;
+    finishDictation();
     isVoicePromptRef.current = false;
     pendingUserPromptRef.current = true;
     pendingVoicePromptRef.current = isVoice;
     setInputText('');
 
-    const data = await sendMessage(text);
+    const data = await sendMessage(text, undefined, { mode: isVoice ? 'voice' : undefined });
     if (data && isVoice && autoTTS) {
       const assistantMsg = data.message || (data.messages && data.messages.find((m) => m.role === 'model' || m.role === 'assistant'));
       const textToSpeak = data.assistantMessage || assistantMsg?.content || '';
@@ -843,7 +854,10 @@ export default function AssistantHost() {
                     </IconButton>
                   </Tooltip>
                   <Tooltip title={t('assistant.historyTooltip', 'Lịch sử chat')}>
-                    <IconButton size="small" onClick={() => setShowHistory(true)}>
+                    <IconButton size="small" onClick={() => {
+                      loadConversations();
+                      setShowHistory(true);
+                    }}>
                       <HistoryIcon />
                     </IconButton>
                   </Tooltip>
@@ -1361,6 +1375,7 @@ export default function AssistantHost() {
                 placeholder={isVoiceListening ? t('assistant.listeningPlaceholder') : t('assistant.inputPlaceholder')}
                 value={inputText}
                 onChange={(e) => {
+                  if (isVoicePromptRef.current || isVoiceListening) finishDictation();
                   setInputText(e.target.value);
                   isVoicePromptRef.current = false;
                 }}

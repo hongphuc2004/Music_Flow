@@ -12,7 +12,7 @@ import {
   CloseRounded as CloseIcon,
   WorkspacePremiumRounded as PremiumIcon,
 } from '@mui/icons-material';
-import { useClientPlayer } from '../../../Layout/client/ClientPlayerProvider';
+import { useClientPlayer } from '../../../../features/player/ClientPlayerProvider';
 import { useLanguage } from '../../../../context/LanguageContext';
 
 function ClientAdPromoModal() {
@@ -20,11 +20,11 @@ function ClientAdPromoModal() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const { isPremium, userTier } = useClientPlayer();
+  const { isPremium, userTier, isPlaying, lyricsOpen } = useClientPlayer();
 
   useEffect(() => {
     // Không hiện nếu là tài khoản trả phí
-    if (isPremium || userTier === 'plus' || userTier === 'premium') {
+    if (lyricsOpen || !isPlaying || isPremium || userTier === 'plus' || userTier === 'premium') {
       return;
     }
 
@@ -43,13 +43,12 @@ function ClientAdPromoModal() {
       return;
     }
 
-    // Hẹn giờ hiển thị sau 1.8 giây khi vào trang
     const timer = setTimeout(() => {
       setOpen(true);
-    }, 1800);
+    }, 30000);
 
     return () => clearTimeout(timer);
-  }, [isPremium, userTier, location.pathname]);
+  }, [lyricsOpen, isPlaying, isPremium, userTier, location.pathname]);
 
   const handleClose = () => {
     sessionStorage.setItem('mf_plus_promo_shown', 'true');

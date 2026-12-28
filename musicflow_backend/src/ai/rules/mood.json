@@ -9,7 +9,7 @@
   },
   "chill": {
     "topics": ["Chill", "Lofi", "Piano", "Acoustic"],
-    "keywords": ["chill", "thu gian", "relax", "nhe nhang", "binh yen", "cafe", "acoustic"]
+    "keywords": ["chill", "thu gian", "relax", "nhe nhang", "binh yen", "cafe", "acoustic", "em diu"]
   },
   "focus": {
     "topics": ["Study", "Piano", "Lofi", "Chill"],
@@ -17,22 +17,22 @@
   },
   "energetic": {
     "topics": ["EDM", "Rock", "Party", "WorkOut", "Hip Hop & Rap"],
-    "keywords": ["nang luong", "energetic", "soi dong", "manh me", "bung no", "hype", "gym"]
+    "keywords": ["nang luong", "energetic", "soi dong", "manh me", "bung no", "hype", "gym", "chay bo", "tiep suc", "nhac sung", "phan chan"]
   },
   "romantic": {
     "topics": ["Pop", "Piano", "Chill", "Acoustic"],
-    "keywords": ["tinh yeu", "romantic", "lang man", "yeu", "nho nhung", "ngot ngao", "love"]
+    "keywords": ["tinh yeu", "romantic", "lang man", "yeu", "nho nhung", "ngot ngao", "love", "tinh ca"]
   },
   "sleep": {
     "topics": ["Sleep", "Piano", "Lofi", "Chill"],
-    "keywords": ["ngu", "sleep", "dem", "yen tinh", "calm", "ru ngu", "piano"]
+    "keywords": ["ngu", "sleep", "dem", "yen tinh", "calm", "ru ngu", "piano", "chop mat"]
   },
   "party": {
     "topics": ["Party", "EDM", "Pop", "Hip Hop & Rap"],
-    "keywords": ["party", "tiec", "vu truong", "dance", "dj", "club", "remix", "bass"]
+    "keywords": ["party", "tiec", "vu truong", "dance", "dj", "club", "remix", "bass", "nhac quay", "nhac san"]
   },
   "angry": {
     "topics": ["Rock", "Hip Hop & Rap", "EDM"],
-    "keywords": ["tuc gian", "angry", "buc", "rock", "metal", "rage", "aggressive"]
+    "keywords": ["tuc gian", "angry", "buc", "rock", "metal", "rage", "aggressive", "gian du", "thinh no", "xa gian", "tuc toi", "phan uat", "phan no"]
   }
 }

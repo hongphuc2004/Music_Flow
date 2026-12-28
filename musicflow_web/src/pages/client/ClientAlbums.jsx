@@ -4,7 +4,6 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   Grid,
   IconButton,
   InputAdornment,
@@ -16,50 +15,16 @@ import {
 } from '@mui/material';
 import {
   AlbumRounded as AlbumIcon,
-  AutoAwesomeRounded as FeaturedIcon,
   PlayArrowRounded as PlayIcon,
   SearchRounded as SearchIcon,
 } from '@mui/icons-material';
+import { RecordHero } from '../../components/Layout/client/RecordTracks';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
 import { clientAlbumsApi } from '../../services/client.service';
-import { useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
+import { useClientPlayerActions } from '../../features/player/ClientPlayerProvider';
 import { useLanguage } from '../../context/LanguageContext';
 
 const PAGE_LIMIT = 24;
-
-function VinylDisc({ size = 140, spinning = false }) {
-  return (
-    <Box
-      sx={{
-        width: size,
-        height: size,
-        borderRadius: '50%',
-        background:
-          'radial-gradient(circle, #6c63ff 0%, #6c63ff 14%, #1e1e2e 15%, #11111b 32%, #232334 33%, #11111b 52%, #1e1e2e 53%, #0d0d14 100%)',
-        boxShadow: '0 10px 28px rgba(0,0,0,0.45)',
-        border: '1px solid rgba(255,255,255,0.1)',
-        position: 'relative',
-        flexShrink: 0,
-        animation: spinning ? 'vinylSpin 8s linear infinite' : 'none',
-        '@keyframes vinylSpin': {
-          from: { transform: 'rotate(0deg)' },
-          to: { transform: 'rotate(360deg)' },
-        },
-        '&::after': {
-          content: '""',
-          position: 'absolute',
-          top: '50%',
-          left: '50%',
-          width: '10%',
-          height: '10%',
-          borderRadius: '50%',
-          bgcolor: '#0b0b12',
-          transform: 'translate(-50%, -50%)',
-        },
-      }}
-    />
-  );
-}
 
 function AlbumArtwork({ src, title }) {
   const [imgError, setImgError] = useState(false);
@@ -179,197 +144,27 @@ function ClientAlbums() {
   return (
     <ClientLayout title={t('albums.title', 'Album')}>
       <Stack spacing={3.5} sx={{ width: '100%' }}>
-        {/* Header + Pill Search */}
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={2}
-          alignItems={{ xs: 'stretch', sm: 'center' }}
-          justifyContent="space-between"
-        >
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="h4" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-              {t('albums.title', 'Album')}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 550 }}>
-              {total > 0 ? t('albums.subtitleCount', { count: total }) : t('albums.subtitleEmpty', 'Khám phá bộ sưu tập album')}
-            </Typography>
-          </Box>
-
-          <TextField
-            size="small"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t('albums.searchPlaceholder', 'Tìm tên album...')}
-            sx={{
-              width: { xs: '100%', sm: 290 },
-              '& .MuiOutlinedInput-root': {
-                borderRadius: '99px',
-                bgcolor: (theme) =>
-                  theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
-                '& fieldset': {
-                  borderColor: (theme) =>
-                    theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
-                },
-                '&:hover fieldset': { borderColor: 'primary.main' },
-              },
-            }}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" color="action" />
-                </InputAdornment>
-              ),
-            }}
-          />
+        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} gap={2}>
+          <Typography variant="h4" component="h1">{t('albums.title')}</Typography>
+          <TextField value={searchInput} onChange={e => setSearchInput(e.target.value)} size="small"
+            placeholder={t('albums.searchPlaceholder')} sx={{ width: { xs: '100%', sm: 310 } }}
+            slotProps={{ htmlInput: { 'aria-label': t('albums.searchPlaceholder') }, input: {
+              startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment>,
+            } }} />
         </Stack>
-
         {error && <Alert severity="error">{error}</Alert>}
-
-        {/* Featured Vinyl Editorial Hero */}
-        {!loading && featuredAlbum && (
-          <Box
-            sx={{
-              position: 'relative',
-              borderRadius: '22px',
-              overflow: 'hidden',
-              border: '1px solid',
-              borderColor: (theme) =>
-                theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
-              bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#120f1f' : '#f8f8fb'),
-            }}
-          >
-            {featuredAlbum.coverImage && (
-              <Box
-                sx={{
-                  position: 'absolute',
-                  inset: 0,
-                  backgroundImage: `url(${featuredAlbum.coverImage})`,
-                  backgroundSize: 'cover',
-                  backgroundPosition: 'center',
-                  filter: 'blur(40px) brightness(0.55)',
-                  opacity: (theme) => (theme.palette.mode === 'dark' ? 0.35 : 0.18),
-                  transform: 'scale(1.2)',
-                }}
-              />
-            )}
-
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              spacing={{ xs: 3, md: 5 }}
-              alignItems="center"
-              sx={{
-                position: 'relative',
-                zIndex: 1,
-                p: { xs: 3, md: 4 },
-                background: (theme) =>
-                  theme.palette.mode === 'dark'
-                    ? 'linear-gradient(90deg, rgba(16,14,28,0.88) 0%, rgba(16,14,28,0.68) 100%)'
-                    : 'linear-gradient(90deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.75) 100%)',
-              }}
-            >
-              {/* Cover + Peeking Vinyl */}
-              <Box
-                onClick={() => navigate(`/albums/${featuredAlbum.slug || featuredAlbum._id}`)}
-                sx={{
-                  position: 'relative',
-                  width: { xs: 150, md: 176 },
-                  height: { xs: 150, md: 176 },
-                  mr: { sm: 4 },
-                  flexShrink: 0,
-                  cursor: 'pointer',
-                  '&:hover .hero-vinyl': { transform: 'translateX(14px)' },
-                }}
-              >
-                <Box
-                  className="hero-vinyl"
-                  sx={{
-                    display: { xs: 'none', sm: 'block' },
-                    position: 'absolute',
-                    top: '50%',
-                    right: -46,
-                    mt: '-72px',
-                    transition: 'transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
-                    zIndex: 0,
-                  }}
-                >
-                  <VinylDisc size={144} />
-                </Box>
-                <Box
-                  sx={{
-                    position: 'relative',
-                    zIndex: 1,
-                    width: '100%',
-                    height: '100%',
-                    borderRadius: '14px',
-                    overflow: 'hidden',
-                    boxShadow: '0 14px 32px rgba(0,0,0,0.4)',
-                    border: '2px solid rgba(255,255,255,0.14)',
-                  }}
-                >
-                  <AlbumArtwork src={featuredAlbum.coverImage} title={featuredAlbum.title} />
-                </Box>
-              </Box>
-
-              {/* Editorial Info */}
-              <Stack spacing={1.25} sx={{ minWidth: 0, textAlign: { xs: 'center', sm: 'left' } }}>
-                <Chip
-                  icon={<FeaturedIcon style={{ fontSize: 14, color: '#fff' }} />}
-                  label={t('albums.featuredBadge', 'ALBUM NỔI BẬT')}
-                  size="small"
-                  sx={{
-                    alignSelf: { xs: 'center', sm: 'flex-start' },
-                    bgcolor: 'primary.main',
-                    color: '#fff',
-                    fontWeight: 800,
-                    fontSize: 10.5,
-                    letterSpacing: 1,
-                  }}
-                />
-                <Typography
-                  variant="h4"
-                  sx={{ fontWeight: 900, letterSpacing: '-0.03em', wordBreak: 'break-word' }}
-                >
-                  {featuredAlbum.title}
-                </Typography>
-                <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 600 }}>
-                  {(featuredAlbum.artists || []).map((a) => a.name).filter(Boolean).join(', ') || t('albums.variousArtists', 'Nhiều nghệ sĩ')}
-                  {' • '}
-                  {t('albums.songsCount', { count: featuredAlbum.songs?.length || 0 })}
-                </Typography>
-
-                <Stack
-                  direction="row"
-                  spacing={1.5}
-                  justifyContent={{ xs: 'center', sm: 'flex-start' }}
-                  sx={{ pt: 1 }}
-                >
-                  <Button
-                    variant="contained"
-                    startIcon={<PlayIcon />}
-                    onClick={() => handlePlayAlbum(featuredAlbum)}
-                    sx={{
-                      minHeight: 44,
-                      px: 3,
-                      borderRadius: '99px',
-                      fontWeight: 800,
-                      background: 'linear-gradient(135deg, #6c63ff 0%, #00bcd4 100%)',
-                    }}
-                  >
-                    {t('albums.playNow', 'Phát ngay')}
-                  </Button>
-                  <Button
-                    variant="outlined"
-                    onClick={() => navigate(`/albums/${featuredAlbum.slug || featuredAlbum._id}`)}
-                    sx={{ minHeight: 44, px: 3, borderRadius: '99px', fontWeight: 700 }}
-                  >
-                    {t('albums.viewAlbum', 'Xem album')}
-                  </Button>
-                </Stack>
-              </Stack>
-            </Stack>
-          </Box>
+        {!loading && !error && featuredAlbum && (
+          <RecordHero kind={t('albums.featuredBadge')} title={featuredAlbum.title} cover={featuredAlbum.coverImage}
+            byline={(featuredAlbum.artists || []).map(a => a.name).filter(Boolean).join(', ') || t('albums.variousArtists')}
+            count={featuredAlbum.songs?.length || 0}>
+            <Button startIcon={<PlayIcon />} onClick={() => handlePlayAlbum(featuredAlbum)}
+              sx={{ px: 2.5, bgcolor: '#fff', color: '#201a38', borderRadius: 8, '&:hover': { bgcolor: '#eae6ff' } }}>{t('albums.playNow')}</Button>
+            <Button color="inherit" onClick={() => navigate('/albums/' + (featuredAlbum.slug || featuredAlbum._id))}>{t('albums.viewAlbum')}</Button>
+          </RecordHero>
         )}
-
+        {!loading && !error && gridAlbums.length > 0 && (
+          <Typography variant="h5">{t('records.allAlbums')} · {total}</Typography>
+        )}
         {/* Minimal Editorial Grid */}
         {loading ? (
           <Grid container spacing={2.5}>
@@ -381,7 +176,7 @@ function ClientAlbums() {
               </Grid>
             ))}
           </Grid>
-        ) : albums.length === 0 ? (
+        ) : error ? null : albums.length === 0 ? (
           <Alert severity="info">
             {query ? t('albums.emptySearch', { query }) : t('albums.emptyList', 'Chưa có album nào trong hệ thống.')}
           </Alert>
@@ -393,9 +188,12 @@ function ClientAlbums() {
               return (
                 <Grid size={{ xs: 6, sm: 4, md: 3, lg: 2 }} key={album._id}>
                   <Box
+                    role="link" tabIndex={0}
+                    onKeyDown={event => { if (event.target === event.currentTarget && event.key === 'Enter') navigate('/albums/' + (album.slug || album._id)); }}
                     onClick={() => navigate(`/albums/${album.slug || album._id}`)}
                     sx={{
                       cursor: 'pointer',
+                      '&:focus-within .album-play-fab': { opacity: 1, transform: 'none' },
                       minWidth: 0,
                       '&:hover .album-cover-img': { transform: 'scale(1.05)' },
                       '&:hover .album-play-fab': { opacity: 1, transform: 'translateY(0)' },

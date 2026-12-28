@@ -44,8 +44,10 @@ const adSchema = new mongoose.Schema(
     },
     applicableTiers: {
       type: [String],
-      enum: ["basic", "go", "plus", "premium"],
-      default: ["basic", "go"],
+      enum: ["basic"],
+      default: ["basic"],
+      required: true,
+      validate: tiers => tiers.length === 1,
     },
     isActive: {
       type: Boolean,

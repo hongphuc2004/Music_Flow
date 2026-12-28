@@ -597,11 +597,9 @@ function ClientPremium() {
                                 ? t('premium.yourCurrentPlanBtn', 'Gói hiện tại của bạn')
                                 : isPremiumUser 
                                   ? t('premium.renewPremiumBtn', 'Gia hạn Premium')
-                                  : (plan.price === 19000 || plan.name.includes("GO"))
-                                    ? t('premium.upgradeGoBtn', 'Nâng cấp GO')
-                                    : (plan.price === 20000 || plan.name.includes("PLUS"))
-                                      ? t('premium.upgradePlusBtn', 'Nâng cấp PLUS')
-                                      : t('premium.upgradePremiumBtn', 'Nâng cấp PREMIUM')}
+                                  : (plan.price === 20000 || plan.name.includes("PLUS"))
+                                    ? t('premium.upgradePlusBtn', 'Nâng cấp PLUS')
+                                    : t('premium.upgradePremiumBtn', 'Nâng cấp PREMIUM')}
                             </Button>
                           );
                         })()}

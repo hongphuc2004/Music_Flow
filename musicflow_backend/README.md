@@ -1,5 +1,7 @@
 # 🚀 MusicFlow Backend — RESTful API Node.js / Express
 
+[Xem sơ đồ các dịch vụ AI và vị trí kiểm thử](../docs/backend/ai.md)
+
 Máy chủ API trung tâm của hệ sinh thái **MusicFlow**, cung cấp toàn bộ dịch vụ dữ liệu, xác thực đa tầng, lưu trữ đám mây, trí tuệ nhân tạo (AI Assistant, AI DJ, Vector Embedding Search) và điều phối tiến trình căn nhịp lời bài hát.
 
 ---
@@ -13,7 +15,7 @@ Máy chủ API trung tâm của hệ sinh thái **MusicFlow**, cung cấp toàn 
 - **Lưu trữ tệp đa phương tiện:** Cloudinary (Audio streaming & Image thumbnail) + Multer
 - **Trí tuệ nhân tạo (AI):** 
   - Google Gemini API (`@google/generative-ai`): AI DJ gợi ý bài hát theo tâm trạng, kiểm duyệt nội dung, Gemini Embedding tìm kiếm ngữ nghĩa.
-  - Mistral AI: Mô hình dự phòng (Fallback AI).
+  - Groq (GPT-OSS 20B) hỗ trợ phân tích ngữ cảnh trước Gemini. Nếu thiếu khóa hoặc Groq lỗi, Gemini nhận yêu cầu gốc.
 - **Email:** Nodemailer (Gửi mã xác thực OTP qua Gmail SMTP)
 
 ---
@@ -142,3 +144,7 @@ Nếu sử dụng Docker Compose tại thư mục gốc của repo:
 docker compose --profile dev up --build backend_dev
 ```
 Backend sẽ được đóng gói và kết nối trực tiếp với MongoDB container trong cùng mạng nội bộ Docker.
+
+## Phân tích ngữ cảnh AI Mood
+
+Đặt `GROQ_API_KEY` ở backend trong `.env.dev` (local), `.env.prod` (Docker production) hoặc Environment trên Render. Khởi động lại backend sau khi đổi. Giữ `GEMINI_API_KEY` cho hội thoại. Để trống khóa Groq nếu muốn bỏ qua bước gửi câu nhập sang Groq. Không đưa khóa vào web hoặc Flutter. Hạn mức miễn phí dùng chung trong cùng tổ chức.

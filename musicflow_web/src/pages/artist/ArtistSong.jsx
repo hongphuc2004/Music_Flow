@@ -58,7 +58,7 @@ import {
   SubtitlesRounded as LyricsIcon,
 } from '@mui/icons-material';
 import ArtistLayout from '../../components/Layout/artist/ArtistLayout';
-import ArtistLyricsDialog from './ArtistLyricsDialog';
+import ArtistLyricsDialog from '../../features/lyricsSync/ArtistLyricsDialog';
 import api from '../../services/api';
 import { artistApi } from '../../services/artist.service';
 import useAppToast from '../../components/common/js/useAppToast';

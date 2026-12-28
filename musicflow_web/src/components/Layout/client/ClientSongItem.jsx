@@ -27,6 +27,10 @@ const ClientSongItem = ({
   onEdit = undefined,
   moreMenuButtonSx = undefined,
   onFavoriteChange = undefined,
+  onRemoveFromPlaylist,
+  showFavoriteButton = true,
+  albumTitle,
+  chartMetric,
   index = null,
   showDuration = true,
   sx = {},
@@ -38,6 +42,7 @@ const ClientSongItem = ({
       className="mf-song-row"
       onClick={onPlay}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           onPlay();
@@ -216,8 +221,19 @@ const ClientSongItem = ({
             ? song.artists.map((artist) => artist?.name || artist).filter(Boolean).join(', ')
             : song.artistText || 'Unknown artist'}
         </Typography>
+        {chartMetric && (
+          <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'block', md: 'none' } }}>
+            {chartMetric}
+          </Typography>
+        )}
       </Box>
 
+      {(albumTitle || chartMetric) && (
+        <Typography variant="body2" color="text.secondary" noWrap title={chartMetric || albumTitle}
+          sx={{ display: { xs: 'none', md: 'block' }, width: '24%', flexShrink: 0 }}>
+          {chartMetric || albumTitle}
+        </Typography>
+      )}
       {/* Duration / Hover Action Area */}
       {showActions ? (
         <Box onClick={(e) => e.stopPropagation()} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
@@ -227,6 +243,8 @@ const ClientSongItem = ({
             onEdit={onEdit}
             buttonSx={moreMenuButtonSx}
             onFavoriteChange={onFavoriteChange}
+            onRemoveFromPlaylist={onRemoveFromPlaylist}
+            showFavoriteButton={showFavoriteButton}
             heartHoverOnly={!showDuration}
             showDurationOnRest={showDuration}
           />

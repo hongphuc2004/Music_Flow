@@ -19,6 +19,7 @@ import {
   HeadphonesRounded as HeadphonesIcon,
   MusicNoteRounded as MusicIcon,
   PlayArrowRounded as PlayIcon,
+  PauseRounded as PauseIcon,
   TrendingUpRounded as TrendingIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
@@ -26,16 +27,16 @@ import ClientSongItem from '../../components/Layout/client/ClientSongItem';
 import MvPlayerDialog from '../../components/common/ui/client/MvPlayerDialog';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';
 import { clientSongsApi } from '../../services/client.service';
-import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
+import { useClientPlayer, useClientPlayerActions } from '../../features/player/ClientPlayerProvider';
 import { useLanguage } from '../../context/LanguageContext';
 import { getArtistPath } from '../../utils/shareUtil';
 
 const PERIOD_VALUES = ['today', 'week', 'month'];
 
 const RANK_MEDALS = {
-  1: { label: '#01', color: '#fbbf24', bg: 'linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%)', glow: 'rgba(245, 158, 11, 0.28)' },
-  2: { label: '#02', color: '#cbd5e1', bg: 'linear-gradient(135deg, #64748b 0%, #94a3b8 100%)', glow: 'rgba(148, 163, 184, 0.22)' },
-  3: { label: '#03', color: '#fb923c', bg: 'linear-gradient(135deg, #ea580c 0%, #f97316 100%)', glow: 'rgba(249, 115, 22, 0.22)' },
+  1: { label: '#01', color: '#fbbf24', bg: 'linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%)' },
+  2: { label: '#02', color: '#cbd5e1', bg: 'linear-gradient(135deg, #64748b 0%, #94a3b8 100%)' },
+  3: { label: '#03', color: '#fb923c', bg: 'linear-gradient(135deg, #ea580c 0%, #f97316 100%)' },
 };
 
 const formatCount = (value) => Number(value || 0).toLocaleString('vi-VN');
@@ -67,7 +68,7 @@ function SectionHeading({ title, description, action }) {
 export default function ClientRankings() {
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const { playSong, pauseSong } = useClientPlayerActions();
+  const { playSong, pauseSong, togglePlay } = useClientPlayerActions();
   const { currentSong, isPlaying } = useClientPlayer();
 
   const periods = [
@@ -85,6 +86,7 @@ export default function ClientRankings() {
   const [showAllSongs, setShowAllSongs] = useState(false);
   const [activeMv, setActiveMv] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -118,7 +120,7 @@ export default function ClientRankings() {
     return () => {
       cancelled = true;
     };
-  }, [activePeriod]);
+  }, [activePeriod, retry]);
 
   const hasPeriodSongData = rankedSongs.some((song) => song.periodPlayCount > 0);
   const hasPeriodArtistData = artistRankings.length > 0;
@@ -175,6 +177,7 @@ export default function ClientRankings() {
 
   const handlePlaySong = (song) => {
     if (!song) return;
+    if (isCurrentSong(song)) return togglePlay();
     playSong(song, { queue: songsInView });
   };
 
@@ -231,7 +234,7 @@ export default function ClientRankings() {
 
   return (
     <ClientLayout title={t('rankings.title', 'Bảng Xếp Hạng')}>
-      <Stack spacing={4} sx={{ width: '100%' }}>
+      <Stack spacing={3} sx={{ width: '100%' }}>
         {/* Header + Period Tabs + Play All */}
         <Stack
           direction={{ xs: 'column', md: 'row' }}
@@ -260,21 +263,23 @@ export default function ClientRankings() {
               }}
             >
               <Tabs
+                aria-label={t('rankings.title')}
                 value={activePeriod}
-                onChange={(_, value) => setActivePeriod(value)}
+                onChange={(_, value) => { setLoading(true); setError(''); setActivePeriod(value); }}
                 sx={{
                   minHeight: 36,
                   '& .MuiTabs-indicator': { display: 'none' },
                   '& .MuiTab-root': {
                     minHeight: 36,
+                    minWidth: 0,
                     borderRadius: '99px',
-                    px: 2,
+                    px: { xs: 1.25, sm: 2 },
                     py: 0.5,
                     fontWeight: 700,
                     fontSize: 13,
                     textTransform: 'none',
                     '&.Mui-selected': {
-                      bgcolor: 'primary.main',
+                      background: 'linear-gradient(110deg,#6555df,#087eae)',
                       color: '#fff',
                     },
                   },
@@ -288,15 +293,15 @@ export default function ClientRankings() {
 
             <Button
               variant="contained"
-              disabled={!songsInView.length || loading}
+              disabled={!songsInView.length || loading || !!error}
               startIcon={<PlayIcon />}
-              onClick={() => handlePlaySong(songsInView[0])}
+              onClick={() => playSong(songsInView[0], { queue: songsInView })}
               sx={{
                 minHeight: 44,
                 px: 3,
                 borderRadius: '99px',
                 fontWeight: 800,
-                background: 'linear-gradient(135deg, #6c63ff 0%, #00bcd4 100%)',
+                color: '#fff', background: 'linear-gradient(110deg,#6555df,#087eae)',
                 boxShadow: '0 6px 20px rgba(108, 99, 255, 0.35)',
               }}
             >
@@ -305,9 +310,15 @@ export default function ClientRankings() {
           </Stack>
         </Stack>
 
-        {error && <Alert severity="error" sx={{ borderRadius: 3 }}>{error}</Alert>}
-        {!loading && isUsingDiscoveryFallback && (
-          <Alert severity="info" sx={{ borderRadius: 3 }}>
+        {error && (
+          <Alert severity="error" action={
+            <Button color="inherit" size="small" onClick={() => setRetry(value => value + 1)}>
+              {t('fileUploader.retry')}
+            </Button>
+          }>{error}</Alert>
+        )}
+        {!loading && !error && isUsingDiscoveryFallback && (
+          <Alert severity="info" sx={{ borderRadius: 3, py: 0 }}>
             {t(
               'rankings.fallbackNotice',
               'Một số danh mục chưa có đủ lượt phát trong kỳ. Nội dung được bổ sung bằng số liệu tích lũy của MusicFlow, thống kê công khai từ YouTube hoặc nội dung mới trong thư viện.'
@@ -317,174 +328,214 @@ export default function ClientRankings() {
 
         {loading ? (
           <Stack spacing={3}>
-            <Skeleton variant="rounded" height={240} sx={{ borderRadius: '24px' }} />
-            <Grid container spacing={2}>
-              <Grid size={{ xs: 12, md: 6 }}><Skeleton variant="rounded" height={116} sx={{ borderRadius: '20px' }} /></Grid>
-              <Grid size={{ xs: 12, md: 6 }}><Skeleton variant="rounded" height={116} sx={{ borderRadius: '20px' }} /></Grid>
-            </Grid>
+            <Skeleton variant="rounded" height={240} sx={{ borderRadius: 4 }} />
             <Skeleton variant="rounded" height={320} sx={{ borderRadius: '20px' }} />
           </Stack>
-        ) : (
+        ) : !error && (
           <>
-            {/* #1 Spotlight Hero */}
-            {featuredSong && (
-              <Box
-                sx={{
-                  position: 'relative',
-                  borderRadius: '24px',
-                  overflow: 'hidden',
-                  border: '1px solid',
-                  borderColor: isCurrentSong(featuredSong) ? 'primary.main' : 'rgba(245, 158, 11, 0.35)',
-                  bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#120f1f' : '#f8f8fb'),
-                  boxShadow: '0 14px 36px rgba(245, 158, 11, 0.12)',
-                }}
-              >
-                {featuredSong.imageUrl && (
-                  <Box
-                    sx={{
-                      position: 'absolute',
-                      inset: 0,
-                      backgroundImage: `url(${featuredSong.imageUrl})`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center',
-                      filter: 'blur(38px) brightness(0.55)',
-                      opacity: (theme) => (theme.palette.mode === 'dark' ? 0.35 : 0.18),
-                      transform: 'scale(1.2)',
-                    }}
-                  />
-                )}
-
-                <Stack
-                  direction={{ xs: 'column', sm: 'row' }}
-                  spacing={{ xs: 2.5, md: 4 }}
-                  alignItems="center"
+            <Box sx={{
+              display: 'grid', gap: 2,
+              gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: podiumSongs.length ? 'minmax(0, 1.45fr) minmax(350px, 1fr)' : '1fr' },
+            }}>
+              {featuredSong && (
+                <Box
                   sx={{
                     position: 'relative',
-                    zIndex: 1,
-                    p: { xs: 3, md: 4 },
-                    background: (theme) =>
-                      theme.palette.mode === 'dark'
-                        ? 'linear-gradient(90deg, rgba(16,14,28,0.88) 0%, rgba(16,14,28,0.65) 100%)'
-                        : 'linear-gradient(90deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.75) 100%)',
+                    borderRadius: '24px',
+                    display: 'grid', gridTemplateColumns: 'minmax(0,1fr)',
+                    overflow: 'hidden',
+                    border: '1px solid',
+                    borderColor: isCurrentSong(featuredSong) ? 'primary.main' : 'rgba(245, 158, 11, 0.35)',
+                    bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#120f1f' : '#f8f8fb'),
+                    boxShadow: '0 14px 36px rgba(245, 158, 11, 0.12)',
                   }}
                 >
-                  <Box sx={{ position: 'relative', flexShrink: 0 }}>
-                    <Avatar
-                      src={featuredSong.imageUrl || undefined}
-                      variant="rounded"
-                      sx={{
-                        width: { xs: 132, md: 164 },
-                        height: { xs: 132, md: 164 },
-                        borderRadius: '18px',
-                        boxShadow: '0 14px 30px rgba(0,0,0,0.35)',
-                        border: '2px solid rgba(251, 191, 36, 0.6)',
-                      }}
-                    >
-                      <MusicIcon sx={{ fontSize: 52 }} />
-                    </Avatar>
-                    <Chip
-                      label="#01"
-                      size="small"
+                  {featuredSong.imageUrl && (
+                    <Box
                       sx={{
                         position: 'absolute',
-                        top: -10,
-                        left: -10,
-                        fontWeight: 900,
-                        color: '#111',
-                        background: RANK_MEDALS[1].bg,
-                        boxShadow: '0 4px 12px rgba(245, 158, 11, 0.45)',
+                        inset: 0,
+                        backgroundImage: `url(${featuredSong.imageUrl})`,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        filter: 'blur(38px) brightness(0.55)',
+                        opacity: (theme) => (theme.palette.mode === 'dark' ? 0.35 : 0.18),
+                        transform: 'scale(1.2)',
                       }}
                     />
-                  </Box>
+                  )}
 
-                  <Stack spacing={1.25} sx={{ minWidth: 0, flex: 1, textAlign: { xs: 'center', sm: 'left' } }}>
-                    <Chip
-                      icon={<TrophyIcon style={{ fontSize: 15, color: '#111' }} />}
-                      label={hasPeriodSongData
-                        ? t('rankings.spotlightBadge', 'QUÁN QUÂN #1 XU HƯỚNG')
-                        : t('rankings.featuredBadge', 'NỔI BẬT TRONG MUSICFLOW')}
-                      size="small"
-                      sx={{
-                        alignSelf: { xs: 'center', sm: 'flex-start' },
-                        background: RANK_MEDALS[1].bg,
-                        color: '#111',
-                        fontWeight: 900,
-                        fontSize: 10.5,
-                        letterSpacing: 0.8,
-                      }}
-                    />
-
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      alignItems="center"
-                      justifyContent={{ xs: 'center', sm: 'flex-start' }}
-                      sx={{ minWidth: 0 }}
-                    >
-                      <Typography variant="h4" fontWeight={900} noWrap sx={{ letterSpacing: '-0.03em' }}>
-                        {featuredSong.title}
-                      </Typography>
-                      {Boolean(featuredSong.isPremium) && <PremiumBadge sx={{ flexShrink: 0 }} />}
-                    </Stack>
-
-                    <Stack
-                      direction="row"
-                      spacing={1.25}
-                      alignItems="center"
-                      justifyContent={{ xs: 'center', sm: 'flex-start' }}
-                      flexWrap="wrap"
-                      useFlexGap
-                    >
-                      <Typography variant="body1" color="text.secondary" fontWeight={700}>
-                        {(featuredSong.artists || []).map((artist, idx) => (
-                          <Box
-                            component="span"
-                            key={artist._id || idx}
-                            onClick={() => navigate(getArtistPath(artist))}
-                            sx={{
-                              cursor: 'pointer',
-                              '&:hover': { color: 'primary.main', textDecoration: 'underline' },
-                            }}
-                          >
-                            {artist.name}
-                            {idx < featuredSong.artists.length - 1 ? ', ' : ''}
-                          </Box>
-                        ))}
-                      </Typography>
-                      <Stack direction="row" spacing={0.5} alignItems="center" sx={{ color: 'text.secondary' }}>
-                        <HeadphonesIcon sx={{ fontSize: 16, color: 'primary.main' }} />
-                        <Typography variant="body2" fontWeight={700}>
-                          {songMetric(featuredSong)}
-                        </Typography>
-                      </Stack>
-                      {renderTrendChip(featuredSong)}
-                    </Stack>
-
-                    <Box sx={{ pt: 0.75 }}>
-                      <Button
-                        variant="contained"
-                        startIcon={<PlayIcon />}
-                        onClick={() => handlePlaySong(featuredSong)}
+                  <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={{ xs: 2, md: 3 }}
+                    alignItems="center"
+                    sx={{
+                      position: 'relative',
+                      zIndex: 1,
+                      p: { xs: 2.5, md: 3 },
+                      background: (theme) =>
+                        theme.palette.mode === 'dark'
+                          ? 'linear-gradient(90deg, rgba(16,14,28,0.88) 0%, rgba(16,14,28,0.65) 100%)'
+                          : 'linear-gradient(90deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.75) 100%)',
+                    }}
+                  >
+                    <Box sx={{ position: 'relative', flexShrink: 0 }}>
+                      <Avatar
+                        src={featuredSong.imageUrl || undefined}
+                        variant="rounded"
                         sx={{
-                          minHeight: 44,
-                          px: 3.25,
-                          borderRadius: '99px',
-                          fontWeight: 800,
-                          background: 'linear-gradient(135deg, #6c63ff 0%, #00bcd4 100%)',
+                          width: { xs: 132, md: 164 },
+                          height: { xs: 132, md: 164 },
+                          borderRadius: '18px',
+                          boxShadow: '0 14px 30px rgba(0,0,0,0.35)',
+                          border: '2px solid rgba(251, 191, 36, 0.6)',
                         }}
                       >
-                        {isCurrentSong(featuredSong) && isPlaying
-                          ? t('rankings.playingNow', 'Đang phát')
-                          : t('rankings.listenNow', 'Nghe ngay')}
-                      </Button>
+                        <MusicIcon sx={{ fontSize: 52 }} />
+                      </Avatar>
+                      <Chip
+                        label="#01"
+                        size="small"
+                        sx={{
+                          position: 'absolute',
+                          top: -10,
+                          left: -10,
+                          fontWeight: 900,
+                          color: '#111',
+                          background: RANK_MEDALS[1].bg,
+                          boxShadow: '0 4px 12px rgba(245, 158, 11, 0.45)',
+                        }}
+                      />
                     </Box>
-                  </Stack>
-                </Stack>
-              </Box>
-            )}
 
-            {/* Top Songs Chart: #2 & #3 Podium + #4..N ClientSongItem List */}
-            <Box component="section">
+                    <Stack spacing={1.25} sx={{ minWidth: 0, maxWidth: '100%', flex: 1, textAlign: { xs: 'center', sm: 'left' } }}>
+                      <Chip
+                        icon={<TrophyIcon style={{ fontSize: 15, color: '#111' }} />}
+                        label={hasPeriodSongData
+                          ? t('rankings.spotlightBadge', 'QUÁN QUÂN #1 XU HƯỚNG')
+                          : t('rankings.featuredBadge', 'NỔI BẬT TRONG MUSICFLOW')}
+                        size="small"
+                        sx={{
+                          alignSelf: { xs: 'center', sm: 'flex-start' },
+                          background: RANK_MEDALS[1].bg,
+                          color: '#111',
+                          fontWeight: 900,
+                          fontSize: 10.5,
+                          letterSpacing: 0.8,
+                        }}
+                      />
+
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        alignItems="center"
+                        justifyContent={{ xs: 'center', sm: 'flex-start' }}
+                        sx={{ minWidth: 0 }}
+                      >
+                        <Typography variant="h4" fontWeight={900} sx={{ fontSize: 'clamp(23px,2vw,34px)', overflowWrap: 'anywhere', lineHeight: 1.2, letterSpacing: '-0.03em' }}>
+                          {featuredSong.title}
+                        </Typography>
+                        {Boolean(featuredSong.isPremium) && <PremiumBadge sx={{ flexShrink: 0 }} />}
+                      </Stack>
+
+                      <Stack
+                        direction="row"
+                        spacing={1.25}
+                        alignItems="center"
+                        justifyContent={{ xs: 'center', sm: 'flex-start' }}
+                        flexWrap="wrap"
+                        useFlexGap
+                      >
+                        <Typography variant="body1" color="text.secondary" fontWeight={700}>
+                          {(featuredSong.artists || []).map((artist, idx) => (
+                            <Box
+                              component="span"
+                              key={artist._id || idx}
+                              onClick={() => navigate(getArtistPath(artist))}
+                              sx={{
+                                cursor: 'pointer',
+                                '&:hover': { color: 'primary.main', textDecoration: 'underline' },
+                              }}
+                            >
+                              {artist.name}
+                              {idx < featuredSong.artists.length - 1 ? ', ' : ''}
+                            </Box>
+                          ))}
+                        </Typography>
+                        <Stack direction="row" spacing={0.5} alignItems="center" sx={{ color: 'text.secondary' }}>
+                          <HeadphonesIcon sx={{ fontSize: 16, color: 'primary.main' }} />
+                          <Typography variant="body2" fontWeight={700}>
+                            {songMetric(featuredSong)}
+                          </Typography>
+                        </Stack>
+                        {renderTrendChip(featuredSong)}
+                      </Stack>
+
+                      <Box sx={{ pt: 0.75 }}>
+                        <Button
+                          variant="contained"
+                          startIcon={isCurrentSong(featuredSong) && isPlaying ? <PauseIcon /> : <PlayIcon />}
+                          onClick={() => handlePlaySong(featuredSong)}
+                          sx={{
+                            minHeight: 44,
+                            px: 3.25,
+                            borderRadius: '99px',
+                            fontWeight: 800,
+                            color: '#fff', background: 'linear-gradient(110deg,#6555df,#087eae)',
+                          }}
+                        >
+                          {isCurrentSong(featuredSong) && isPlaying
+                            ? t('player.pause')
+                            : isCurrentSong(featuredSong) ? t('home.resume') : t('rankings.listenNow', 'Nghe ngay')}
+                        </Button>
+                      </Box>
+                    </Stack>
+                  </Stack>
+                </Box>
+              )}
+
+              {podiumSongs.length > 0 && (
+                <Stack spacing={1.5}>
+                  {podiumSongs.map((song, idx) => {
+                    const medal = RANK_MEDALS[idx + 2];
+                    const playing = isCurrentSong(song) && isPlaying;
+                    return (
+                      <Paper key={song._id} component="button" type="button" elevation={0}
+                        onClick={() => handlePlaySong(song)}
+                        sx={{
+                          flex: 1, display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 2 },
+                          p: { xs: 1.25, sm: 2 }, borderRadius: 4, cursor: 'pointer', textAlign: 'left',
+                          border: '1px solid', borderColor: isCurrentSong(song) ? 'primary.main' : 'divider',
+                          transition: 'border-color .2s, background-color .2s',
+                          '&:hover, &:focus-visible': { borderColor: medal.color, bgcolor: 'action.hover' },
+                        }}>
+                        <Typography component="span" fontWeight={800} sx={{ color: theme =>
+                          theme.palette.mode === 'dark' ? medal.color : 'text.secondary' }}>{medal.label}</Typography>
+                        <Avatar src={song.imageUrl} variant="rounded" sx={{ width: 58, height: 58, borderRadius: 2 }}>
+                          <MusicIcon />
+                        </Avatar>
+                        <Stack component="span" minWidth={0} flex={1} gap={0.35}>
+                          <Stack component="span" direction="row" alignItems="center" gap={0.75}>
+                            <Typography component="span" fontWeight={700} noWrap>{song.title}</Typography>
+                            {Boolean(song.isPremium) && <PremiumBadge />}
+                          </Stack>
+                          <Typography component="span" variant="body2" color="text.secondary" noWrap>
+                            {(song.artists || []).map(a => a.name).filter(Boolean).join(', ')}
+                          </Typography>
+                          <Stack component="span" direction="row" gap={1} alignItems="center" flexWrap="wrap">
+                            <Typography component="span" variant="caption" color="text.secondary">{songMetric(song)}</Typography>
+                            {renderTrendChip(song)}
+                          </Stack>
+                        </Stack>
+                        {playing ? <PauseIcon color="primary" /> : <PlayIcon />}
+                      </Paper>
+                    );
+                  })}
+                </Stack>
+              )}
+            </Box>
+
+            {(!songsInView.length || restSongs.length > 0 || !hasPeriodSongData) && <Box component="section">
               <SectionHeading
                 title={hasPeriodSongData
                   ? t('rankings.topSongsTitle', 'Bảng Xếp Hạng Ca Khúc')
@@ -500,97 +551,11 @@ export default function ClientRankings() {
                 </Alert>
               ) : (
                 <Stack spacing={2.5}>
-                  {podiumSongs.length > 0 && (
-                    <Grid container spacing={2}>
-                      {podiumSongs.map((song, idx) => {
-                        const rank = idx + 2;
-                        const medal = RANK_MEDALS[rank];
-                        return (
-                          <Grid size={{ xs: 12, md: 6 }} key={song._id}>
-                            <Paper
-                              elevation={0}
-                              onClick={() => handlePlaySong(song)}
-                              sx={{
-                                p: 2,
-                                borderRadius: '20px',
-                                border: '1px solid',
-                                borderColor: isCurrentSong(song) ? 'primary.main' : 'divider',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 2,
-                                bgcolor: (theme) =>
-                                  theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'background.paper',
-                                transition: 'all 0.25s ease',
-                                '&:hover': {
-                                  borderColor: medal.color,
-                                  transform: 'translateY(-2px)',
-                                  boxShadow: `0 10px 26px ${medal.glow}`,
-                                },
-                              }}
-                            >
-                              <Box
-                                sx={{
-                                  width: 42,
-                                  height: 42,
-                                  borderRadius: '12px',
-                                  background: medal.bg,
-                                  color: '#111',
-                                  fontWeight: 900,
-                                  fontSize: 15,
-                                  display: 'grid',
-                                  placeItems: 'center',
-                                  flexShrink: 0,
-                                }}
-                              >
-                                {medal.label}
-                              </Box>
-
-                              <Avatar
-                                src={song.imageUrl || undefined}
-                                variant="rounded"
-                                sx={{ width: 60, height: 60, borderRadius: '12px', flexShrink: 0 }}
-                              >
-                                <MusicIcon />
-                              </Avatar>
-
-                              <Box sx={{ minWidth: 0, flex: 1 }}>
-                                <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
-                                  <Typography variant="subtitle1" fontWeight={800} noWrap>
-                                    {song.title}
-                                  </Typography>
-                                  {Boolean(song.isPremium) && <PremiumBadge sx={{ flexShrink: 0 }} />}
-                                </Stack>
-                                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontWeight: 600 }}>
-                                  {(song.artists || []).map((a) => a.name).filter(Boolean).join(', ') || 'Nghệ sĩ ẩn danh'}
-                                </Typography>
-                                <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }}>
-                                  <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                                    {songMetric(song)}
-                                  </Typography>
-                                  {isCurrentSong(song) && (
-                                    <Chip
-                                      label={isPlaying ? t('rankings.playingNow', 'Đang phát') : t('rankings.pausedNow', 'Đang chọn')}
-                                      size="small"
-                                      color="primary"
-                                      sx={{ fontWeight: 700, height: 22 }}
-                                    />
-                                  )}
-                                  {renderTrendChip(song)}
-                                </Stack>
-                              </Box>
-                            </Paper>
-                          </Grid>
-                        );
-                      })}
-                    </Grid>
-                  )}
-
                   {restSongs.length > 0 && (
                     <Paper
                       elevation={0}
                       sx={{
-                        p: { xs: 1.5, md: 2.5 },
+                        p: { xs: 0.5, md: 1.5 },
                         borderRadius: '20px',
                         border: '1px solid',
                         borderColor: 'divider',
@@ -606,8 +571,10 @@ export default function ClientRankings() {
                             isCurrent={currentSong?._id === song._id}
                             isPlaying={isPlaying && currentSong?._id === song._id}
                             onPlay={() => handlePlaySong(song)}
+                            actions={<Box sx={{ display: { xs: 'none', lg: 'flex' }, mr: 1 }}>{renderTrendChip(song)}</Box>}
+                            chartMetric={songMetric(song)}
                             showDuration={true}
-                            sx={{ borderRadius: 1.5 }}
+                            sx={{ borderRadius: 1.5, gap: { xs: 0.75, sm: 2 }, px: { xs: 0.5, sm: 1.5 } }}
                           />
                         ))}
                       </Stack>
@@ -628,7 +595,7 @@ export default function ClientRankings() {
                   )}
                 </Stack>
               )}
-            </Box>
+            </Box>}
 
             {/* Trending Artists */}
             <Box component="section">

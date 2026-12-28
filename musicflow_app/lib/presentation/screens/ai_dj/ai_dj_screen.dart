@@ -8,7 +8,7 @@ import '../../../core/audio/assistant_player_control.dart';
 import '../../../core/services/language_service.dart';
 import '../../../data/models/song_model.dart';
 import '../../../data/services/auth_service.dart';
-import '../../../data/services/assistant_api_service.dart' show AssistantApiService;
+import '../../../data/services/assistant_api_service.dart' show AssistantApiService, AssistantTurn;
 import '../../widgets/music_flow_backdrop.dart';
 import '../../widgets/song_options_menu.dart';
 import '../../widgets/voice_ai_dj_sheet.dart';
@@ -340,6 +340,8 @@ class _AiDjScreenState extends State<AiDjScreen> {
     } catch (_) {}
   }
 
+  final _turn = AssistantTurn();
+
   Future<void> _fetchAiPlaylist(String text) async {
     final prompt = text.trim();
     if (prompt.isEmpty || _isLoading) return;
@@ -368,6 +370,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
         headers: headers,
         body: json.encode({
           'prompt': prompt,
+          'requestId': _turn.begin(prompt, _activeConversationId),
           'scope': 'mood',
           if (_activeConversationId != null)
             'conversationId': _activeConversationId,
@@ -377,6 +380,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
       final data = json.decode(response.body);
 
       if (response.statusCode == 200 && data['success'] == true) {
+        _turn.reset();
         final responseData = data['data'] as Map? ?? {};
         final newMessages = (responseData['messages'] as List? ?? [])
             .whereType<Map>()
@@ -662,6 +666,7 @@ class _AiDjScreenState extends State<AiDjScreen> {
   }
 
   void _startNewConversation() {
+    _turn.reset();
     setState(() {
       _activeConversationId = null;
       _messages = [];

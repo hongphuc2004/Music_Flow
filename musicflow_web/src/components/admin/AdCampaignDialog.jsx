@@ -47,10 +47,9 @@ function AdCampaignDialog({
   uploadingAudio,
   imageInputRef,
   audioInputRef,
-  tiersConfig,
+  audienceLabel,
   onImageFileChange,
   onAudioFileChange,
-  onTierToggle,
   onClose,
   onSubmit,
 }) {
@@ -102,7 +101,7 @@ function AdCampaignDialog({
                 {isEdit ? 'Chỉnh sửa chiến dịch quảng cáo' : 'Tạo chiến dịch quảng cáo mới'}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Cấu hình nội dung, đối tượng gói cước và xem trước trực tiếp
+                Cấu hình nội dung và xem trước quảng cáo cho người nghe miễn phí
               </Typography>
             </Box>
           </Stack>
@@ -373,25 +372,7 @@ function AdCampaignDialog({
                     <Typography variant="caption" fontWeight={800} color="text.secondary" sx={{ mb: 0.75, display: 'block' }}>
                       ÁP DỤNG CHO GÓI TÀI KHOẢN
                     </Typography>
-                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                      {tiersConfig.map((tier) => {
-                        const checked = formData.applicableTiers.includes(tier.value);
-                        return (
-                          <Chip
-                            key={tier.value}
-                            label={tier.label}
-                            onClick={() => onTierToggle(tier.value)}
-                            sx={{
-                              fontWeight: 700,
-                              border: '1px solid',
-                              borderColor: checked ? tier.color : 'divider',
-                              bgcolor: checked ? alpha(tier.color, 0.16) : 'transparent',
-                              color: checked ? tier.color : 'text.secondary',
-                            }}
-                          />
-                        );
-                      })}
-                    </Stack>
+                    <Chip label={audienceLabel} size="small" variant="outlined" />
                   </Box>
 
                   <FormControlLabel
@@ -578,9 +559,7 @@ function AdCampaignDialog({
                     <Stack direction="row" justifyContent="space-between">
                       <Typography variant="caption" color="text.secondary">Nhóm người dùng thấy</Typography>
                       <Typography variant="caption" fontWeight={800}>
-                        {formData.applicableTiers.length > 0
-                          ? formData.applicableTiers.map((v) => v.toUpperCase()).join(', ')
-                          : 'Chưa chọn gói'}
+                        {audienceLabel}
                       </Typography>
                     </Stack>
                   </Stack>

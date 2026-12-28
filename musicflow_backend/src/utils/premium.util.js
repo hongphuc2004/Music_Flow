@@ -11,9 +11,9 @@ function hasPremiumAccess(user) {
 }
 
 /**
- * Phân giải mã gói cước của người dùng ("basic" | "go" | "plus" | "premium").
+ * Phân giải mã gói cước của người dùng.
  * @param {object} user - Bản ghi User từ DB (có thể đã populate premiumPlan)
- * @returns {"basic" | "go" | "plus" | "premium"}
+ * @returns {"basic" | "plus" | "premium"}
  */
 function getUserTier(user) {
   if (!user || !hasPremiumAccess(user)) {

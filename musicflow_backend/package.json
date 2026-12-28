@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test src/services/moodPlaylist.test.js src/services/aiOperationsRegression.js src/services/externalMusicSearch.test-runner.js src/controllers/assistantApi.integration.test.js src/controllers/admin-premium-grant-regression.js src/services/aiQuotaArtistRegression.js src/controllers/mv-play-regression.js src/services/discovery-fallback-regression.js",
+    "test": "node --test tests/aiBenchmark.test.js tests/textQuota.test.js tests/textPool.test.js tests/geminiFallback.test.js tests/moodPlaylist.test.js tests/aiOperations.test.js tests/listenerDomain.test.js tests/externalMusicSearch.test.js tests/assistantApi.integration.test.js tests/admin-premium-grant.test.js tests/aiQuotaArtist.test.js tests/mv-play.test.js tests/discovery-fallback.test.js",
+    "benchmark:router": "node benchmarks/ai-router.js",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "migrate:song-source:dry": "node src/scripts/fix-song-source-by-role.js --env=dev",
@@ -17,7 +18,6 @@
   "license": "ISC",
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
-    "@mistralai/mistralai": "^2.6.4",
     "axios": "^1.13.6",
     "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
@@ -37,6 +37,7 @@
     "winston": "^3.19.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.11"
+    "nodemon": "^3.1.11",
+    "sift": "^17.1.3"
   }
 }

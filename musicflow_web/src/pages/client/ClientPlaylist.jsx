@@ -1,32 +1,11 @@
+import RecordTracks from '../../components/Layout/client/RecordTracks';
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import {
-  Alert,
-  Avatar,
-  Box,
-  Button,
-  CircularProgress,
-  Paper,
-  Stack,
-  Typography,
-  Chip,
-  IconButton,
-  Tooltip,
-} from '@mui/material';
-import {
-  ArrowBackRounded as ArrowBackIcon,
-  PlayArrowRounded as PlayIcon,
-  MusicNoteRounded as MusicIcon,
-  FeaturedPlayListRounded as PlaylistCategoryIcon,
-  HeadphonesRounded as PlayCountIcon,
-  PersonAddRounded as FollowIcon,
-  PersonRemoveRounded as UnfollowIcon,
-  CheckRounded as CheckIcon,
-} from '@mui/icons-material';
+import { Alert, Avatar, Box, Button, Stack, Typography } from '@mui/material';
+import { PersonAddRounded as FollowIcon, PersonRemoveRounded as UnfollowIcon } from '@mui/icons-material';
+import useClientSession from '../../hooks/useClientSession';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import ClientSongItem from '../../components/Layout/client/ClientSongItem';
 import { clientPlaylistsApi, clientArtistApi, clientSongsApi } from '../../services/client.service';
-import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
 import useAppToast from '../../components/common/js/useAppToast';
 import { getArtistPath, toZingArtistSlug } from '../../utils/shareUtil';
 import { useLanguage } from '../../context/LanguageContext';
@@ -43,8 +22,6 @@ function ClientPlaylist() {
   const navigate = useNavigate();
   const location = useLocation();
   const { playlistId } = useParams();
-  const { playSong } = useClientPlayerActions();
-  const { currentSong, isPlaying } = useClientPlayer();
   const { showToast } = useAppToast();
 
   const [playlist, setPlaylist] = useState(null);
@@ -270,14 +247,9 @@ function ClientPlaylist() {
     }
   };
 
-  const totalPlays = useMemo(() => {
-    return songs.reduce((sum, s) => sum + (s.playCount || 0), 0);
-  }, [songs]);
-
-  const playAll = () => {
-    if (!songs.length) return;
-    playSong(songs[0], { queue: songs });
-  };
+  const { userId } = useClientSession();
+  const owner = playlist?.userId || playlist?.createdBy;
+  const canEdit = !playlist?.isArtistCollection && userId && String(owner?._id || owner) === userId;
 
   const handleRemoveSongFromPlaylist = async (songToRemove) => {
     const sId = songToRemove?._id || songToRemove?.id;
@@ -302,343 +274,17 @@ function ClientPlaylist() {
   };
 
   return (
-    <ClientLayout title={playlist?.name ? `${playlist.name} - MusicFlow` : t('playlist.title', 'Chi tiết Tuyển tập')}>
+    <ClientLayout title={playlist?.name || t('playlist.title', 'Chi tiết Tuyển tập')}>
       {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>{error}</Alert>}
 
       <Stack spacing={4}>
-        {/* Navigation Actions */}
-        <Box>
-          <Button
-            startIcon={<ArrowBackIcon />}
-            onClick={() => navigate(-1)}
-            sx={{
-              color: 'text.primary',
-              bgcolor: 'background.paper',
-              border: '1px solid',
-              borderColor: 'divider',
-              borderRadius: 2,
-              px: 2.5,
-              py: 0.75,
-              fontWeight: 700,
-              boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-              '&:hover': {
-                bgcolor: 'action.hover',
-                transform: 'translateX(-3px)',
-              },
-              transition: 'all 0.2s ease',
-            }}
-          >
-            {t('playlist.back', 'Quay lại')}
-          </Button>
-        </Box>
-
-        {/* Dynamic Premium Header Banner */}
-        <Box
-          sx={{
-            position: 'relative',
-            borderRadius: 2.5,
-            overflow: 'hidden',
-            border: '1px solid',
-            borderColor: 'divider',
-            bgcolor: (theme) => theme.palette.mode === 'dark' ? '#120f1f' : '#f8f8fb',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.02)',
-          }}
-        >
-          {/* Blurred Background Cover */}
-          {playlist?.coverImage && (
-            <Box
-              sx={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                backgroundImage: `url(${playlist.coverImage})`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                filter: 'blur(35px) brightness(0.6)',
-                opacity: (theme) => (theme.palette.mode === 'dark' ? 0.3 : 0.16),
-                zIndex: 0,
-                transform: 'scale(1.2)',
-              }}
-            />
-          )}
-
-          {/* Banner Contents */}
-          <Box
-            sx={{
-              position: 'relative',
-              zIndex: 1,
-              p: { xs: 3, sm: 4, md: 4.5 },
-              background: (theme) =>
-                theme.palette.mode === 'dark'
-                  ? 'linear-gradient(180deg, rgba(18,15,31,0.6) 0%, rgba(18,15,31,0.95) 100%)'
-                  : 'linear-gradient(180deg, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0.98) 100%)',
-            }}
-          >
-            <Stack
-              direction={{ xs: 'column', md: 'row' }}
-              spacing={{ xs: 3, md: 4 }}
-              alignItems="center"
-              justifyContent="space-between"
-            >
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                spacing={3}
-                alignItems="center"
-                sx={{ textAlign: { xs: 'center', sm: 'left' }, minWidth: 0, width: '100%' }}
-              >
-                {/* Square Album / Playlist Cover */}
-                {playlist?.isBestOf ? (
-                  <Box
-                    sx={{
-                      width: { xs: 120, sm: 140, md: 155 },
-                      height: { xs: 120, sm: 140, md: 155 },
-                      borderRadius: 2,
-                      border: '3px solid',
-                      borderColor: 'background.paper',
-                      boxShadow: '0 8px 24px rgba(108,99,255,0.25)',
-                      flexShrink: 0,
-                      overflow: 'hidden',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      p: 1.25,
-                      background: (theme) =>
-                        theme.palette.mode === 'dark'
-                          ? 'linear-gradient(180deg, #1c1538 0%, #110d24 100%)'
-                          : 'linear-gradient(180deg, #f1f0f7 0%, #e5e3f1 100%)',
-                    }}
-                  >
-                    <Box sx={{ textAlign: 'center', width: '100%' }}>
-                      <Typography
-                        sx={{
-                          fontSize: 9,
-                          fontWeight: 800,
-                          letterSpacing: '1.2px',
-                          color: (theme) =>
-                            theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.75)' : '#475569',
-                          textTransform: 'uppercase',
-                        }}
-                      >
-                        {t('playlist.bestOfLabel', 'HAY NHẤT CỦA')}
-                      </Typography>
-                      <Typography
-                        noWrap
-                        sx={{
-                          fontSize: 13,
-                          fontWeight: 900,
-                          color: (theme) =>
-                            theme.palette.mode === 'dark' ? '#ff4b72' : '#dc2626',
-                          letterSpacing: '-0.3px',
-                        }}
-                      >
-                        {playlist?.artist?.name || t('playlist.artistFallback', 'Nghệ Sĩ')}
-                      </Typography>
-                    </Box>
-                    <Box
-                      sx={{
-                        width: '100%',
-                        flex: 1,
-                        mt: 0.75,
-                        borderRadius: 1.5,
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <Box
-                        component="img"
-                        src={playlist?.artist?.avatar || playlist?.coverImage}
-                        alt={playlist?.name}
-                        sx={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'cover',
-                          objectPosition: 'center 20%',
-                          display: 'block',
-                        }}
-                      />
-                    </Box>
-                  </Box>
-                ) : (
-                  <Avatar
-                    src={playlist?.coverImage || ''}
-                    variant="rounded"
-                    sx={{
-                      width: { xs: 120, sm: 140, md: 155 },
-                      height: { xs: 120, sm: 140, md: 155 },
-                      bgcolor: 'primary.main',
-                      fontSize: { xs: 44, md: 54 },
-                      fontWeight: 900,
-                      borderRadius: 2,
-                      boxShadow: '0 8px 24px rgba(108,99,255,0.25)',
-                      border: '3px solid',
-                      borderColor: 'background.paper',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {(playlist?.name || 'P').charAt(0)}
-                  </Avatar>
-                )}
-
-                <Box sx={{ minWidth: 0 }}>
-                  <Chip
-                    icon={<PlaylistCategoryIcon style={{ fontSize: 13, color: '#fff' }} />}
-                    label={playlist?.isArtistCollection ? t('playlist.collectionBadge', 'TUYỂN TẬP') : 'PLAYLIST'}
-                    size="small"
-                    sx={{
-                      bgcolor: '#6c63ff',
-                      color: '#fff',
-                      fontWeight: 800,
-                      fontSize: 10.5,
-                      letterSpacing: 1.2,
-                      px: 0.5,
-                      mb: 1.5,
-                    }}
-                  />
-                  <Typography
-                    variant="h1"
-                    fontWeight={900}
-                    noWrap
-                    sx={{
-                      fontSize: { xs: 24, sm: 32, md: 36 },
-                      letterSpacing: '-0.5px',
-                      lineHeight: 1.2,
-                      mb: 1,
-                    }}
-                  >
-                    {playlist?.name || t('playlist.defaultName', 'Tuyển tập')}
-                  </Typography>
-
-                  {playlist?.description && (
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{
-                        fontWeight: 500,
-                        mb: 1.5,
-                        maxWidth: 650,
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden',
-                        lineHeight: 1.6,
-                      }}
-                    >
-                      {playlist.description}
-                    </Typography>
-                  )}
-
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{
-                      fontWeight: 600,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: { xs: 'center', sm: 'flex-start' },
-                      gap: 1,
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <span style={{ color: 'var(--mui-palette-text-primary, inherit)' }}>
-                      {t('playlist.songsCount', { count: songs.length, defaultValue: `${songs.length} bài hát` })}
-                    </span>
-                    <span>•</span>
-                    <span>{t('playlist.createdBy', { name: playlist?.createdBy?.name || t('playlist.curatedByDefault', 'MusicFlow Tuyển Tập'), defaultValue: `Tạo bởi ${playlist?.createdBy?.name || 'MusicFlow Tuyển Tập'}` })}</span>
-                    {totalPlays > 0 && (
-                      <>
-                        <span>•</span>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <PlayCountIcon sx={{ fontSize: 15, color: 'primary.main' }} />
-                          {t('playlist.playsCount', { count: formatNumber(totalPlays), defaultValue: `${formatNumber(totalPlays)} lượt phát` })}
-                        </span>
-                      </>
-                    )}
-                  </Typography>
-                </Box>
-              </Stack>
-
-              <Box sx={{ flexShrink: 0 }}>
-                <Button
-                  variant="contained"
-                  disabled={!songs.length}
-                  onClick={playAll}
-                  startIcon={<PlayIcon sx={{ fontSize: 24 }} />}
-                  sx={{
-                    background: 'linear-gradient(135deg, #6c63ff 0%, #00bcd4 100%)',
-                    color: '#fff',
-                    px: { xs: 3, sm: 4 },
-                    py: 1.25,
-                    borderRadius: '9999px',
-                    fontSize: 14.5,
-                    fontWeight: 800,
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.5,
-                    boxShadow: '0 6px 20px rgba(108, 99, 255, 0.35)',
-                    transition: 'all 0.2s ease',
-                    '&:hover': {
-                      background: 'linear-gradient(135deg, #594fe6 0%, #00acc1 100%)',
-                      transform: 'translateY(-2px)',
-                      boxShadow: '0 10px 24px rgba(108, 99, 255, 0.45)',
-                    },
-                  }}
-                >
-                  {t('playlist.playAll', 'Phát Tất Cả')}
-                </Button>
-              </Box>
-            </Stack>
-          </Box>
-        </Box>
-
-        {/* Songs List */}
-        <Paper
-          elevation={0}
-          sx={{
-            p: { xs: 2.5, md: 3.5 },
-            borderRadius: 2,
-            border: '1px solid',
-            borderColor: 'divider',
-            bgcolor: 'background.paper',
-          }}
-        >
-          <Typography variant="h5" sx={{ fontWeight: 800, mb: 2.5, letterSpacing: '-0.3px', fontSize: { xs: 18, sm: 20 } }}>
-            {t('playlist.tracklistTitle', 'Danh sách bài hát')}
-          </Typography>
-
-          {loading ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 8 }}>
-              <CircularProgress size={36} sx={{ color: 'primary.main' }} />
-            </Box>
-          ) : (
-            <Stack spacing={1}>
-              {songs.map((song, index) => (
-                <ClientSongItem
-                  key={song._id || song.id}
-                  song={song}
-                  index={index + 1}
-                  isCurrent={currentSong?._id === (song._id || song.id)}
-                  isPlaying={isPlaying && currentSong?._id === (song._id || song.id)}
-                  onPlay={() => playSong(song, { queue: songs })}
-                  showDuration={true}
-                  onRemoveFromPlaylist={!playlist?.isArtistCollection ? () => handleRemoveSongFromPlaylist(song) : undefined}
-                  sx={{ borderRadius: 1.5 }}
-                />
-              ))}
-
-              {!songs.length && (
-                <Typography color="text.secondary" sx={{ py: 6, textAlign: 'center', fontWeight: 600 }}>
-                  {t('playlist.empty', 'Tuyển tập này chưa có bài hát nào.')}
-                </Typography>
-              )}
-            </Stack>
-          )}
-        </Paper>
-
-        {/* ========================================================================= */}
-        {/* NGHỆ SĨ THAM GIA: Exactly matching ZingMP3 Template Screenshot           */}
-        {/* ========================================================================= */}
-        {participatingArtists.length > 0 && (
+        {!error && <RecordTracks key={playlistId} songs={songs} loading={loading}
+          kind={playlist?.isArtistCollection ? t('playlist.collectionBadge') : 'Playlist'}
+          title={playlist?.name || t('playlist.defaultName')} description={playlist?.description}
+          cover={(playlist?.isBestOf && playlist?.artist?.avatar) || playlist?.coverImage || songs[0]?.imageUrl}
+          byline={playlist?.artist?.name || owner?.name || t('playlist.curatedByDefault')}
+          empty={t('playlist.empty')} onRemove={canEdit ? handleRemoveSongFromPlaylist : undefined} />}
+        {!loading && !error && participatingArtists.length > 0 && (
           <Box sx={{ width: '100%', pt: 2 }}>
             <Typography
               variant="h5"

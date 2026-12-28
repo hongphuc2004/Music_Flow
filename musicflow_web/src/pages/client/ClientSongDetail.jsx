@@ -28,7 +28,7 @@ import {
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
 import { clientSongsApi, clientFavoritesApi } from '../../services/client.service';
-import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
+import { useClientPlayer, useClientPlayerActions } from '../../features/player/ClientPlayerProvider';
 import ShareSongModal from '../../components/common/ui/client/ShareSongModal';
 import HeartFavoriteButton from '../../components/common/ui/client/HeartFavoriteButton';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';

@@ -32,7 +32,7 @@ import {
 import ClientLayout from '../../components/Layout/client/ClientLayout';
 import { clientUserApi, clientSongsApi, clientPlansApi, clientSubscriptionApi } from '../../services/client.service';
 import useAppToast from '../../components/common/js/useAppToast';
-import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
+import { useClientPlayer, useClientPlayerActions } from '../../features/player/ClientPlayerProvider';
 import { notifyClientSessionChanged } from '../../hooks/useClientSession';
 import { useNavigate } from 'react-router-dom';
 import ChangePasswordCard from '../../components/auth/ChangePasswordCard';

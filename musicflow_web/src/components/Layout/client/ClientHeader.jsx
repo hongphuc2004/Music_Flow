@@ -48,7 +48,7 @@ import useAppToast from '../../../components/common/js/useAppToast';
 import { ColorModeContext } from '../../../context/ColorModeContext';
 import useClientSession from '../../../hooks/useClientSession';
 import { logout } from '../../../services/api';
-import { useClientPlayer, useClientPlayerActions } from './ClientPlayerProvider';
+import { useClientPlayer, useClientPlayerActions } from '../../../features/player/ClientPlayerProvider';
 import ClientSongMoreMenu from './ClientSongMoreMenu';
 import { clientSongsApi, clientNotificationsApi } from '../../../services/client.service';
 import { getOptimizedImageUrl } from '../../../utils/imageUtil';
@@ -466,10 +466,11 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
 
   useEffect(() => {
     const handleKeyDown = (e) => {
+      if (e.key === 'Escape') { setShowResults(false); searchInputRef.current?.blur(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        searchInputRef.current?.focus();
         setShowResults(true);
+        requestAnimationFrame(() => searchInputRef.current?.focus());
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -490,8 +491,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
           md: `${desktopSidebarOpen ? drawerWidth : collapsedDrawerWidth}px`,
         },
         color: 'text.primary',
-        background: (theme) => theme.palette.mode === 'dark' ? 'rgba(8, 12, 22, 0.72)' : 'rgba(255, 255, 255, 0.8)',
-        backdropFilter: 'blur(36px) saturate(200%)',
+        bgcolor: 'background.default',
         borderBottom: '1px solid',
         borderColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
         transition: (theme) => theme.transitions.create(['width', 'margin-left'], {
@@ -499,26 +499,28 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
         }),
       }}
     >
-      <Toolbar sx={{ minHeight: { xs: 64, md: 70 } }}>
+      <Toolbar sx={{ minHeight: { xs: 64, md: 72 }, gap: { xs: 0, sm: 1.5 }, px: { xs: 1, md: 3.5 } }}>
         <IconButton
+          aria-label={t('nav.openSidebar')}
           onClick={onToggleSidebar}
           color="inherit"
           sx={{ mr: 1.25, display: { xs: 'inline-flex', md: 'none' } }}
         >
           <MenuIcon />
         </IconButton>
-        <Typography variant="h6" noWrap component="div" sx={{ fontWeight: 850, fontSize: { xs: '1.05rem', md: '1.25rem' }, letterSpacing: '-0.02em' }}>
+        <Typography variant="h6" noWrap component="div" sx={{ fontWeight: 600, fontSize: 17, display: { xs: 'none', lg: 'block' }, minWidth: 0, maxWidth: '20%' }}>
           {title}
         </Typography>
-        <Box sx={{ flexGrow: 1, px: { xs: 1, md: 3 }, display: 'flex', justifyContent: 'center', position: 'relative' }}>
+        <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', justifyContent: { xs: 'flex-start', lg: 'center' } }}>
           <ClickAwayListener onClickAway={() => setShowResults(false)}>
-            <Box sx={{ width: '100%', maxWidth: 480, position: 'relative' }}>
+            <Box sx={{ width: '100%', maxWidth: 520, position: { xs: showResults ? 'absolute' : 'relative', sm: 'relative' }, top: { xs: showResults ? 7 : 'auto', sm: 'auto' }, left: 0, px: { xs: showResults ? 1 : 0, sm: 0 }, bgcolor: 'background.default', zIndex: 2 }}>
+              {!showResults && <IconButton aria-label={t('listener.search')} sx={{ display: { xs: 'inline-flex', sm: 'none' } }} onClick={() => { setShowResults(true); requestAnimationFrame(() => searchInputRef.current?.focus()); }}><SearchIcon /></IconButton>}
               <Box
                 sx={{
                   width: '100%',
-                  display: { xs: 'none', sm: 'flex' },
+                  display: { xs: showResults ? 'flex' : 'none', sm: 'flex' },
                   alignItems: 'center',
-                  borderRadius: '9999px',
+                  borderRadius: '14px',
                   px: 2,
                   py: 0.85,
                   backgroundColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.04)',
@@ -535,6 +537,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                 <SearchIcon sx={{ color: '#8c85ff', mr: 1, fontSize: 20 }} />
                 <InputBase
                   inputRef={searchInputRef}
+                  inputProps={{ 'aria-label': t('listener.search') }}
                   placeholder={isVoiceListening ? t('header.listening', 'Đang lắng nghe bạn nói...') : t('header.searchPlaceholder', 'Tìm kiếm bài hát, nghệ sĩ, lời bài hát...')}
                   value={searchValue}
                   onChange={(event) => setSearchValue(event.target.value)}
@@ -545,8 +548,10 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                       submitSearch();
                     }
                   }}
-                  sx={{ width: '100%', fontSize: 13.5, fontWeight: 500 }}
+                  sx={{ flex: 1, minWidth: 0, fontSize: { xs: 16, sm: 13 }, fontWeight: 400 }}
                 />
+                {!searchValue && !showResults && <Box component="kbd" sx={{ display: { xs: 'none', lg: 'block' }, whiteSpace: 'nowrap', px: 0.75, py: 0.3, borderRadius: 1.5, mr: 1, color: 'text.secondary', border: '1px solid', borderColor: 'divider', fontSize: 11 }}>Ctrl K</Box>}
+                {showResults && <IconButton size="small" sx={{ display: { sm: 'none' } }} aria-label={t('listener.closeSearch')} onClick={() => setShowResults(false)}><CloseIcon /></IconButton>}
                 {searchValue && (
                   <IconButton
                     size="small"
@@ -596,7 +601,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                     zIndex: 1400,
                     borderRadius: '16px',
                     overflow: 'hidden',
-                    maxHeight: 520,
+                    maxHeight: 'min(520px, calc(100dvh - 92px))',
                     overflowY: 'auto',
                     border: '1px solid',
                     borderColor: 'divider',
@@ -1060,7 +1065,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
             </Box>
           </ClickAwayListener>
         </Box>
-        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mr: 1.5 }}>
+        <Stack direction="row" spacing={{ xs: 0.5, md: 1 }} alignItems="center" sx={{ display: { xs: showResults ? "none" : "flex", sm: "flex" }, "& > .MuiIconButton-root": { boxShadow: "none", border: 0, bgcolor: "transparent" } }}>
           {/* Nút Lựa Chọn Ngôn Ngữ */}
           <LanguageSelectButton />
 
@@ -1167,7 +1172,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
               </Typography>
             </Box>
           )}
-          <IconButton onClick={handleMenu} color="inherit" sx={{ p: 0.5 }}>
+          <IconButton aria-label={t('nav.profile')} onClick={handleMenu} color="inherit" sx={{ p: 0.5 }}>
             <Avatar src={isLoggedIn && userAvatar ? userAvatar : undefined} sx={{ bgcolor: '#6c63ff', color: '#fff', width: 36, height: 36, fontWeight: 700, boxShadow: '0 2px 8px rgba(108, 99, 255, 0.3)' }}>
               {isLoggedIn ? userInitial : <PersonIcon />}
             </Avatar>

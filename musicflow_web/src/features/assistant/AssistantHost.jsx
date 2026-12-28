@@ -38,9 +38,9 @@ import {
   VolumeUpRounded as VolumeUpIcon,
   VolumeOffRounded as VolumeOffIcon,
 } from '@mui/icons-material';
-import useAssistantTTS from '../../hooks/useAssistantTTS';
+import useAssistantTTS from './useAssistantTTS';
 import { useAssistant } from './AssistantProvider';
-import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
+import { useClientPlayer, useClientPlayerActions } from '../player/ClientPlayerProvider';
 import useVoiceRecognition from '../../hooks/useVoiceRecognition';
 import { PaperPlaneSendButton } from './PaperPlaneSendButton';
 import useChatScroll from './useChatScroll';

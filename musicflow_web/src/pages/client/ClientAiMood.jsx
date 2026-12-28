@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { forwardRef, memo, useEffect, useImperativeHandle, useRef, useState, useCallback } from 'react';
 import {
   Alert,
@@ -37,10 +38,10 @@ import useChatScroll from '../../features/assistant/useChatScroll';
 import AssistantPlaylistCard from '../../features/assistant/AssistantPlaylistCard';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
 import { useAssistant } from '../../features/assistant/AssistantProvider';
-import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
+import { useClientPlayer, useClientPlayerActions } from '../../features/player/ClientPlayerProvider';
 import useClientSession from '../../hooks/useClientSession';
 import useVoiceRecognition from '../../hooks/useVoiceRecognition';
-import useAssistantTTS from '../../hooks/useAssistantTTS';
+import useAssistantTTS from '../../features/assistant/useAssistantTTS';
 import FormattedBotContent from '../../features/assistant/FormattedBotContent';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -401,7 +402,8 @@ const AiMoodInputDock = memo(forwardRef(function AiMoodInputDock(
   { isLoading, isVoiceListening, onSend, onToggleVoice, onStopVoice, isVoicePromptRef, t },
   ref
 ) {
-  const [prompt, setPrompt] = useState('');
+  const { state } = useLocation();
+  const [prompt, setPrompt] = useState(() => typeof state?.moodPrompt === 'string' ? state.moodPrompt : '');
   const localInputRef = useRef(null);
 
   useImperativeHandle(ref, () => ({

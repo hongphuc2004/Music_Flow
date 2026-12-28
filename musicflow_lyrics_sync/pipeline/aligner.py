@@ -710,7 +710,8 @@ def _extract_emissions_onnx_chunked(
     audio_waveform: np.ndarray,
     sr: int = 16000,
     window_sec: float = 24.0,
-    overlap_sec: float = 2.0
+    overlap_sec: float = 2.0,
+    progress_callback=None,
 ) -> np.ndarray:
     """
     Extracts acoustic emissions via ONNX Runtime using 14s chunk + 2s overlap.
@@ -761,6 +762,8 @@ def _extract_emissions_onnx_chunked(
 
         valid_emissions = chunk_emissions_np[left_frames:end_frame_idx]
         emissions_list.append(valid_emissions)
+        if progress_callback is not None:
+            progress_callback(chunk_idx, total_chunks)
         del chunk_emissions_np
         gc.collect()
         try:
@@ -883,7 +886,8 @@ def _align_single_chunk(
 
 def align_lyrics_onnx_int8(
     vocals_wav_path: str,
-    plain_lyrics: str
+    plain_lyrics: str,
+    progress_callback=None,
 ) -> Tuple[List[Dict[str, Any]], float]:
     """
     High-Performance, Memory-Minimal Standalone ONNX INT8 Forced Alignment.
@@ -915,7 +919,8 @@ def align_lyrics_onnx_int8(
         audio_waveform=data,
         sr=16000,
         window_sec=14.0,
-        overlap_sec=2.0
+        overlap_sec=2.0,
+        progress_callback=progress_callback,
     )
 
     # 2. Apply Silence-Prior Gating (Intro Lock & Interlude Solo Enforcement)
@@ -1373,7 +1378,8 @@ def align_lyrics(
     vocals_wav_path: str,
     plain_lyrics: str,
     model_name: str = "nguyenvulebinh/wav2vec2-base-vietnamese-250h",
-    device: str = "cpu"
+    device: str = "cpu",
+    progress_callback=None,
 ) -> Tuple[List[Dict[str, Any]], float]:
     """
     Main entry point for Neural CTC Forced Alignment.
@@ -1383,7 +1389,7 @@ def align_lyrics(
     onnx_model_path = os.path.join(base_dir, "models", "wav2vec2_onnx_int8", "model_quantized.onnx")
     if os.path.exists(onnx_model_path):
         logger.info("[AlignLyrics] Executing via Primary ONNX INT8 Standalone Engine...")
-        return align_lyrics_onnx_int8(vocals_wav_path, plain_lyrics)
+        return align_lyrics_onnx_int8(vocals_wav_path, plain_lyrics, progress_callback=progress_callback)
 
     # Fallback to PyTorch FP32 ONLY on CUDA environment (never on 512MB RAM CPU)
     if device == "cuda":

@@ -106,7 +106,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     }
   }
 
+  final _turn = AssistantTurn();
+
   void _startNewConversation() {
+    _turn.reset();
     setState(() {
       _activeConversationId = null;
       _messages = [];
@@ -136,9 +139,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
     try {
       final res = await AssistantApiService.sendMessage(
         prompt: cleanText,
+        requestId: _turn.begin(cleanText, _activeConversationId),
         conversationId: _activeConversationId,
       );
 
+      if (res.success) _turn.reset();
       if (res.success && res.assistantMessage != null) {
         if (mounted) {
           setState(() {

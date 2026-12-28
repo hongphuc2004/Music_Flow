@@ -1,7 +1,7 @@
-const { populateSongs, refresh } = require("../services/assistantSongHistory");
-const { dailyUsage } = require("../services/aiQuota.service");
+const { populateSongs, refresh } = require("../services/ai/assistant/assistantSongHistory");
+const { dailyUsage } = require("../services/ai/assistant/aiQuota.service");
 const mongoose = require("mongoose");
-const AssistantService = require("../services/assistant.service");
+const AssistantService = require("../services/ai/assistant/assistant.service");
 const AssistantConversation = require("../models/assistant-conversation.model");
 const AssistantMessage = require("../models/assistant-message.model");
 const MoodPlaylist = require("../models/mood-playlist.model");
@@ -52,6 +52,7 @@ exports.aiPlaylist = async (req, res) => {
     }
 
     const result = await AssistantService.processMessage({
+      requestId: req.body.requestId,
       prompt,
       conversationId,
       actorId: userId,

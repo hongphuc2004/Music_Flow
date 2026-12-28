@@ -64,7 +64,7 @@ import {
 import { Layout } from '../../components/Layout';
 import { songsApi, topicsApi, accountsApi } from '../../services/admin.service';
 import useAppToast from '../../components/common/js/useAppToast';
-import ArtistLyricsDialog from '../artist/ArtistLyricsDialog';
+import ArtistLyricsDialog from '../../features/lyricsSync/ArtistLyricsDialog';
 import BatchSongUploadDialog from '../../components/admin/BatchSongUploadDialog';
 import FileUploader from '../../components/common/ui/FileUploader';
 import PremiumBadge from '../../components/common/ui/PremiumBadge';

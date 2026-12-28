@@ -23,6 +23,7 @@ export const AssistantProvider = ({ children }) => {
   const [messages, setMessages] = useState([]);
   const [playlists, setPlaylists] = useState([]);
   const requestRef = useRef(null);
+  const retryRef = useRef(null);
   const cancelRequest = useCallback(() => {
     requestRef.current?.abort();
     requestRef.current = null;
@@ -80,6 +81,7 @@ export const AssistantProvider = ({ children }) => {
   useEffect(() => {
     if (previousActorSessionKeyRef.current === actorSessionKey) return;
     previousActorSessionKeyRef.current = actorSessionKey;
+    retryRef.current = null;
     requestRef.current?.abort();
     requestRef.current = null;
     setConversations([]);
@@ -175,6 +177,7 @@ export const AssistantProvider = ({ children }) => {
 
   // Start a new blank conversation
   const startNewConversation = useCallback((newScope = 'global') => {
+    retryRef.current = null;
     setActiveConversationId(null);
     setMessages([]);
     setPlaylists([]);
@@ -238,8 +241,17 @@ export const AssistantProvider = ({ children }) => {
         model: preferredModel || undefined,
       };
 
+      const signature = JSON.stringify([requestSessionKey, activeConversationId, scope, text.trim(),
+        preferredModel, edit.sourcePlaylistId, edit.targetSongId]);
+      if (retryRef.current?.signature !== signature || retryRef.current.until < Date.now()) {
+        const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+          value => value.toString(16).padStart(2, '0')).join('');
+        retryRef.current = { signature, id, until: Date.now() + 300000 };
+      }
+      payload.requestId = retryRef.current.id;
       const res = await clientAssistantApi.sendMessage(payload, controller.signal);
       if (res.data?.success) {
+        if (retryRef.current?.id === payload.requestId) retryRef.current = null;
         if (controller.signal.aborted || actorSessionKeyRef.current !== requestSessionKey) return;
         const { conversation, message, messages: resMessages, assistantMessage: aiText, clientActions: actions, playlist } = res.data.data;
         

@@ -39,7 +39,7 @@ import {
   SubtitlesRounded as LyricsIcon,
 } from '@mui/icons-material';
 import { clientFavoritesApi, clientPlaylistsApi, clientSongsApi } from '../../../services/client.service';
-import { useClientPlayerActions } from './ClientPlayerProvider';
+import { useClientPlayerActions } from '../../../features/player/ClientPlayerProvider';
 import useAppToast from '../../../components/common/js/useAppToast';
 import ShareSongModal from '../../common/ui/client/ShareSongModal';
 import HeartFavoriteButton from '../../common/ui/client/HeartFavoriteButton';

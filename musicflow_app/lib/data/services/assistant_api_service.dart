@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:musicflow_app/core/config/api_config.dart';
 import 'package:musicflow_app/core/config/api_client.dart';
@@ -127,6 +128,31 @@ class AssistantSendResult {
   });
 }
 
+/// Reuse a turn ID after a lost response, scoped to one chat screen.
+class AssistantTurn {
+  String? _signature;
+  String? _id;
+  DateTime? _until;
+
+  String begin(String prompt, String? conversationId) {
+    final signature = jsonEncode([conversationId, prompt.trim()]);
+    final now = DateTime.now();
+    if (_signature != signature || _until == null || !now.isBefore(_until!)) {
+      final random = Random.secure();
+      _id = base64Url.encode(List.generate(18, (_) => random.nextInt(256)));
+      _signature = signature;
+      _until = now.add(const Duration(minutes: 5));
+    }
+    return _id!;
+  }
+
+  void reset() {
+    _signature = null;
+    _id = null;
+    _until = null;
+  }
+}
+
 class AssistantApiService {
   static String get baseUrl => ApiConfig.assistantEndpoint;
 
@@ -147,6 +173,7 @@ class AssistantApiService {
   /// Gửi tin nhắn đến AI Assistant
   static Future<AssistantSendResult> sendMessage({
     required String prompt,
+    String? requestId,
     String? conversationId,
     String scope = 'global',
   }) async {
@@ -154,8 +181,10 @@ class AssistantApiService {
       final response = await ApiClient.post(
         Uri.parse('$baseUrl/messages'),
         requireAuth: true,
+        timeout: const Duration(seconds: 60),
         body: {
           'prompt': prompt,
+          if (requestId != null) 'requestId': requestId,
           if (conversationId != null && conversationId.isNotEmpty) 'conversationId': conversationId,
           'scope': scope,
         },

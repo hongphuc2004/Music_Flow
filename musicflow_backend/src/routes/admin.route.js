@@ -633,7 +633,7 @@ router.get("/users/:id/ai-quota", authMiddleware, requireAdmin, async (req, res)
   try {
     const userId = req.params.id;
     const accountRole = req.query.accountRole || "user";
-    const aiQuotaService = require("../services/aiQuota.service");
+    const aiQuotaService = require("../services/ai/assistant/aiQuota.service");
 
     if (accountRole === "artist") {
       const artist = await Artist.findById(userId)
@@ -771,7 +771,7 @@ router.put("/users/:id/ai-quota", authMiddleware, requireAdmin, async (req, res)
       return res.status(404).json({ success: false, message: "Không tìm thấy người dùng." });
     }
 
-    const aiQuotaService = require("../services/aiQuota.service");
+    const aiQuotaService = require("../services/ai/assistant/aiQuota.service");
     const quotaInfo = accountRole === "artist"
       ? await aiQuotaService.checkArtistQuota(userId).catch((error) => {
           if (error.status !== 403) throw error;
@@ -1385,7 +1385,7 @@ router.post(
         }
 
         // Trigger non-blocking AI Content Moderation
-        const aiModerationService = require("../services/aiModeration.service");
+        const aiModerationService = require("../services/ai/analysis/aiModeration.service");
         aiModerationService.processSongModeration(song._id).catch((err) =>
           console.warn("[AIModeration] Async moderation error on admin song create:", err.message)
         );
@@ -1511,7 +1511,7 @@ router.put(
       }
 
       // Trigger non-blocking AI Content Moderation
-      const aiModerationService = require("../services/aiModeration.service");
+      const aiModerationService = require("../services/ai/analysis/aiModeration.service");
       aiModerationService.processSongModeration(song._id).catch((err) =>
         console.warn("[AIModeration] Async moderation error on admin update:", err.message)
       );
@@ -1605,7 +1605,7 @@ router.patch("/songs/:id/moderation", authMiddleware, requireAdmin, async (req, 
 // Force re-run AI Moderation on a song (Admin on-demand)
 router.post("/songs/:id/moderate", authMiddleware, requireAdmin, async (req, res) => {
   try {
-    const aiModerationService = require("../services/aiModeration.service");
+    const aiModerationService = require("../services/ai/analysis/aiModeration.service");
     const updated = await aiModerationService.processSongModeration(req.params.id);
     const populated = await Song.findById(updated._id)
       .populate("uploadedBy", "name email")

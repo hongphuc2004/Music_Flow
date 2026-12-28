@@ -40,7 +40,7 @@ import {
   KeyboardArrowUpRounded as ArrowUpIcon,
   SubdirectoryArrowRightRounded as ReplyThreadIcon,
 } from '@mui/icons-material';
-import { useClientPlayer } from './ClientPlayerProvider';
+import { useClientPlayer } from '../../../features/player/ClientPlayerProvider';
 import { clientCommentsApi } from '../../../services/client.service';
 import useAppToast from '../../../components/common/js/useAppToast';
 import SongCommentReactions from '../../../components/common/ui/client/SongCommentReactions';

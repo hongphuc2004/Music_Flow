@@ -10,8 +10,8 @@
  */
 
 const songService = require("../services/song.service");
-const searchService = require("../services/search.service");
-const recommendService = require("../services/recommendation.service");
+const searchService = require("../services/search/search.service");
+const recommendService = require("../services/recommendation/recommendation.service");
 const songRepo = require("../repositories/song.repository");
 const { parsePagination, setPaginationHeaders } = require("../utils/pagination.util");
 const { isObjectIdLike } = require("../utils/string.util");
@@ -509,7 +509,7 @@ exports.recordShareEvent = async (req, res) => {
 
 exports.autoTagSong = async (req, res) => {
   try {
-    const aiAutoTaggingService = require("../services/aiAutoTagging.service");
+    const aiAutoTaggingService = require("../services/ai/analysis/aiAutoTagging.service");
     const updated = await aiAutoTaggingService.processSongAutoTagging(req.params.id);
     return res.json({
       success: true,
@@ -528,7 +528,7 @@ exports.autoTagSong = async (req, res) => {
 
 exports.suggestSongTags = async (req, res) => {
   try {
-    const aiAutoTaggingService = require("../services/aiAutoTagging.service");
+    const aiAutoTaggingService = require("../services/ai/analysis/aiAutoTagging.service");
     const { title, lyrics, artistNames, topicNames } = req.body;
     const suggestions = await aiAutoTaggingService.analyzeSongTags({
       title,

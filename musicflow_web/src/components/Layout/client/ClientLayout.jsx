@@ -1,16 +1,17 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Box, Toolbar, useTheme } from '@mui/material';
+import listenerTheme from './listenerTheme';
+import { Box, Toolbar, ThemeProvider, useTheme } from '@mui/material';
 import ClientSidebar from './ClientSidebar';
 import ClientHeader from './ClientHeader';
-import ClientNowPlayingBar from './ClientNowPlayingBar';
+import ClientNowPlayingBar from '../../../features/player/ClientNowPlayingBar';
 import ClientFooter from './ClientFooter';
 import ClientAuthDialog from './ClientAuthDialog';
 import ClientSongCommentsDrawer from './ClientSongCommentsDrawer';
-import ClientQueueDrawer from './ClientQueueDrawer';
+import ClientQueueDrawer from '../../../features/player/ClientQueueDrawer';
 import ClientAdInterruptionOverlay from './ClientAdInterruptionOverlay';
 import ClientAdPromoModal from '../../common/ui/client/ClientAdPromoModal';
-import { useClientPlayer } from './ClientPlayerProvider';
+import { useClientPlayer } from '../../../features/player/ClientPlayerProvider';
 import { useLanguage } from '../../../context/LanguageContext';
 import { clientSongsApi } from '../../../services/client.service';
 
@@ -29,7 +30,8 @@ function ClientLayout({ children, title }) {
   const [commentTargetSong, setCommentTargetSong] = useState(null);
   const [commentCount, setCommentCount] = useState(0);
   const location = useLocation();
-  const theme = useTheme();
+  const { palette: { mode } } = useTheme();
+  const theme = useMemo(() => listenerTheme(mode), [mode]);
 
   const playerCtx = useClientPlayer();
   const currentSong = playerCtx?.currentSong;
@@ -123,8 +125,11 @@ function ClientLayout({ children, title }) {
   };
 
   return (
+    <ThemeProvider theme={theme}>
     <Box
       sx={{
+        fontFamily: theme.typography.fontFamily, color: 'text.primary',
+        '@media (prefers-reduced-motion: reduce)': { '& *, & *::before, & *::after': { animationDuration: '0.01ms !important', animationIterationCount: '1 !important', transitionDuration: '0.01ms !important' } },
         display: 'flex',
         minHeight: '100vh',
         bgcolor: 'background.default',
@@ -133,41 +138,6 @@ function ClientLayout({ children, title }) {
         overflowX: 'clip',
       }}
     >
-      {/* ── Dynamic Liquid Ambient Aura Background Orbs (Apple Music Style) ── */}
-      <Box
-        className="animate-liquid-aura-1"
-        sx={{
-          position: 'fixed',
-          top: '-15%',
-          left: '10%',
-          width: { xs: '380px', md: '550px' },
-          height: { xs: '380px', md: '550px' },
-          borderRadius: '50%',
-          background: (theme) => theme.palette.mode === 'dark'
-            ? 'radial-gradient(circle, rgba(99, 102, 241, 0.2) 0%, rgba(168, 85, 247, 0.1) 50%, transparent 75%)'
-            : 'radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, rgba(168, 85, 247, 0.05) 50%, transparent 75%)',
-          filter: 'blur(90px)',
-          zIndex: 0,
-          pointerEvents: 'none',
-        }}
-      />
-      <Box
-        className="animate-liquid-aura-2"
-        sx={{
-          position: 'fixed',
-          bottom: '-10%',
-          right: '5%',
-          width: { xs: '350px', md: '520px' },
-          height: { xs: '350px', md: '520px' },
-          borderRadius: '50%',
-          background: (theme) => theme.palette.mode === 'dark'
-            ? 'radial-gradient(circle, rgba(6, 182, 212, 0.16) 0%, rgba(59, 130, 246, 0.08) 50%, transparent 75%)'
-            : 'radial-gradient(circle, rgba(6, 182, 212, 0.08) 0%, rgba(59, 130, 246, 0.04) 50%, transparent 75%)',
-          filter: 'blur(95px)',
-          zIndex: 0,
-          pointerEvents: 'none',
-        }}
-      />
       <ClientSidebar
         mobileOpen={mobileOpen}
         desktopOpen={desktopOpen}
@@ -229,8 +199,9 @@ function ClientLayout({ children, title }) {
       />
       <ClientAuthDialog />
       <ClientAdInterruptionOverlay />
-      <ClientAdPromoModal />
+      {location.pathname !== '/' && location.pathname !== '/home' && <ClientAdPromoModal />}
     </Box>
+    </ThemeProvider>
   );
 }
 

@@ -1,5 +1,5 @@
 const Song = require("../models/song.model");
-const songIntelligenceService = require("../services/songIntelligence.service");
+const songIntelligenceService = require("../services/ai/analysis/songIntelligence.service");
 
 const MAX_RETRIES = 3;
 const RETRY_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour cooldown between retries

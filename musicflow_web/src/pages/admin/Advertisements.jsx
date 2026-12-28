@@ -29,7 +29,6 @@ import {
   Switch,
   MenuItem,
   FormControlLabel,
-  Checkbox,
   LinearProgress,
   useTheme,
   Avatar,
@@ -69,7 +68,6 @@ const INITIAL_FORM_DATA = {
   duration: 15,
   canSkip: false,
   skipAfterSeconds: 5,
-  applicableTiers: ['basic'],
   isActive: true,
   priority: 1,
 };
@@ -80,12 +78,7 @@ export default function Advertisements() {
   const { showToast } = useAppToast();
   const { t } = useLanguage();
 
-  const tiersConfig = useMemo(() => [
-    { value: 'basic', label: t('adminPortal.ads.tierFree', 'Gói FREE (Basic)'), color: '#9e9e9e' },
-    { value: 'plus', label: t('adminPortal.ads.tierPlus', 'Gói PLUS (20k)'), color: '#00bcd4' },
-    { value: 'premium', label: t('adminPortal.ads.tierPremium', 'Gói PREMIUM (50k)'), color: '#6c63ff' },
-  ], [t]);
-
+  const audienceLabel = t('adminPortal.ads.tierFree', 'Gói FREE (Basic)');
   const [ads, setAds] = useState([]);
   const [stats, setStats] = useState({
     totalAds: 0,
@@ -134,9 +127,6 @@ export default function Advertisements() {
           break;
         case 'type':
           res = (a.type || '').localeCompare(b.type || '');
-          break;
-        case 'targetAudience':
-          res = (a.targetAudience || '').localeCompare(b.targetAudience || '');
           break;
         case 'priority':
           res = (Number(a.priority) || 0) - (Number(b.priority) || 0);
@@ -257,7 +247,6 @@ export default function Advertisements() {
       duration: ad.duration || 15,
       canSkip: Boolean(ad.canSkip),
       skipAfterSeconds: ad.skipAfterSeconds || 5,
-      applicableTiers: Array.isArray(ad.applicableTiers) ? ad.applicableTiers : ['basic'],
       isActive: ad.isActive !== undefined ? Boolean(ad.isActive) : true,
       priority: ad.priority || 1,
     });
@@ -276,7 +265,6 @@ export default function Advertisements() {
       duration: ad.duration || 15,
       canSkip: Boolean(ad.canSkip),
       skipAfterSeconds: ad.skipAfterSeconds || 5,
-      applicableTiers: Array.isArray(ad.applicableTiers) ? ad.applicableTiers : ['basic'],
       isActive: false,
       priority: ad.priority || 1,
     });
@@ -412,17 +400,6 @@ export default function Advertisements() {
     } finally {
       setDeleteLoading(false);
     }
-  };
-
-  // Toggle applicable tiers helper
-  const handleTierToggle = (tierValue) => {
-    setFormData((prev) => {
-      const exists = prev.applicableTiers.includes(tierValue);
-      const nextTiers = exists
-        ? prev.applicableTiers.filter((t) => t !== tierValue)
-        : [...prev.applicableTiers, tierValue];
-      return { ...prev, applicableTiers: nextTiers };
-    });
   };
 
   return (
@@ -800,18 +777,7 @@ export default function Advertisements() {
                     </TableSortLabel>
                   </TableCell>
                   <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
-                    <TableSortLabel
-                      active={orderBy === 'targetAudience'}
-                      direction={orderBy === 'targetAudience' ? order : 'asc'}
-                      onClick={() => handleRequestSort('targetAudience')}
-                      sx={{
-                        fontWeight: 800,
-                        '&.Mui-active': { color: '#6c63ff' },
-                        '& .MuiTableSortLabel-icon': { color: '#6c63ff !important' },
-                      }}
-                    >
-                      {t('adminPortal.ads.colTiers', 'Gói Áp Dụng')}
-                    </TableSortLabel>
+                    {t('adminPortal.ads.colTiers', 'Gói áp dụng')}
                   </TableCell>
                   <TableCell sx={{ fontWeight: 800, py: 1.6 }}>
                     <TableSortLabel
@@ -963,26 +929,7 @@ export default function Advertisements() {
 
                         {/* Cột Gói áp dụng */}
                         <TableCell sx={{ py: 1.8 }}>
-                          <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ maxWidth: 180 }}>
-                            {(ad.applicableTiers || ['basic']).map((tier) => {
-                              const config = tiersConfig.find((item) => item.value === tier);
-                              return (
-                                <Chip
-                                  key={tier}
-                                  size="small"
-                                  label={tier.toUpperCase()}
-                                  sx={{
-                                    height: 20,
-                                    fontSize: 9.5,
-                                    fontWeight: 800,
-                                    borderRadius: 1,
-                                    bgcolor: config ? `${config.color}20` : 'rgba(255,255,255,0.08)',
-                                    color: config?.color || 'text.secondary',
-                                  }}
-                                />
-                              );
-                            })}
-                          </Stack>
+                          <Chip size="small" label={audienceLabel} variant="outlined" />
                         </TableCell>
 
                         {/* Cột Độ ưu tiên */}
@@ -1127,10 +1074,9 @@ export default function Advertisements() {
           uploadingAudio={uploadingAudio}
           imageInputRef={imageInputRef}
           audioInputRef={audioInputRef}
-          tiersConfig={tiersConfig}
+          audienceLabel={audienceLabel}
           onImageFileChange={handleImageFileChange}
           onAudioFileChange={handleAudioFileChange}
-          onTierToggle={handleTierToggle}
           onClose={() => setEditDialog({ open: false, isEdit: false, adId: null })}
           onSubmit={handleSubmitForm}
         />

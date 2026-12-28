@@ -7,7 +7,7 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import GraphicEqRoundedIcon from '@mui/icons-material/GraphicEqRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import { useNavigate } from 'react-router-dom';
-import { useClientPlayer } from '../../../Layout/client/ClientPlayerProvider';
+import { useClientPlayer } from '../../../../features/player/ClientPlayerProvider';
 import { clientAdsApi } from '../../../../services/client.service';
 
 /**
@@ -119,7 +119,7 @@ function ClientAdBannerCard({ sx = {} }) {
         my: 3.5,
         p: { xs: 2.2, md: 2.8 },
         borderRadius: 4,
-        background: 'linear-gradient(135deg, rgba(108, 99, 255, 0.16) 0%, rgba(0, 188, 212, 0.12) 100%)',
+        background: 'linear-gradient(110deg, #24213d, #133947)',
         border: '1px solid rgba(108, 99, 255, 0.35)',
         position: 'relative',
         overflow: 'hidden',
@@ -129,7 +129,7 @@ function ClientAdBannerCard({ sx = {} }) {
         alignItems: { xs: 'flex-start', sm: 'center' },
         justifyContent: 'space-between',
         gap: 2,
-        boxShadow: '0 8px 32px rgba(108, 99, 255, 0.12)',
+        boxShadow: 'none',
         ...sx,
       }}
     >

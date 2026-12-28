@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useMemo } from 'react';
+import { useCallback, useRef, useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import {
@@ -18,9 +18,6 @@ import {
   Stack,
   TextField,
   Typography,
-  Switch,
-  FormControlLabel,
-  Tooltip,
 } from '@mui/material';
 import {
   QueueMusicRounded as PlaylistIcon,
@@ -32,40 +29,33 @@ import {
   EditRounded as EditIcon,
   DeleteOutlineRounded as DeleteIcon,
   MusicNoteRounded as MusicIcon,
-  LockRounded as LockIcon,
-  PublicRounded as PublicIcon,
-  CloseRounded as CloseIcon,
   SearchRounded as SearchIcon,
   AddRounded as AddIcon,
-  AutorenewRounded as RefreshIcon,
-  AutoAwesomeRounded as SparklesIcon,
-  VisibilityRounded as ViewIcon,
-  OpenInNewRounded as OpenIcon,
-  PersonRounded as PersonIcon,
-  PersonRemoveRounded as PersonRemoveIcon,
   CheckRounded as CheckIcon,
   VerifiedRounded as VerifiedIcon,
   HowToRegRounded as FollowingIcon,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
-import { clientFavoritesApi, clientPlaylistsApi, clientSongsApi, clientAssistantApi, clientArtistApi } from '../../services/client.service';
-import FileUploader from '../../components/common/ui/FileUploader';
-import { useClientPlayer } from '../../components/Layout/client/ClientPlayerProvider';
-import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
+import { clientFavoritesApi, clientPlaylistsApi, clientSongsApi, clientArtistApi } from '../../services/client.service';
+import { useClientPlayer } from '../../features/player/ClientPlayerProvider';
+import { normalize, filterSongs, shuffledTracks } from '../../utils/recordTracks';
 import useAppToast from '../../components/common/js/useAppToast';
 import useClientSession from '../../hooks/useClientSession';
 import ClientSongItem from '../../components/Layout/client/ClientSongItem';
 import ClientPlaylistCard from '../../components/Layout/client/ClientPlaylistCard';
 import HeartFavoriteButton from '../../components/common/ui/client/HeartFavoriteButton';
 import { getArtistPath } from '../../utils/shareUtil';
+import PlaylistEditorDialog from '../../features/library/PlaylistEditorDialog';
+import UploadSongDialog from '../../features/library/UploadSongDialog';
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Keys match the tab values, which differ from the display order of the cards.
+const sections = ['playlists', 'favorites', 'uploads', 'downloads', 'following'];
 
 function ClientLibrary() {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { playSong, currentSong, isPlaying } = useClientPlayer();
-  const { showToast, updateToast } = useAppToast();
+  const { showToast } = useAppToast();
   const { userName } = useClientSession();
 
   const [playlists, setPlaylists] = useState([]);
@@ -74,45 +64,15 @@ function ClientLibrary() {
   const [downloadedSongs, setDownloadedSongs] = useState([]);
   const [followingArtists, setFollowingArtists] = useState([]);
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  // Upload Song Dialog State
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [uploadTitle, setUploadTitle] = useState('');
-  const [uploadLyrics, setUploadLyrics] = useState('');
-  const [uploadAudioFile, setUploadAudioFile] = useState(null);
-  const [uploadImageFile, setUploadImageFile] = useState(null);
-  const [uploadImageUrl, setUploadImageUrl] = useState('');
-  const [editingUploadSong, setEditingUploadSong] = useState(null);
-
   // Tab & Search States
   const [activeTab, setActiveTab] = useState(0); // 0: Playlists, 1: Favorites, 2: Uploads, 3: Downloads, 4: Following
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Playlist Dialog State
-  const [playlistDialogOpen, setPlaylistDialogOpen] = useState(false);
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [editingPlaylistId, setEditingPlaylistId] = useState(null);
-  const [playlistName, setPlaylistName] = useState('');
-  const [playlistDescription, setPlaylistDescription] = useState('');
-  const [playlistCoverImage, setPlaylistCoverImage] = useState('');
-  const [playlistIsPublic, setPlaylistIsPublic] = useState(false);
-  const [playlistSaving, setPlaylistSaving] = useState(false);
-  
-  // Custom states for dynamic covers and uploads (JPEG, PNG, WebP under 5MB)
-  const [playlistCoverSource, setPlaylistCoverSource] = useState('');
-  const [playlistCoverMetadata, setPlaylistCoverMetadata] = useState({
-    photoId: '',
-    photographer: '',
-    photographerUrl: '',
-    unsplashUrl: ''
-  });
-  const [currentPresets, setCurrentPresets] = useState([]);
-  const [presetsLoading, setPresetsLoading] = useState(false);
-  const [playlistCoverImageFile, setPlaylistCoverImageFile] = useState(null);
-  const [playlistCoverImageFilePreview, setPlaylistCoverImageFilePreview] = useState('');
+  const [playlistEditor, setPlaylistEditor] = useState(null);
+  const [uploadEditor, setUploadEditor] = useState(null);
+  const handleOpenPlaylistDialog = (playlist = null) => setPlaylistEditor({ playlist });
+  const openCreateUploadDialog = () => setUploadEditor({ song: null });
+  const openEditUploadDialog = song => setUploadEditor({ song });
 
   // Playlist Delete Confirmation
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -123,45 +83,47 @@ function ClientLibrary() {
   const [songToDelete, setSongToDelete] = useState(null);
   const [songDeleteType, setSongDeleteType] = useState(''); // 'favorite' | 'upload' | 'download'
 
-  const [coverImageError, setCoverImageError] = useState(false);
-  const [aiCoverPrompt, setAiCoverPrompt] = useState('');
-  const [aiCoverGenerating, setAiCoverGenerating] = useState(false);
-  const [imagePreviewDialogOpen, setImagePreviewDialogOpen] = useState(false);
-  const [previewImageUrl, setPreviewImageUrl] = useState('');
+  const [failedCoverUrl, setFailedCoverUrl] = useState(null);
 
-  const loadLibrary = useCallback(async () => {
+  const [status, setStatus] = useState({});
+  const requests = useRef({});
+  const activeSection = sections[activeTab];
+  const loading = !status[activeSection] || status[activeSection] === 'loading';
+
+  const refreshSection = useCallback(async (section) => {
+    const request = Symbol(section);
+    requests.current[section] = request;
+    const loaders = {
+      playlists: async () => (await clientPlaylistsApi.getMine()).data?.playlists,
+      favorites: async () => (await clientFavoritesApi.getAll()).data?.favorites,
+      uploads: async () => (await clientSongsApi.getMyUploads()).data?.songs,
+      downloads: async () => (await clientSongsApi.getMyDownloadHistory({ limit: 50 })).data?.songs,
+      following: async () => (await clientArtistApi.getFollowing({ limit: 100 })).data?.data?.map(
+        artist => ({ ...artist, isFollowing: true })
+      ),
+    };
+    const setters = {
+      playlists: setPlaylists, favorites: setFavoriteSongs, uploads: setUploads,
+      downloads: setDownloadedSongs, following: setFollowingArtists,
+    };
+    setStatus(prev => ({ ...prev, [section]: 'loading' }));
     try {
-      setLoading(true);
-      setError('');
-
-      const [playlistsRes, uploadsRes, downloadRes, favoritesRes, followingRes] = await Promise.all([
-        clientPlaylistsApi.getMine(),
-        clientSongsApi.getMyUploads(),
-        clientSongsApi.getMyDownloadHistory({ limit: 50 }),
-        clientFavoritesApi.getAll(),
-        clientArtistApi.getFollowing({ limit: 100 }).catch(() => ({ data: { data: [] } })),
-      ]);
-
-      setPlaylists(playlistsRes.data?.playlists || []);
-      setUploads(uploadsRes.data?.songs || []);
-      setDownloadedSongs(downloadRes.data?.songs || []);
-      const favorites = favoritesRes.data?.favorites || [];
-      setFavoriteSongs(Array.isArray(favorites) ? favorites : []);
-      const followData = followingRes.data?.data || [];
-      setFollowingArtists(followData.map((a) => ({ ...a, isFollowing: true })));
-    } catch (err) {
-      setError(err.response?.data?.message || t('library.loadError', 'Không thể tải thư viện.'));
-    } finally {
-      setLoading(false);
+      const items = await loaders[section]();
+      if (requests.current[section] !== request) return;
+      setters[section](Array.isArray(items) ? items : []);
+      setStatus(prev => ({ ...prev, [section]: 'ready' }));
+    } catch {
+      if (requests.current[section] !== request) return;
+      setStatus(prev => ({ ...prev, [section]: 'error' }));
     }
-  }, [t]);
+  }, []);
 
   const handleToggleFollowArtist = async (event, artist) => {
     event.stopPropagation();
     try {
       const res = await clientArtistApi.toggleFollow(artist._id);
       const isNowFollowing = res.data?.isFollowing;
-      
+
       setFollowingArtists((prev) =>
         prev.map((a) => {
           if (a._id === artist._id) {
@@ -199,158 +161,21 @@ function ClientLibrary() {
   };
 
   useEffect(() => {
-    loadLibrary();
-  }, [loadLibrary]);
-
-  useEffect(() => {
-    const refreshPlaylists = async () => {
-      try {
-        const { data } = await clientPlaylistsApi.getMine();
-        setPlaylists(data.playlists || []);
-      } catch {
-        showToast({ severity: 'warning', message: t('library.loadError') });
-      }
+    sections.forEach(refreshSection);
+    const refreshPlaylists = () => refreshSection('playlists');
+    const handleFavoriteChanged = (event) => {
+      const { songId, isFavorite } = event.detail || {};
+      if (!songId) return;
+      if (isFavorite) refreshSection('favorites');
+      else setFavoriteSongs(prev => prev.filter(song => song._id !== songId));
     };
     window.addEventListener('musicflow-playlist-saved', refreshPlaylists);
-    return () => window.removeEventListener('musicflow-playlist-saved', refreshPlaylists);
-  }, [showToast, t]);
-
-  useEffect(() => {
-    const handleFavoriteChanged = (e) => {
-      const { songId, isFavorite } = e.detail || {};
-      if (!songId) return;
-      if (!isFavorite) {
-        setFavoriteSongs((prev) => prev.filter((s) => s._id !== songId));
-      } else {
-        clientFavoritesApi.getAll().then((res) => {
-          if (res.data?.favorites) {
-            setFavoriteSongs(res.data.favorites);
-          }
-        }).catch(() => {});
-      }
-    };
-
     window.addEventListener('musicflow-favorite-changed', handleFavoriteChanged);
     return () => {
+      window.removeEventListener('musicflow-playlist-saved', refreshPlaylists);
       window.removeEventListener('musicflow-favorite-changed', handleFavoriteChanged);
     };
-  }, []);
-
-
-  // Upload Logic
-  const resetUploadForm = () => {
-    setUploadTitle('');
-    setUploadLyrics('');
-    setUploadAudioFile(null);
-    setUploadImageFile(null);
-    setUploadImageUrl('');
-    setEditingUploadSong(null);
-  };
-
-  const openCreateUploadDialog = () => {
-    resetUploadForm();
-    setUploadOpen(true);
-  };
-
-  const openEditUploadDialog = (song) => {
-    setEditingUploadSong(song);
-    setUploadTitle(song?.title || '');
-    setUploadLyrics(song?.lyrics || '');
-    setUploadAudioFile(null);
-    setUploadImageFile(null);
-    setUploadImageUrl(song?.imageUrl || '');
-    setUploadOpen(true);
-  };
-
-  const handleUploadSubmit = async () => {
-    const isEditing = Boolean(editingUploadSong?._id);
-
-    if (!isEditing && !uploadAudioFile) {
-      showToast({
-        severity: 'error',
-        title: t('library.missingFileTitle', 'Thiếu file'),
-        message: t('library.missingAudioMsg', 'Vui lòng chọn file audio để upload.'),
-      });
-      return;
-    }
-
-    const loadingTitle = isEditing ? t('library.updatingTitle', 'Đang cập nhật') : t('library.uploadingTitle', 'Đang tải lên');
-    const loadingMessage = isEditing
-      ? t('library.updatingSongMsg', 'Bài hát của bạn đang được cập nhật...')
-      : t('library.uploadingSongMsg', 'Bài hát của bạn đang được tải lên...');
-    let visualProgress = 0;
-    let progressTimer = null;
-    const showUploadToast = (progress) => {
-      showToast({
-        severity: 'info',
-        title: loadingTitle,
-        message: loadingMessage,
-        loading: true,
-        progress,
-      });
-    };
-    const updateUploadProgress = (progress) => {
-      updateToast({ progress });
-    };
-
-    try {
-      setUploading(true);
-      setError('');
-      showUploadToast(0);
-      progressTimer = window.setInterval(() => {
-        const remaining = 94 - visualProgress;
-        const nextStep = Math.max(0.45, remaining * 0.045);
-        visualProgress = Math.min(94, visualProgress + nextStep);
-        updateUploadProgress(Math.round(visualProgress));
-      }, 450);
-
-      const formData = new FormData();
-      if (uploadAudioFile) formData.append('audio', uploadAudioFile);
-      if (uploadImageFile) formData.append('image', uploadImageFile);
-      if (
-        uploadImageUrl.trim() &&
-        (!isEditing || uploadImageUrl.trim() !== String(editingUploadSong?.imageUrl || '').trim())
-      ) {
-        formData.append('imageUrl', uploadImageUrl.trim());
-      }
-      if (uploadTitle.trim()) formData.append('title', uploadTitle.trim());
-      if (isEditing || uploadLyrics.trim()) formData.append('lyrics', uploadLyrics);
-      if (!isEditing) formData.append('isPublic', 'false');
-
-      if (isEditing) {
-        await clientSongsApi.updateSong(editingUploadSong._id, formData);
-      } else {
-        await clientSongsApi.uploadSong(formData);
-      }
-      if (progressTimer) window.clearInterval(progressTimer);
-      progressTimer = null;
-      updateUploadProgress(100);
-      await wait(350);
-      setUploadOpen(false);
-      resetUploadForm();
-      await loadLibrary();
-      showToast({
-        severity: 'success',
-        title: t('library.successTitle', 'Thành công'),
-        message: isEditing
-          ? t('library.updateSongSuccess', 'Cập nhật bài hát thành công!')
-          : t('library.uploadSongSuccess', 'Tải lên bài hát thành công!'),
-      });
-    } catch (err) {
-      const message = err.response?.data?.message || (isEditing
-        ? t('library.updateSongFailed', 'Cập nhật bài hát thất bại.')
-        : t('library.uploadSongFailed', 'Upload bài hát thất bại.'));
-      setError(message);
-      showToast({
-        severity: 'error',
-        title: isEditing ? t('library.updateFailedTitle', 'Cập nhật thất bại') : t('library.uploadFailedTitle', 'Tải lên thất bại'),
-        message,
-      });
-    } finally {
-      if (progressTimer) window.clearInterval(progressTimer);
-      setUploading(false);
-    }
-  };
+  }, [refreshSection]);
 
   const handleRemoveFavoriteClick = (event, song) => {
     event.stopPropagation();
@@ -384,7 +209,7 @@ function ClientLibrary() {
         showToast({ severity: 'info', title: t('library.deletingTitle', 'Đang xóa'), message: t('library.deletingSongMsg', 'Đang xóa bài hát khỏi hệ thống...'), loading: true });
         await clientSongsApi.deleteSong(songToDelete._id);
         showToast({ severity: 'success', title: t('library.deletedTitle', 'Đã xóa'), message: t('library.deletedUploadMsg', 'Đã xóa bài hát tải lên thành công.') });
-        await loadLibrary();
+        await refreshSection('uploads');
       } else if (songDeleteType === 'download') {
         await clientSongsApi.removeFromDownloadHistory(songToDelete._id);
         setDownloadedSongs((prev) => prev.filter((s) => s._id !== songToDelete._id));
@@ -396,209 +221,6 @@ function ClientLibrary() {
     } catch (err) {
       const message = err.response?.data?.message || t('library.deleteActionError', 'Không thể thực hiện thao tác xóa.');
       showToast({ severity: 'error', title: t('library.errorTitle', 'Lỗi'), message });
-    }
-  };
-
-  const handleShufflePresets = async () => {
-    setPresetsLoading(true);
-    try {
-      const res = await clientPlaylistsApi.getRandomCovers();
-      if (res.data?.success && Array.isArray(res.data.covers) && res.data.covers.length > 0) {
-        const shuffled = [...res.data.covers].sort(() => Math.random() - 0.5);
-        setCurrentPresets(shuffled.slice(0, 5));
-      }
-    } catch (err) {
-      console.warn("Failed to fetch dynamic covers:", err);
-      setCurrentPresets([]);
-    } finally {
-      setPresetsLoading(false);
-    }
-  };
-
-  const handleOpenImagePreview = (url) => {
-    if (!url) return;
-    setPreviewImageUrl(url);
-    setImagePreviewDialogOpen(true);
-  };
-
-  const handleGenerateAiCover = async () => {
-    if (!aiCoverPrompt.trim() || aiCoverGenerating) return;
-    setAiCoverGenerating(true);
-    try {
-      const res = await clientAssistantApi.sendMessage({
-        prompt: `tạo 1 tấm hình ${aiCoverPrompt.trim()}`,
-        scope: 'global',
-      });
-      const imageUrl =
-        res.data?.data?.metadata?.imageUrl ||
-        res.data?.data?.message?.metadata?.imageUrl ||
-        res.data?.data?.clientActions?.find((a) => a.type === 'SHOW_IMAGE')?.payload?.imageUrl;
-
-      if (imageUrl) {
-        setPlaylistCoverSource('unsplash');
-        setPlaylistCoverImage(imageUrl);
-        setPlaylistCoverImageFile(null);
-        if (playlistCoverImageFilePreview) {
-          URL.revokeObjectURL(playlistCoverImageFilePreview);
-          setPlaylistCoverImageFilePreview('');
-        }
-        showToast({ severity: 'success', title: t('library.successTitle', 'Thành công'), message: t('library.aiCoverSuccess', 'Đã tạo ảnh bìa AI nghệ thuật cho playlist!') });
-      } else {
-        showToast({ severity: 'error', title: t('library.errorTitle', 'Lỗi'), message: t('library.aiCoverError', 'Không thể tạo ảnh bìa AI. Vui lòng thử lại!') });
-      }
-    } catch (err) {
-      console.error('Generate AI Cover Error:', err);
-      showToast({ severity: 'error', title: t('library.failedTitle', 'Thất bại'), message: t('library.aiCoverFailed', 'Tạo ảnh bìa AI thất bại. Vui lòng thử lại!') });
-    } finally {
-      setAiCoverGenerating(false);
-    }
-  };
-
-  const handlePlaylistCoverFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-        showToast({ severity: 'error', title: t('library.invalidFormatTitle', 'Định dạng lỗi'), message: t('library.invalidFormatMsg', 'Chỉ chấp nhận file JPEG, PNG hoặc WebP.') });
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        showToast({ severity: 'warning', title: t('library.fileTooLargeTitle', 'File quá lớn'), message: t('library.fileTooLargeMsg', 'Dung lượng ảnh tối đa là 5MB.') });
-        return;
-      }
-      
-      if (playlistCoverImageFilePreview) {
-        URL.revokeObjectURL(playlistCoverImageFilePreview);
-      }
-      
-      setPlaylistCoverImageFile(file);
-      setPlaylistCoverImageFilePreview(URL.createObjectURL(file));
-      setPlaylistCoverSource('upload');
-      
-      setPlaylistCoverImage('');
-      setPlaylistCoverMetadata({
-        photoId: '',
-        photographer: '',
-        photographerUrl: '',
-        unsplashUrl: ''
-      });
-    }
-  };
-
-  const handleClearPlaylistCoverFile = () => {
-    setPlaylistCoverImageFile(null);
-    if (playlistCoverImageFilePreview) {
-      URL.revokeObjectURL(playlistCoverImageFilePreview);
-      setPlaylistCoverImageFilePreview('');
-    }
-    setPlaylistCoverSource('');
-  };
-
-  const handleSelectPreset = (preset) => {
-    handleClearPlaylistCoverFile();
-    
-    setPlaylistCoverImage(preset.coverUrl);
-    setPlaylistCoverSource('unsplash');
-    setPlaylistCoverMetadata({
-      photoId: preset.id || '',
-      photographer: preset.photographer || '',
-      photographerUrl: preset.photographerUrl || '',
-      unsplashUrl: preset.unsplashUrl || ''
-    });
-  };
-
-  // Playlist CRUD
-  const handleOpenPlaylistDialog = (playlist = null) => {
-    if (playlistCoverImageFilePreview) {
-      URL.revokeObjectURL(playlistCoverImageFilePreview);
-      setPlaylistCoverImageFilePreview('');
-    }
-    setPlaylistCoverImageFile(null);
-
-    if (playlist) {
-      setIsEditMode(true);
-      setEditingPlaylistId(playlist._id);
-      setPlaylistName(playlist.name || '');
-      setPlaylistDescription(playlist.description || '');
-      setPlaylistCoverImage(playlist.coverImage || '');
-      setPlaylistIsPublic(playlist.isPublic || false);
-      setPlaylistCoverSource(playlist.coverSource || '');
-      setPlaylistCoverMetadata(playlist.coverMetadata || {
-        photoId: '',
-        photographer: '',
-        photographerUrl: '',
-        unsplashUrl: ''
-      });
-    } else {
-      setIsEditMode(false);
-      setEditingPlaylistId(null);
-      setPlaylistName('');
-      setPlaylistDescription('');
-      setPlaylistCoverImage('');
-      setPlaylistIsPublic(false);
-      setPlaylistCoverSource('');
-      setPlaylistCoverMetadata({
-        photoId: '',
-        photographer: '',
-        photographerUrl: '',
-        unsplashUrl: ''
-      });
-    }
-    setAiCoverPrompt('');
-    handleShufflePresets();
-    setPlaylistDialogOpen(true);
-  };
-
-  const handleSavePlaylist = async () => {
-    if (!playlistName.trim()) {
-      showToast({ severity: 'warning', title: t('library.enterInfoTitle', 'Nhập thông tin'), message: t('library.enterPlaylistNameMsg', 'Vui lòng nhập tên playlist.') });
-      return;
-    }
-
-    try {
-      setPlaylistSaving(true);
-      
-      const formData = new FormData();
-      formData.append('name', playlistName.trim());
-      formData.append('description', playlistDescription.trim());
-      formData.append('isPublic', String(playlistIsPublic));
-      formData.append('coverSource', playlistCoverSource);
-
-      if (playlistCoverSource === 'upload' && playlistCoverImageFile) {
-        formData.append('coverImageFile', playlistCoverImageFile);
-      } else if (playlistCoverSource === 'unsplash') {
-        formData.append('coverImage', playlistCoverImage);
-        formData.append('photoId', playlistCoverMetadata.photoId);
-        formData.append('photographer', playlistCoverMetadata.photographer);
-        formData.append('photographerUrl', playlistCoverMetadata.photographerUrl);
-        formData.append('unsplashUrl', playlistCoverMetadata.unsplashUrl);
-      } else {
-        formData.append('coverImage', playlistCoverImage);
-      }
-
-      if (isEditMode) {
-        await clientPlaylistsApi.update(editingPlaylistId, formData);
-        showToast({ severity: 'success', title: t('library.updatedTitle', 'Cập nhật'), message: t('library.updatePlaylistSuccess', 'Cập nhật playlist thành công!') });
-      } else {
-        await clientPlaylistsApi.create(formData);
-        showToast({ severity: 'success', title: t('library.createdTitle', 'Tạo mới'), message: t('library.createPlaylistSuccess', 'Tạo playlist thành công!') });
-      }
-
-      if (playlistCoverImageFilePreview) {
-        URL.revokeObjectURL(playlistCoverImageFilePreview);
-        setPlaylistCoverImageFilePreview('');
-      }
-      setPlaylistCoverImageFile(null);
-      
-      setPlaylistDialogOpen(false);
-      await loadLibrary();
-    } catch (err) {
-      showToast({
-        severity: 'error',
-        title: t('library.failedTitle', 'Thất bại'),
-        message: err.response?.data?.message || t('library.savePlaylistFailed', 'Lưu playlist thất bại.'),
-      });
-    } finally {
-      setPlaylistSaving(false);
     }
   };
 
@@ -615,7 +237,7 @@ function ClientLibrary() {
       showToast({ severity: 'success', title: t('library.deletedTitle', 'Đã xóa'), message: t('library.deletePlaylistSuccess', 'Xóa playlist thành công!') });
       setDeleteConfirmOpen(false);
       setPlaylistToDelete(null);
-      await loadLibrary();
+      await refreshSection('playlists');
     } catch (err) {
       showToast({
         severity: 'error',
@@ -625,79 +247,15 @@ function ClientLibrary() {
     }
   };
 
-  // Search filter
-  const filteredPlaylists = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-    if (!query) return playlists;
-    return playlists.filter(
-      (p) =>
-        p.name?.toLowerCase().includes(query) ||
-        p.description?.toLowerCase().includes(query)
-    );
-  }, [playlists, searchQuery]);
-
-  const filteredFavorites = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-    if (!query) return favoriteSongs;
-    return favoriteSongs.filter(
-      (s) =>
-        s.title?.toLowerCase().includes(query) ||
-        (Array.isArray(s.artists)
-          ? s.artists.map((a) => a?.name).join(', ')
-          : s.artistText || ''
-        )
-          .toLowerCase()
-          .includes(query)
-    );
-  }, [favoriteSongs, searchQuery]);
-
-  const filteredUploads = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-    if (!query) return uploads;
-    return uploads.filter(
-      (s) =>
-        s.title?.toLowerCase().includes(query) ||
-        (Array.isArray(s.artists)
-          ? s.artists.map((a) => a?.name).join(', ')
-          : s.artistText || ''
-        )
-          .toLowerCase()
-          .includes(query)
-    );
-  }, [uploads, searchQuery]);
-
-  const filteredDownloads = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-    if (!query) return downloadedSongs;
-    return downloadedSongs.filter(
-      (s) =>
-        s.title?.toLowerCase().includes(query) ||
-        (Array.isArray(s.artists)
-          ? s.artists.map((a) => a?.name).join(', ')
-          : s.artistText || ''
-        )
-          .toLowerCase()
-          .includes(query)
-    );
-  }, [downloadedSongs, searchQuery]);
-
-  const filteredFollowing = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-    if (!query) return followingArtists;
-    return followingArtists.filter(
-      (a) =>
-        a.name?.toLowerCase().includes(query) ||
-        a.slug?.toLowerCase().includes(query) ||
-        a.bio?.toLowerCase().includes(query)
-    );
-  }, [followingArtists, searchQuery]);
-
+  const term = normalize(searchQuery);
+  const filteredPlaylists = useMemo(() => !term ? playlists : playlists.filter(playlist =>
+    normalize([playlist.name, playlist.description].join(' ')).includes(term)), [playlists, term]);
+  const filteredFollowing = useMemo(() => !term ? followingArtists : followingArtists.filter(artist =>
+    normalize([artist.name, artist.slug, artist.bio].join(' ')).includes(term)), [followingArtists, term]);
   const activeSongsList = useMemo(() => {
-    if (activeTab === 1) return filteredFavorites;
-    if (activeTab === 2) return filteredUploads;
-    if (activeTab === 3) return filteredDownloads;
-    return [];
-  }, [activeTab, filteredFavorites, filteredUploads, filteredDownloads]);
+    const songs = [[], favoriteSongs, uploads, downloadedSongs][activeTab] || [];
+    return filterSongs(songs, term);
+  }, [activeTab, favoriteSongs, uploads, downloadedSongs, term]);
 
   const songWithCover = useMemo(() => {
     return activeSongsList.find(
@@ -706,10 +264,6 @@ function ClientLibrary() {
         s.imageUrl.trim() !== '' &&
         !s.imageUrl.includes('tgdfbp3zivuqoxqxpltj')
     );
-  }, [activeSongsList]);
-
-  useEffect(() => {
-    setCoverImageError(false);
   }, [activeSongsList]);
 
   const handlePlayAll = (shuffleMode = false) => {
@@ -738,7 +292,7 @@ function ClientLibrary() {
     }
 
     if (shuffleMode) {
-      const shuffled = [...targetSongs].sort(() => Math.random() - 0.5);
+      const shuffled = shuffledTracks(targetSongs);
       playSong(shuffled[0], { queue: shuffled });
       showToast({
         severity: 'success',
@@ -785,7 +339,6 @@ function ClientLibrary() {
 
   return (
     <ClientLayout title={t('library.title')}>
-      {error && <Alert severity="error" sx={{ mb: 3, borderRadius: '14px' }}>{error}</Alert>}
 
       <style>{`
         @keyframes bounce-bar {
@@ -864,8 +417,11 @@ function ClientLibrary() {
             <Button
               variant="contained"
               onClick={() => {
+                setSearchQuery('');
                 setActiveTab(1);
-                handlePlayAll(false);
+                if (favoriteSongs.length) {
+                  playSong(favoriteSongs[0], { queue: favoriteSongs });
+                }
               }}
               sx={{
                 mt: 3,
@@ -873,7 +429,7 @@ function ClientLibrary() {
                 px: 4,
                 py: 1.25,
                 bgcolor: '#fff',
-                color: 'primary.main',
+                color: '#594bdd',
                 fontWeight: 900,
                 fontSize: '0.95rem',
                 boxShadow: '0 8px 25px rgba(0,0,0,0.1)',
@@ -924,48 +480,53 @@ function ClientLibrary() {
         {[
           {
             title: t('nav.playlists'),
+            section: 'playlists',
             count: playlists.length,
             icon: <PlaylistIcon sx={{ fontSize: 28, color: '#6c63ff' }} />,
             glow: 'rgba(108, 99, 255, 0.4)',
             cardGlow: '0 8px 24px rgba(108, 99, 255, 0.06)',
             accentColor: '#6c63ff',
-            onClick: () => setActiveTab(0),
+            onClick: () => { setSearchQuery(''); setActiveTab(0); },
           },
           {
             title: t('nav.favorites'),
+            section: 'favorites',
             count: favoriteSongs.length,
             icon: <FavoriteIcon sx={{ fontSize: 28, color: '#ff4e7c' }} />,
             glow: 'rgba(255, 78, 124, 0.4)',
             cardGlow: '0 8px 24px rgba(255, 78, 124, 0.06)',
             accentColor: '#ff4e7c',
-            onClick: () => setActiveTab(1),
+            onClick: () => { setSearchQuery(''); setActiveTab(1); },
           },
           {
             title: t('library.followingArtists'),
+            section: 'following',
             count: followingArtists.filter((a) => a.isFollowing !== false).length,
             icon: <FollowingIcon sx={{ fontSize: 28, color: '#10b981' }} />,
             glow: 'rgba(16, 185, 129, 0.4)',
             cardGlow: '0 8px 24px rgba(16, 185, 129, 0.06)',
             accentColor: '#10b981',
-            onClick: () => setActiveTab(4),
+            onClick: () => { setSearchQuery(''); setActiveTab(4); },
           },
           {
             title: t('library.myUploads'),
+            section: 'uploads',
             count: uploads.length,
             icon: <UploadIcon sx={{ fontSize: 28, color: '#a855f7' }} />,
             glow: 'rgba(168, 85, 247, 0.4)',
             cardGlow: '0 8px 24px rgba(168, 85, 247, 0.06)',
             accentColor: '#a855f7',
-            onClick: () => setActiveTab(2),
+            onClick: () => { setSearchQuery(''); setActiveTab(2); },
           },
           {
             title: t('common.download'),
+            section: 'downloads',
             count: downloadedSongs.length,
             icon: <DownloadIcon sx={{ fontSize: 28, color: '#06b6d4' }} />,
             glow: 'rgba(6, 182, 212, 0.4)',
             cardGlow: '0 8px 24px rgba(6, 182, 212, 0.06)',
             accentColor: '#06b6d4',
-            onClick: () => setActiveTab(3),
+            onClick: () => { setSearchQuery(''); setActiveTab(3); },
           },
         ].map((stat, i) => (
           <Grid size={{ xs: 12, sm: 6, md: 2.4 }} key={i} sx={{ display: 'flex', flexDirection: 'column' }}>
@@ -1023,7 +584,7 @@ function ClientLibrary() {
                   {stat.title}
                 </Typography>
                 <Typography variant="h5" sx={{ fontWeight: 900, mt: 0.25, color: 'text.primary', letterSpacing: -0.5 }}>
-                  {loading ? <CircularProgress size={18} /> : stat.count}
+                  {status[stat.section] === 'error' ? '—' : status[stat.section] === 'ready' ? stat.count : <CircularProgress size={18} />}
                 </Typography>
               </Box>
             </Paper>
@@ -1206,7 +767,13 @@ function ClientLibrary() {
       </Box>
 
       {/* ================= 4. TAB VIEWS CONTENT ================= */}
-      {loading ? (
+      {status[activeSection] === 'error' ? (
+        <Alert severity="error" action={
+          <Button color="inherit" onClick={() => refreshSection(activeSection)}>{t('fileUploader.retry')}</Button>
+        }>
+          {t('library.loadError')}
+        </Alert>
+      ) : loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 10 }}>
           <CircularProgress size={40} sx={{ color: tabColorConfig.color }} />
         </Box>
@@ -1216,7 +783,7 @@ function ClientLibrary() {
           {activeTab === 0 && (
             <Stack spacing={4.5}>
               {/* Redesigned Featured Playlist Horizontal Showcase */}
-              {featuredPlaylist && !searchQuery && (
+              {featuredPlaylist && !term && (
                 <Box>
                   <Typography variant="h6" sx={{ fontWeight: 900, mb: 2, letterSpacing: -0.5, opacity: 0.9 }}>
                     {t('library.featuredPlaylistTitle', 'Playlist nổi bật gần đây')}
@@ -1393,19 +960,24 @@ function ClientLibrary() {
                   </Grid>
 
                   {/* Grid Playlists */}
-                  {(searchQuery ? filteredPlaylists : otherPlaylists).map((playlist) => (
+                  {(term ? filteredPlaylists : otherPlaylists).map((playlist) => (
                     <Grid size={{ xs: 6, sm: 4, md: 3, lg: 2 }} key={playlist._id} sx={{ display: 'flex', flexDirection: 'column' }}>
                       <ClientPlaylistCard
                         playlist={playlist}
                         onClick={() => navigate(`/playlists/${playlist._id}`)}
                         onPlay={(e) => handlePlaySinglePlaylist(e, playlist)}
                         onEdit={() => handleOpenPlaylistDialog(playlist)}
-                        onDelete={() => handleDeletePlaylistClick(playlist)}
+                        onDelete={event => handleDeletePlaylistClick(event, playlist)}
                         showPrivacyBadge={true}
                       />
                     </Grid>
                   ))}
                 </Grid>
+                {term && !filteredPlaylists.length && (
+                  <Typography color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
+                    {t('records.noLists')}
+                  </Typography>
+                )}
               </Box>
             </Stack>
           )}
@@ -1449,12 +1021,12 @@ function ClientLibrary() {
                         position: 'relative',
                       }}
                     >
-                      {songWithCover && !coverImageError ? (
+                      {songWithCover && songWithCover.imageUrl !== failedCoverUrl ? (
                         <Box
                           component="img"
                           src={songWithCover.imageUrl}
                           alt="Cover"
-                          onError={() => setCoverImageError(true)}
+                          onError={() => setFailedCoverUrl(songWithCover.imageUrl)}
                           sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         />
                       ) : (
@@ -1536,6 +1108,8 @@ function ClientLibrary() {
                         song={song}
                         index={idx + 1}
                         showDuration={true}
+                        showFavoriteButton={activeTab !== 1}
+                        sx={{ gap: { xs: 0.75, sm: 2 }, px: { xs: 0.5, sm: 1.25 }, '& .mf-song-actions': { gap: 0 } }}
                         isCurrent={currentSong?._id === song._id}
                         isPlaying={isPlaying}
                         onPlay={() => playSong(song, { queue: activeSongsList })}
@@ -1921,427 +1495,21 @@ function ClientLibrary() {
         </>
       )}
 
-      {/* ================= 5. CREATE / EDIT PLAYLIST DIALOG ================= */}
-      <Dialog
-        open={playlistDialogOpen}
-        onClose={() => {
-          if (playlistSaving) return;
-          if (playlistCoverImageFilePreview) {
-            URL.revokeObjectURL(playlistCoverImageFilePreview);
-            setPlaylistCoverImageFilePreview('');
-          }
-          setPlaylistCoverImageFile(null);
-          setPlaylistDialogOpen(false);
-        }}
-        fullWidth
-        maxWidth="xs"
-        PaperProps={{
-          sx: {
-            borderRadius: '14px',
-            p: 1.5,
-            border: '1px solid',
-            borderColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
-            backgroundImage: (theme) => theme.palette.mode === 'dark'
-              ? 'radial-gradient(circle at top right, rgba(108, 99, 255, 0.12), transparent 60%)'
-              : 'radial-gradient(circle at top right, rgba(6, 182, 212, 0.1), transparent 60%)',
-          },
-        }}
-      >
-        <DialogTitle sx={{ fontWeight: 900, fontSize: '1.35rem', pb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          {isEditMode ? t('library.editPlaylistDialogTitle', 'Chỉnh sửa playlist') : t('library.createNewPlaylistCardTitle', 'Tạo playlist mới')}
-          <IconButton
-            size="small"
-            onClick={() => {
-              if (playlistSaving) return;
-              if (playlistCoverImageFilePreview) {
-                URL.revokeObjectURL(playlistCoverImageFilePreview);
-                setPlaylistCoverImageFilePreview('');
-              }
-              setPlaylistCoverImageFile(null);
-              setPlaylistDialogOpen(false);
-            }}
-            disabled={playlistSaving}
-          >
-            <CloseIcon />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: '16px !important' }}>
-          
-          {/* Centered Premium Image Preview Area */}
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mb: 0.5 }}>
-            {(() => {
-              const activeCoverUrl = (playlistCoverSource === 'upload' && playlistCoverImageFilePreview)
-                ? playlistCoverImageFilePreview
-                : playlistCoverImage;
+      {playlistEditor && (
+        <PlaylistEditorDialog
+          playlist={playlistEditor.playlist}
+          onClose={() => setPlaylistEditor(null)}
+          onSaved={() => refreshSection('playlists')}
+        />
+      )}
 
-              return (
-                <Tooltip title={activeCoverUrl ? t('library.viewFullImageTooltip', 'Click để xem ảnh kích thước đầy đủ') : ''} arrow>
-                  <Box
-                    onClick={() => activeCoverUrl && handleOpenImagePreview(activeCoverUrl)}
-                    sx={{
-                      width: 140,
-                      height: 140,
-                      borderRadius: '20px',
-                      overflow: 'hidden',
-                      position: 'relative',
-                      boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-                      border: '1.5px solid',
-                      borderColor: activeCoverUrl ? '#8b5cf6' : 'divider',
-                      backgroundColor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: activeCoverUrl ? 'pointer' : 'default',
-                      '&:hover .cover-hover-overlay': { opacity: 1 },
-                      '&:hover .cover-img': { transform: 'scale(1.05)' },
-                    }}
-                  >
-                    {activeCoverUrl ? (
-                      <>
-                        <Box
-                          className="cover-img"
-                          component="img"
-                          src={activeCoverUrl}
-                          sx={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.3s ease' }}
-                        />
-                        <Box
-                          className="cover-hover-overlay"
-                          sx={{
-                            position: 'absolute',
-                            inset: 0,
-                            bgcolor: 'rgba(15, 23, 42, 0.65)',
-                            backdropFilter: 'blur(3px)',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: '#fff',
-                            gap: 0.5,
-                            opacity: 0,
-                            transition: 'opacity 0.25s ease',
-                          }}
-                        >
-                          <ViewIcon sx={{ fontSize: 24, color: '#fff' }} />
-                          <Typography variant="caption" sx={{ fontSize: 11, fontWeight: 700 }}>
-                            {t('library.viewFullHd', 'Xem full HD')}
-                          </Typography>
-                        </Box>
-                      </>
-                    ) : (
-                      <MusicIcon sx={{ fontSize: 48, color: 'text.secondary', opacity: 0.4 }} />
-                    )}
-                  </Box>
-                </Tooltip>
-              );
-            })()}
-          </Box>
-
-          {/* Local Upload Form Row */}
-          <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mt: -1, mb: 0.5 }}>
-            <Button
-              variant="outlined"
-              component="label"
-              disabled={playlistSaving}
-              startIcon={<UploadIcon />}
-              sx={{
-                borderRadius: '12px',
-                textTransform: 'none',
-                fontWeight: 700,
-                fontSize: '0.8rem',
-                borderColor: 'rgba(108, 99, 255, 0.3)',
-                color: '#6c63ff',
-                py: 0.6,
-                px: 2,
-                flexShrink: 0,
-                '&:hover': {
-                  borderColor: '#6c63ff',
-                  bgcolor: 'rgba(108, 99, 255, 0.04)',
-                }
-              }}
-            >
-              {t('library.uploadImageBtn', 'Tải ảnh lên')}
-              <input
-                type="file"
-                hidden
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handlePlaylistCoverFileChange}
-              />
-            </Button>
-            
-            {playlistCoverSource === 'upload' && playlistCoverImageFile ? (
-              <Stack direction="row" alignItems="center" spacing={1} sx={{ flexGrow: 1, minWidth: 0 }}>
-                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                  <Typography variant="caption" fontWeight={700} noWrap sx={{ display: 'block' }}>
-                    {playlistCoverImageFile.name}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {(playlistCoverImageFile.size / 1024 / 1024).toFixed(2)} MB
-                  </Typography>
-                </Box>
-                <IconButton size="small" onClick={handleClearPlaylistCoverFile} disabled={playlistSaving} sx={{ p: 0.5 }}>
-                  <CloseIcon sx={{ fontSize: 16 }} />
-                </IconButton>
-              </Stack>
-            ) : (
-              <Typography variant="caption" color="text.secondary">
-                {t('library.imageFormatHint', 'JPEG, PNG, WebP (Tối đa 5MB)')}
-              </Typography>
-            )}
-          </Stack>
-
-          <TextField
-            autoFocus
-            label={t('library.playlistNameLabel', 'Tên playlist *')}
-            value={playlistName}
-            onChange={(e) => setPlaylistName(e.target.value)}
-            fullWidth
-            variant="outlined"
-            disabled={playlistSaving}
-            InputProps={{ sx: { borderRadius: '14px' } }}
-            InputLabelProps={{
-              sx: {
-                '&.MuiInputLabel-shrink': {
-                  backgroundColor: 'background.paper',
-                  px: 0.8,
-                  borderRadius: '4px',
-                },
-              }
-            }}
-          />
-
-          <TextField
-            label={t('library.descriptionLabel', 'Mô tả')}
-            value={playlistDescription}
-            onChange={(e) => setPlaylistDescription(e.target.value)}
-            fullWidth
-            multiline
-            minRows={2}
-            variant="outlined"
-            disabled={playlistSaving}
-            InputProps={{ sx: { borderRadius: '14px' } }}
-            InputLabelProps={{
-              sx: {
-                '&.MuiInputLabel-shrink': {
-                  backgroundColor: 'background.paper',
-                  px: 0.8,
-                  borderRadius: '4px',
-                },
-              }
-            }}
-          />
-
-          {/* Dynamic Unsplash Presets Row */}
-          <Box>
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                {t('library.webPresetsLabel', 'Hoặc chọn mẫu gợi ý từ Web:')}
-              </Typography>
-              <Tooltip title={t('library.refreshPresetsTooltip', 'Làm mới mẫu ảnh gợi ý')}>
-                <span>
-                  <IconButton
-                    size="small"
-                    onClick={handleShufflePresets}
-                    disabled={presetsLoading || playlistSaving}
-                    sx={{ color: 'text.secondary', p: 0.25 }}
-                  >
-                    {presetsLoading ? (
-                      <CircularProgress size={14} color="inherit" />
-                    ) : (
-                      <RefreshIcon sx={{ fontSize: 16 }} />
-                    )}
-                  </IconButton>
-                </span>
-              </Tooltip>
-            </Stack>
-            
-            <Stack
-              direction="row"
-              spacing={1.5}
-              sx={{
-                overflowX: 'auto',
-                pb: 1,
-                minHeight: 66,
-                WebkitOverflowScrolling: 'touch',
-                touchAction: 'pan-x',
-              }}
-            >
-              {currentPresets.map((preset, i) => (
-                <Box
-                  key={preset.id || i}
-                  onClick={() => !playlistSaving && handleSelectPreset(preset)}
-                  sx={{
-                    flexShrink: 0,
-                    width: 58,
-                    height: 58,
-                    borderRadius: '10px',
-                    overflow: 'hidden',
-                    cursor: playlistSaving ? 'default' : 'pointer',
-                    position: 'relative',
-                    border: '2.5px solid',
-                    borderColor: (playlistCoverSource === 'unsplash' && playlistCoverImage === preset.coverUrl) ? '#6c63ff' : 'transparent',
-                    boxShadow: (playlistCoverSource === 'unsplash' && playlistCoverImage === preset.coverUrl) ? '0 0 12px rgba(108,99,255,0.4)' : 'none',
-                    transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                    '&:hover': {
-                      transform: playlistSaving ? 'none' : 'scale(1.08)',
-                    },
-                  }}
-                  title={preset.photographer}
-                >
-                  <Box
-                    component="img"
-                    src={preset.thumbnailUrl}
-                    alt={preset.photographer}
-                    sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                </Box>
-              ))}
-              {!presetsLoading && !currentPresets.length && (
-                <Typography variant="caption" color="text.secondary">
-                  {t('library.noPresetsFound', 'Không tìm thấy gợi ý nào.')}
-                </Typography>
-              )}
-            </Stack>
-
-            {/* AI Cover Generation Suggestion Banner & Input */}
-            <Paper
-              elevation={0}
-              sx={{
-                mt: 1.75,
-                p: 1.75,
-                borderRadius: '16px',
-                background: (theme) =>
-                  theme.palette.mode === 'dark'
-                    ? 'linear-gradient(135deg, rgba(124, 58, 237, 0.15), rgba(99, 102, 241, 0.08))'
-                    : 'linear-gradient(135deg, rgba(124, 58, 237, 0.08), rgba(99, 102, 241, 0.04))',
-                border: '1px dashed rgba(139, 92, 246, 0.4)',
-              }}
-            >
-              <Stack spacing={1.25}>
-                <Stack direction="row" alignItems="center" justifyContent="space-between">
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <SparklesIcon sx={{ fontSize: 18, color: '#8b5cf6' }} />
-                    <Typography variant="subtitle2" sx={{ fontWeight: 800, fontSize: '0.85rem' }}>
-                      {t('library.aiCoverHeading', 'Chưa chọn được ảnh ưng ý? Sáng tạo với AI ✨')}
-                    </Typography>
-                  </Stack>
-                  <Chip
-                    label="AI Image"
-                    size="small"
-                    sx={{
-                      bgcolor: 'rgba(139, 92, 246, 0.15)',
-                      color: '#8b5cf6',
-                      fontWeight: 700,
-                      fontSize: 10,
-                    }}
-                  />
-                </Stack>
-
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <TextField
-                    placeholder={t('library.aiCoverPromptPlaceholder', 'Mô tả ảnh bìa (Ví dụ: Bầu trời đêm lung linh, lofi...)')}
-                    size="small"
-                    value={aiCoverPrompt}
-                    onChange={(e) => setAiCoverPrompt(e.target.value)}
-                    onKeyPress={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleGenerateAiCover();
-                      }
-                    }}
-                    disabled={aiCoverGenerating || playlistSaving}
-                    fullWidth
-                    InputProps={{
-                      sx: {
-                        borderRadius: '12px',
-                        fontSize: '0.8rem',
-                        bgcolor: (theme) =>
-                          theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.2)' : '#ffffff',
-                      },
-                    }}
-                  />
-                  <Button
-                    variant="contained"
-                    size="small"
-                    disabled={!aiCoverPrompt.trim() || aiCoverGenerating || playlistSaving}
-                    onClick={handleGenerateAiCover}
-                    startIcon={aiCoverGenerating ? <CircularProgress size={14} color="inherit" /> : <SparklesIcon sx={{ fontSize: 15 }} />}
-                    sx={{
-                      borderRadius: '12px',
-                      background: 'linear-gradient(135deg, #7c3aed, #4f46e5)',
-                      color: '#fff',
-                      fontWeight: 700,
-                      fontSize: '0.775rem',
-                      textTransform: 'none',
-                      whiteSpace: 'nowrap',
-                      py: 0.8,
-                      px: 2,
-                      boxShadow: '0 2px 8px rgba(124, 58, 237, 0.35)',
-                      '&:hover': {
-                        background: 'linear-gradient(135deg, #6d28d9, #4338ca)',
-                      },
-                    }}
-                  >
-                    {aiCoverGenerating ? t('library.aiCoverGenerating', 'Đang tạo...') : t('library.aiCoverGenerateBtn', 'Tạo với AI')}
-                  </Button>
-                </Stack>
-              </Stack>
-            </Paper>
-          </Box>
-
-          <FormControlLabel
-            control={
-              <Switch
-                checked={playlistIsPublic}
-                onChange={(e) => setPlaylistIsPublic(e.target.checked)}
-                color="primary"
-                disabled={playlistSaving}
-              />
-            }
-            label={
-              <Typography variant="body2" fontWeight={700}>
-                {playlistIsPublic ? t('library.publicPlaylistLabel', 'Công khai cho mọi người xem') : t('library.privatePlaylistLabel', 'Chỉ mình bạn truy cập (Riêng tư)')}
-              </Typography>
-            }
-          />
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
-          <Button
-            onClick={() => {
-              if (playlistSaving) return;
-              if (playlistCoverImageFilePreview) {
-                URL.revokeObjectURL(playlistCoverImageFilePreview);
-                setPlaylistCoverImageFilePreview('');
-              }
-              setPlaylistCoverImageFile(null);
-              setPlaylistDialogOpen(false);
-            }}
-            disabled={playlistSaving}
-            sx={{ borderRadius: '12px', fontWeight: 800, color: 'text.secondary' }}
-          >
-            {t('library.cancelBtn', 'Hủy')}
-          </Button>
-          <Button
-            onClick={handleSavePlaylist}
-            disabled={playlistSaving}
-            variant="contained"
-            sx={{
-              borderRadius: '12px',
-              px: 3.5,
-              fontWeight: 800,
-              background: 'linear-gradient(135deg, #6c63ff 0%, #00bcd4 100%)',
-              color: '#fff',
-              boxShadow: '0 4px 15px rgba(108, 99, 255, 0.3)',
-              transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-              '&:hover': {
-                background: 'linear-gradient(135deg, #5b54e0 0%, #00a4b8 100%)',
-                transform: 'scale(1.03)',
-              },
-            }}
-          >
-            {playlistSaving ? t('library.savingBtn', 'Đang lưu...') : t('library.saveBtn', 'Lưu lại')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {uploadEditor && (
+        <UploadSongDialog
+          song={uploadEditor.song}
+          onClose={() => setUploadEditor(null)}
+          onSaved={() => refreshSection('uploads')}
+        />
+      )}
 
       {/* ================= 6. DELETE CONFIRMATION DIALOG ================= */}
       <Dialog
@@ -2401,12 +1569,12 @@ function ClientLibrary() {
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button 
+          <Button
             onClick={() => {
               setSongDeleteConfirmOpen(false);
               setSongToDelete(null);
               setSongDeleteType('');
-            }} 
+            }}
             sx={{ borderRadius: '10px', color: 'text.secondary', fontWeight: 700 }}
           >
             {t('library.cancelBtn', 'Hủy')}
@@ -2417,213 +1585,6 @@ function ClientLibrary() {
         </DialogActions>
       </Dialog>
 
-      {/* ================= 7. UPLOAD SONG DIALOG ================= */}
-      <Dialog
-        open={uploadOpen}
-        onClose={() => {
-          if (uploading) return;
-          setUploadOpen(false);
-          resetUploadForm();
-        }}
-        fullWidth
-        maxWidth="sm"
-        PaperProps={{ sx: { borderRadius: '14px' } }}
-      >
-        <DialogTitle sx={{ fontWeight: 900, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          {editingUploadSong ? t('library.editSongDialogTitle', 'Chỉnh sửa bài hát') : t('library.uploadNewSongDialogTitle', 'Tải lên bài hát mới')}
-          <IconButton
-            size="small"
-            onClick={() => {
-              setUploadOpen(false);
-              resetUploadForm();
-            }}
-            disabled={uploading}
-          >
-            <CloseIcon />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2.5} sx={{ mt: 1 }}>
-            <TextField
-              label={t('library.songTitleOptionalLabel', 'Tên bài hát (tùy chọn)')}
-              value={uploadTitle}
-              onChange={(event) => setUploadTitle(event.target.value)}
-              fullWidth
-              InputProps={{ sx: { borderRadius: '14px' } }}
-            />
-            <TextField
-              label={t('library.lyricsOptionalLabel', 'Lời bài hát (tùy chọn)')}
-              value={uploadLyrics}
-              onChange={(event) => setUploadLyrics(event.target.value)}
-              multiline
-              minRows={3}
-              fullWidth
-              InputProps={{ sx: { borderRadius: '14px' } }}
-            />
-
-            <Box>
-              <Typography variant="caption" fontWeight={800} sx={{ color: 'text.secondary', display: 'block', mb: 1 }}>
-                {t('library.audioFileLabel', 'File âm thanh bài hát')} {editingUploadSong ? t('library.optionalSuffix', '(tùy chọn)') : '*'}
-              </Typography>
-              <FileUploader
-                file={uploadAudioFile}
-                onFileSelect={(file) => setUploadAudioFile(file)}
-                onFileRemove={() => setUploadAudioFile(null)}
-                accept="audio/*"
-                title={editingUploadSong ? t('library.dropNewAudioTitle', 'Kéo thả file nhạc mới hoặc') : t('library.dropAudioTitle', 'Kéo thả file bài hát hoặc')}
-                browseText={t('library.browseAudioText', 'chọn file nhạc')}
-                subtitle={t('library.audioFormatsSubtitle', 'MP3, WAV, FLAC, M4A · Tối đa 50 MB')}
-              />
-            </Box>
-
-            <Box>
-              <Typography variant="caption" fontWeight={800} sx={{ color: 'text.secondary', display: 'block', mb: 1 }}>
-                {t('library.coverImageOptionalLabel', 'Hình ảnh bìa bài hát (tùy chọn)')}
-              </Typography>
-              <Grid container spacing={2} alignItems="center">
-                <Grid size={{ xs: (uploadImageFile || uploadImageUrl || editingUploadSong?.imageUrl) ? 8 : 12 }}>
-                  <FileUploader
-                    file={uploadImageFile}
-                    onFileSelect={(file) => setUploadImageFile(file)}
-                    onFileRemove={() => setUploadImageFile(null)}
-                    accept="image/*"
-                    title={t('library.dropCoverTitle', 'Kéo thả ảnh bìa hoặc')}
-                    browseText={t('library.browseCoverText', 'chọn ảnh bìa')}
-                    subtitle={t('library.coverFormatsSubtitle', 'PNG, JPG, WEBP · Tối đa 10 MB')}
-                    compact
-                  />
-                </Grid>
-
-                {(uploadImageFile || uploadImageUrl || editingUploadSong?.imageUrl) && (
-                  <Grid size={{ xs: 4 }}>
-                    <Box
-                      sx={{
-                        width: '100%',
-                        height: 90,
-                        borderRadius: 2.5,
-                        border: '1px solid',
-                        borderColor: 'divider',
-                        overflow: 'hidden',
-                        display: 'grid',
-                        placeItems: 'center',
-                        bgcolor: 'action.hover',
-                        boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
-                      }}
-                    >
-                      <img
-                        src={
-                          uploadImageFile
-                            ? URL.createObjectURL(uploadImageFile)
-                            : (uploadImageUrl || editingUploadSong?.imageUrl)
-                        }
-                        alt="Cover preview"
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                    </Box>
-                  </Grid>
-                )}
-              </Grid>
-
-              {/* 🔗 DIRECT IMAGE URL INPUT */}
-              <TextField
-                fullWidth
-                size="small"
-                label={t('library.directImageUrlLabel', 'Hoặc dán link ảnh bìa trực tuyến (Image URL)')}
-                placeholder="https://example.com/cover.jpg"
-                value={uploadImageUrl}
-                onChange={(e) => setUploadImageUrl(e.target.value)}
-                InputProps={{
-                  sx: { borderRadius: '14px' },
-                }}
-                sx={{ mt: 1.5 }}
-                helperText={t('library.directImageUrlHelper', 'Dán link ảnh trực tiếp nếu bạn không muốn chọn file từ máy.')}
-              />
-            </Box>
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button
-            onClick={() => {
-              if (uploading) return;
-              setUploadOpen(false);
-              resetUploadForm();
-            }}
-            sx={{ borderRadius: '12px', color: 'text.secondary', fontWeight: 800 }}
-          >
-            {t('library.cancelBtn', 'Hủy')}
-          </Button>
-          <Button onClick={handleUploadSubmit} disabled={uploading} variant="contained" sx={{ borderRadius: '12px', px: 3.5, fontWeight: 800 }}>
-            {uploading
-              ? (editingUploadSong ? t('library.updatingBtn', 'Đang cập nhật...') : t('library.uploadingBtn', 'Đang tải lên...'))
-              : (editingUploadSong ? t('library.updateBtn', 'Cập nhật') : t('library.uploadNowBtn', 'Tải lên ngay'))}
-          </Button>
-        </DialogActions>
-      </Dialog>
-      {/* High-Resolution Image Preview Lightbox Dialog */}
-      <Dialog
-        open={imagePreviewDialogOpen}
-        onClose={() => setImagePreviewDialogOpen(false)}
-        maxWidth="sm"
-        fullWidth
-        PaperProps={{
-          sx: {
-            borderRadius: '14px',
-            overflow: 'hidden',
-            bgcolor: '#0f172a',
-            color: '#fff',
-            border: '1px solid rgba(139, 92, 246, 0.4)',
-            boxShadow: '0 20px 50px rgba(0,0,0,0.6)',
-          },
-        }}
-      >
-        <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pb: 1, pt: 2, px: 3 }}>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <SparklesIcon sx={{ color: '#a855f7', fontSize: 20 }} />
-            <Typography variant="h6" sx={{ fontWeight: 800, fontSize: '1.05rem', color: '#fff' }}>
-              {t('library.playlistCoverPreviewTitle', 'Ảnh bìa Playlist')}
-            </Typography>
-          </Stack>
-          <IconButton onClick={() => setImagePreviewDialogOpen(false)} sx={{ color: 'rgba(255,255,255,0.7)', '&:hover': { color: '#fff' } }}>
-            <CloseIcon />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent sx={{ p: 2.5, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          {previewImageUrl && (
-            <Box
-              component="img"
-              src={previewImageUrl}
-              alt="Full Cover Preview"
-              sx={{
-                width: '100%',
-                maxWidth: 480,
-                maxHeight: 480,
-                aspectRatio: '1/1',
-                borderRadius: 4,
-                objectFit: 'cover',
-                boxShadow: '0 12px 36px rgba(0,0,0,0.5)',
-                border: '1px solid rgba(255,255,255,0.1)',
-              }}
-            />
-          )}
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5, justifyContent: 'space-between' }}>
-          <Button
-            variant="outlined"
-            startIcon={<OpenIcon />}
-            onClick={() => window.open(previewImageUrl, '_blank')}
-            sx={{ borderRadius: '12px', borderColor: 'rgba(255,255,255,0.2)', color: '#fff', textTransform: 'none', fontWeight: 600, '&:hover': { borderColor: '#8b5cf6' } }}
-          >
-            {t('library.openInNewTabBtn', 'Mở trong tab mới')}
-          </Button>
-          <Button
-            variant="contained"
-            onClick={() => setImagePreviewDialogOpen(false)}
-            sx={{ borderRadius: '12px', bgcolor: '#7c3aed', color: '#fff', textTransform: 'none', fontWeight: 700, px: 3, '&:hover': { bgcolor: '#6d28d9' } }}
-          >
-            {t('library.closeBtn', 'Đóng')}
-          </Button>
-        </DialogActions>
-      </Dialog>
     </ClientLayout>
   );
 }

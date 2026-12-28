@@ -192,7 +192,7 @@ class AlignmentWorker:
         """Updates real-time pipeline stage, progress percentage, and human-friendly message for UI."""
         try:
             self.db.lyricsalignmentjobs.update_one(
-                {"_id": job_id},
+                {"_id": job_id, "status": "processing"},
                 {
                     "$set": {
                         "stage": stage,
@@ -344,11 +344,18 @@ class AlignmentWorker:
             self.update_job_progress(job_id, "ALIGNING", 70, "Đang đồng bộ nhịp điệu lời bài hát...")
             align_start = time.time()
             logger.info(f"[{job_id}] Running Vietnamese Wav2Vec2 CTC acoustic alignment ({config.CTC_MODEL_NAME})...")
+            def report_alignment(done, total):
+                self.update_job_progress(
+                    job_id, "ALIGNING", 70 + (16 * done // total),
+                    f"Đã phân tích {done}/{total} đoạn âm thanh",
+                )
+
             raw_words, _ = align_lyrics(
                 vocals_path,
                 plain_lyrics,
                 model_name=config.CTC_MODEL_NAME,
-                device=config.WORKER_DEVICE
+                device=config.WORKER_DEVICE,
+                progress_callback=report_alignment,
             )
             align_duration = round(time.time() - align_start, 3)
 

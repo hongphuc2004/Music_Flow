@@ -36,7 +36,7 @@ import ClientSongItem from '../../components/Layout/client/ClientSongItem';
 import { clientSongsApi, clientArtistApi, clientAlbumsApi, clientMvsApi } from '../../services/client.service';
 import ClientPlaylistCard from '../../components/Layout/client/ClientPlaylistCard';
 import MvPlayerDialog from '../../components/common/ui/client/MvPlayerDialog';
-import { useClientPlayer, useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
+import { useClientPlayer, useClientPlayerActions } from '../../features/player/ClientPlayerProvider';
 import useAppToast from '../../components/common/js/useAppToast';
 import ShareArtistModal from '../../components/common/ui/client/ShareArtistModal';
 import LiquidGlassButton from '../../components/common/ui/client/LiquidGlassButton';

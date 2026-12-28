@@ -16,7 +16,7 @@ import {
   BlockRounded as NoAdsIcon,
   BoltRounded as BoltIcon,
 } from '@mui/icons-material';
-import { useClientPlayer } from './ClientPlayerProvider';
+import { useClientPlayer } from '../../../features/player/ClientPlayerProvider';
 import { useLanguage } from '../../../context/LanguageContext';
 
 /**

@@ -91,7 +91,6 @@ services:
       GEMINI_MODEL: "${GEMINI_MODEL:-gemini-2.5-flash}"
 
   lyrics_sync_dev:
-    container_name: musicflow_lyrics_sync_dev
     profiles:
       - dev
     build:

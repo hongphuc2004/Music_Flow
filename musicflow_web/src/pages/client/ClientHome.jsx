@@ -1,66 +1,45 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { FeaturedTrack, ListeningGrid, MoodPicker } from './HomeHighlights';
+import { readRecentPlayedSongs } from '../../utils/recentPlayback';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Alert,
+  Alert, Menu, MenuItem, Skeleton,
   Avatar,
   Box,
   Button,
   CircularProgress,
   Grid,
-  IconButton,
-  Paper,
-  Slider,
   Stack,
   Typography,
-  Tooltip,
 } from '@mui/material';
 import {
-  PlayArrowRounded as PlayIcon,
-  PauseRounded as PauseIcon,
-  RepeatRounded as RepeatIcon,
-  SkipPreviousRounded as PrevIcon,
-  SkipNextRounded as NextIcon,
-  ShuffleRounded as ShuffleIcon,
-  MusicNoteRounded as MusicIcon,
-  AutoAwesomeRounded as SparklesIcon,
-  LibraryMusicRounded as LibraryMusicIcon,
+  TuneRounded,
   ChevronRightRounded as ArrowIcon,
   Check as CheckIcon,
   PersonAdd as FollowIcon,
-  QueueMusic as QueueMusicIcon,
-  FavoriteRounded as FavoriteIcon,
-  FavoriteBorderRounded as FavoriteBorderIcon,
-  DownloadRounded as DownloadIcon,
-  ShareRounded as ShareIcon,
   BoltRounded as BoltIcon,
   WavesRounded as WavesIcon,
   NightlightRounded as MoonIcon,
   LocalFireDepartmentRounded as FireIcon,
   WaterDropRounded as WaterIcon,
-  EmojiEventsRounded as TrophyIcon,
-  MicRounded as MicIcon,
-  RadioRounded as RadioIcon,
+  FavoriteRounded,
+  AppsRounded, LyricsRounded, MusicNoteRounded, AutoAwesomeRounded,
+  EqualizerRounded, CategoryRounded, PeopleRounded, QueueMusicRounded, ExpandMoreRounded,
 } from '@mui/icons-material';
 import ClientLayout from '../../components/Layout/client/ClientLayout';
 import { clientArtistApi, clientPlaylistsApi, clientSongsApi, clientFavoritesApi } from '../../services/client.service';
 import { getArtistPath } from '../../utils/shareUtil';
-import ClientQueueDrawer from '../../components/Layout/client/ClientQueueDrawer';
-import { useClientPlayer } from '../../components/Layout/client/ClientPlayerProvider';
-import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
+import ClientQueueDrawer from '../../features/player/ClientQueueDrawer';
+import { useClientPlayer } from '../../features/player/ClientPlayerProvider';
 import useAppToast from '../../components/common/js/useAppToast';
 import useClientSession from '../../hooks/useClientSession';
 import { scheduleIdleTask } from '../../utils/scheduleIdleTask';
 import ClientSongItem from '../../components/Layout/client/ClientSongItem';
 import ClientPlaylistCard from '../../components/Layout/client/ClientPlaylistCard';
-import PlayingEqualizer from '../../components/Layout/client/ClientPlayingEqualizer';
 import { getOptimizedImageUrl } from '../../utils/imageUtil';
 import ShareSongModal from '../../components/common/ui/client/ShareSongModal';
-import HeartFavoriteButton from '../../components/common/ui/client/HeartFavoriteButton';
 import ClientAdBannerCard from '../../components/common/ui/client/ClientAdBannerCard';
-import PremiumBadge from '../../components/common/ui/PremiumBadge';
-import PreviewDurationMarker from '../../components/common/ui/client/PreviewDurationMarker';
 import { useLanguage } from '../../context/LanguageContext';
-import { findActiveLyricIndex, getKaraokeWords } from '../../utils/lyrics.js';
 
 
 
@@ -76,119 +55,50 @@ function formatFollowerCount(count) {
 }
 
 
-function KaraokeLine({ words, audioRef, fallbackTime, isPlaying, onWordClick }) {
-  const wordRefs = useRef([]);
-  const lastPctRef = useRef([]);
+const homeFilters = [
+  ['all', AppsRounded], ['tracks', MusicNoteRounded], ['mood', AutoAwesomeRounded],
+  ['podium', EqualizerRounded], ['genres', CategoryRounded], ['artists', PeopleRounded],
+  ['playlists', QueueMusicRounded], ['lyrics', LyricsRounded],
+];
 
-  useEffect(() => {
-    lastPctRef.current = [];
-  }, [words]);
-
-  const applyProgress = useMemo(
-    () => (t) => {
-      for (let i = 0; i < words.length; i += 1) {
-        const el = wordRefs.current[i];
-        if (!el) continue;
-        const w = words[i];
-        const wStart = Number(w.startTime) || 0;
-        const wEnd = Number(w.endTime) || wStart + 0.3;
-        const wDur = Math.max(0.08, wEnd - wStart);
-
-        let pct = 0;
-        if (t >= wEnd) pct = 100;
-        else if (t > wStart) pct = Math.min(100, Math.max(0, ((t - wStart) / wDur) * 100));
-
-        const rounded = Math.round(pct * 2) / 2;
-        if (lastPctRef.current[i] !== rounded) {
-          lastPctRef.current[i] = rounded;
-          el.style.backgroundPosition = `${100 - rounded}% 0%`;
-        }
-      }
-    },
-    [words]
-  );
-
-  useEffect(() => {
-    if (!isPlaying) {
-      applyProgress(fallbackTime);
-    }
-  }, [isPlaying, fallbackTime, applyProgress]);
-
-  useEffect(() => {
-    if (!isPlaying || !audioRef?.current) return undefined;
-
-    let rafId;
-    const tick = () => {
-      if (audioRef.current) {
-        applyProgress(audioRef.current.currentTime || 0);
-      }
-      rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [isPlaying, audioRef, applyProgress]);
-
+function HomeFilter({ value, onChange, hasSong }) {
+  const { t } = useLanguage();
+  const [anchor, setAnchor] = useState(null);
   return (
-    <Box sx={{ display: 'inline-block' }}>
-      {words.map((w, wIdx) => (
-        <Box
-          key={wIdx}
-          component="span"
-          ref={(el) => {
-            wordRefs.current[wIdx] = el;
-          }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onWordClick(Number(w.startTime) || 0);
-          }}
-          sx={{
-            mr: 1,
-            display: 'inline-block',
-            fontWeight: 800,
-            fontSize: { xs: '1.1rem', sm: '1.25rem' },
-            lineHeight: 1.4,
-            backgroundImage:
-              'linear-gradient(90deg, #00e5ff 0%, #00e5ff 48%, rgba(255, 255, 255, 0.45) 52%, rgba(255, 255, 255, 0.45) 100%)',
-            backgroundSize: '200% 100%',
-            backgroundPosition: '100% 0%',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            cursor: 'pointer',
-            '&:hover': {
-              filter: 'brightness(1.2)',
-            },
-          }}
-        >
-          {w.text}
-        </Box>
-      ))}
-    </Box>
+    <>
+      <Button onClick={event => setAnchor(event.currentTarget)} aria-haspopup="menu" aria-expanded={Boolean(anchor)}
+        startIcon={<TuneRounded />} endIcon={<ExpandMoreRounded sx={{ transform: anchor ? 'rotate(180deg)' : 'none' }} />}
+        sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: anchor ? 'primary.main' : 'divider',
+          color: 'text.primary', px: 1.75, gap: 0.4, fontSize: 13, flexShrink: 0 }}>
+        {t('home.tabs.' + value)}
+      </Button>
+      <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{ list: { 'aria-label': t('listener.filter'), sx: { p: 0.75 } },
+          paper: { sx: { mt: 1, width: 218, borderRadius: 4, border: '1px solid', borderColor: 'divider',
+            boxShadow: '0 14px 42px #06081e30' } } }}>
+        {homeFilters.map(([tab, Icon]) => (
+          <MenuItem key={tab} selected={value === tab} disabled={tab === 'lyrics' && !hasSong}
+            onClick={() => { setAnchor(null); onChange(tab); }}
+            sx={{ gap: 1.5, borderRadius: 2.5, minHeight: 40, fontSize: 14, px: 1.5, my: 0.25,
+              color: value === tab ? 'primary.main' : 'text.primary', fontWeight: value === tab ? 600 : 500,
+              '&.Mui-selected': { bgcolor: 'action.selected' } }}>
+            <Box component={Icon} sx={{ fontSize: 19, color: value === tab ? 'inherit' : 'text.secondary' }} />
+            {t('home.tabs.' + tab)}
+            {value === tab && <CheckIcon sx={{ ml: 'auto', fontSize: 18 }} />}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
   );
 }
 
 function ClientHome() {
-  const { isLoggedIn } = useClientSession();
+  const { isLoggedIn, userId, userName } = useClientSession();
   const navigate = useNavigate();
   const { t } = useLanguage();
   const {
-    audioRef,
-    playSong,
-    currentSong,
-    isPlaying,
-    togglePlay,
-    seekTo,
-    currentTime,
-    duration,
-    lyricsLines,
-    hasSyncedLyrics,
-    lyricsLoading,
-    activeLyricIndex,
-    playPrevious,
-    playNext,
-    handleNext,
-    handlePrevious,
-    isPremiumPreview,
-    setOpenPremiumRequiredModal,
+    playSong, currentSong, isPlaying, togglePlay, setLyricsOpen,
   } = useClientPlayer();
   const [songs, setSongs] = useState([]);
   const [playlists, setPlaylists] = useState([]);
@@ -203,40 +113,6 @@ function ClientHome() {
   const [isPlaylistsExpanded, setIsPlaylistsExpanded] = useState(false);
   const [displayedSongCount, setDisplayedSongCount] = useState(8);
   const [loadingMoreSongs, setLoadingMoreSongs] = useState(false);
-  const [scrubTime, setScrubTime] = useState(null);
-  const [lyricsMode, setLyricsMode] = useState(() => localStorage.getItem('musicflow_lyrics_mode') || 'line');
-  const lyricItemRefs = useRef([]);
-  const lyricsContainerRef = useRef(null);
-  const [rafActiveIndex, setRafActiveIndex] = useState(-1);
-
-  useEffect(() => {
-    if (!isPlaying || !hasSyncedLyrics || !lyricsLines.length || !audioRef?.current) {
-      return undefined;
-    }
-
-    let rafId;
-    const syncLine = () => {
-      if (audioRef.current) {
-        const nextIdx = findActiveLyricIndex(lyricsLines, audioRef.current.currentTime || 0);
-        setRafActiveIndex((prev) => (prev === nextIdx ? prev : nextIdx));
-      }
-      rafId = requestAnimationFrame(syncLine);
-    };
-    rafId = requestAnimationFrame(syncLine);
-    return () => cancelAnimationFrame(rafId);
-  }, [isPlaying, hasSyncedLyrics, lyricsLines, audioRef]);
-
-  const effectiveActiveIndex = isPlaying ? rafActiveIndex : activeLyricIndex;
-
-  const displayDuration = (Number.isFinite(duration) && duration > 0) ? duration : (currentSong?.duration || 0);
-
-  const formatDuration = (seconds) => {
-    const safeSeconds = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
-    const mins = Math.floor(safeSeconds / 60);
-    const secs = safeSeconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -268,8 +144,12 @@ function ClientHome() {
     }
     return [...songs].sort((a, b) => (b.playCount || 0) - (a.playCount || 0)).slice(0, 10);
   }, [rankingSongs, songs]);
-  const spotlightSong = useMemo(() => songs[0] || null, [songs]);
-  const quickListenSongs = useMemo(() => songs.slice(0, 6), [songs]);
+  const [featuredIndex, setFeaturedIndex] = useState(0);
+  const spotlightSong = songs[featuredIndex] || songs[0];
+  const recentSongs = useMemo(() => readRecentPlayedSongs(userId, currentSong).slice(0, 6), [userId, currentSong]);
+  const quickListenSongs = recentSongs.length ? recentSongs : songs.slice(0, 6);
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening';
   const recommendedSongs = useMemo(() => songs.slice(0, displayedSongCount), [songs, displayedSongCount]);
   const activeHeroSong = currentSong || spotlightSong;
   const [favorite, setFavorite] = useState(false);
@@ -334,22 +214,6 @@ function ClientHome() {
       );
     } catch (error) {
       showToast({ severity: 'error', title: 'Lỗi', message: error.response?.data?.message || 'Không thể cập nhật yêu thích.' });
-    }
-  };
-
-  const handlePreviousTrack = async () => {
-    const success = await (playPrevious || handlePrevious)();
-    if (!success) {
-      // If at beginning or queue has only 1 song, restart current song
-      seekTo(0);
-      showToast({ severity: 'info', title: 'Thông báo', message: 'Đã phát lại từ đầu bài hát.' });
-    }
-  };
-
-  const handleNextTrack = async () => {
-    const success = await (playNext || handleNext)();
-    if (!success) {
-      showToast({ severity: 'info', title: 'Danh sách phát', message: 'Đã đến bài hát cuối cùng trong danh sách.' });
     }
   };
 
@@ -538,41 +402,16 @@ function ClientHome() {
     }
   };
 
-  // Synced Lyrics Autoscroll Effect
-  useEffect(() => {
-    if (!hasSyncedLyrics || effectiveActiveIndex < 0) return;
-    const container = lyricsContainerRef.current;
-    const activeLineElement = lyricItemRefs.current[effectiveActiveIndex];
-    if (!container || !activeLineElement) return;
-
-    const containerRect = container.getBoundingClientRect();
-    const lineRect = activeLineElement.getBoundingClientRect();
-    const lineTopInContainer = lineRect.top - containerRect.top + container.scrollTop;
-    const lineBottomInContainer = lineTopInContainer + lineRect.height;
-
-    const padding = 24;
-    const viewTop = container.scrollTop;
-    const viewBottom = viewTop + container.clientHeight;
-
-    if (lineTopInContainer < viewTop + padding || lineBottomInContainer > viewBottom - padding) {
-      const targetScrollTop = lineTopInContainer - (container.clientHeight * 0.38);
-      container.scrollTo({
-        top: Math.max(0, targetScrollTop),
-        behavior: 'smooth',
-      });
-    }
-  }, [effectiveActiveIndex, hasSyncedLyrics, lyricsLines]);
-
-  const [selectedMood, setSelectedMood] = useState(null);
   const [activeTabFilter, setActiveTabFilter] = useState('all');
 
-  const moodOrbs = useMemo(() => [
-    { id: 'hyper', label: t('home.moods.hyperLabel', 'Năng Lượng Bùng Nổ'), desc: t('home.moods.hyperDesc', 'Sôi động tràn trề'), icon: <BoltIcon />, color: '#ec4899', gradient: 'linear-gradient(135deg, #ec4899, #f43f5e)' },
-    { id: 'abyss', label: t('home.moods.abyssLabel', 'Tập Trung Sâu'), desc: t('home.moods.abyssDesc', 'Thư thái học tập & làm việc'), icon: <WavesIcon />, color: '#06b6d4', gradient: 'linear-gradient(135deg, #06b6d4, #3b82f6)' },
-    { id: 'cosmic', label: t('home.moods.cosmicLabel', 'Thư Giãn Êm Dịu'), desc: t('home.moods.cosmicDesc', 'Nhẹ nhàng sâu lắng'), icon: <MoonIcon />, color: '#6366f1', gradient: 'linear-gradient(135deg, #6366f1, #8b5cf6)' },
-    { id: 'party', label: t('home.moods.partyLabel', 'Sôi Động & Tiệc Tùng'), desc: t('home.moods.partyDesc', 'Giai điệu bùng cháy'), icon: <FireIcon />, color: '#f59e0b', gradient: 'linear-gradient(135deg, #f59e0b, #ef4444)' },
-    { id: 'rain', label: t('home.moods.rainLabel', 'Giai Điệu Ngày Mưa'), desc: t('home.moods.rainDesc', 'Lắng đọng cảm xúc'), icon: <WaterIcon />, color: '#38bdf8', gradient: 'linear-gradient(135deg, #38bdf8, #818cf8)' },
-  ], [t]);
+  const moods = [
+    { id: 'cosmic', icon: <MoonIcon />, color: '#c6b4ff' },
+    { id: 'hyper', icon: <BoltIcon />, color: '#ffca78' },
+    { id: 'abyss', icon: <WavesIcon />, color: '#71e3e3' },
+    { id: 'party', icon: <FireIcon />, color: '#ff999d' },
+    { id: 'rain', icon: <WaterIcon />, color: '#91baff' },
+    { id: 'romance', icon: <FavoriteRounded />, color: '#ff9cbf' },
+  ];
 
   const genreCapsules = useMemo(() => [
     { id: 'vpop', name: t('home.genres.vpopName', 'V-Pop Điểm Hẹn'), color: '#ec4899', icon: '🇻🇳', desc: t('home.genres.vpopDesc', 'Ca khúc Việt mới nhất') },
@@ -584,954 +423,98 @@ function ClientHome() {
   ], [t]);
 
   const handleMoodSelect = (mood) => {
-    setSelectedMood(mood.id);
-    navigate(`/ai-mood?mood=${mood.id}`);
+    if (!isLoggedIn) return handleAiDjClick();
+    navigate('/ai-mood', { state: { moodPrompt: t('listener.prompt_' + mood.id) } });
   };
-
-  const top3Podium = useMemo(() => topSongs.slice(0, 3), [topSongs]);
-  const restTopSongs = useMemo(() => topSongs.slice(3, 10), [topSongs]);
 
   return (
     <ClientLayout title={t('nav.home', 'Trang chủ')}>
       {error && <Alert severity="error" sx={{ mb: 2.5, borderRadius: 3 }}>{error}</Alert>}
 
       <Stack spacing={4} sx={{ width: '100%', pb: 4 }}>
-        {/* ── 0. TOP CATEGORY PILLS BAR ── */}
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{
-            overflowX: 'auto',
-            pb: 0.5,
-            WebkitOverflowScrolling: 'touch',
-            touchAction: 'pan-x',
-            scrollbarWidth: 'none',
-            '&::-webkit-scrollbar': { display: 'none' },
-          }}
-        >
-          {[
-            { id: 'all', label: t('home.tabs.all', '✨ Tất Cả') },
-            { id: 'lyrics', label: t('home.tabs.lyrics', '🎙️ Lời Bài Hát Trực Tiếp') },
-            { id: 'tracks', label: t('home.tabs.tracks', '🎧 Bài Hát Nổi Bật') },
-            { id: 'mood', label: t('home.tabs.mood', '⚡ Tâm Trạng & Cảm Xúc') },
-            { id: 'podium', label: t('home.tabs.podium', '🏆 Bảng Xếp Hạng') },
-            { id: 'genres', label: t('home.tabs.genres', '📻 Thể Loại Nhạc') },
-            { id: 'artists', label: t('home.tabs.artists', '🎤 Nghệ Sĩ Nổi Bật') },
-            { id: 'playlists', label: t('home.tabs.playlists', '📻 Danh Sách Phát') },
-          ].map((tab) => {
-            const isTabActive = activeTabFilter === tab.id;
-            return (
-              <Box
-                key={tab.id}
-                onClick={() => setActiveTabFilter(tab.id)}
-                sx={{
-                  flexShrink: 0,
-                  px: 2.25,
-                  py: 0.85,
-                  borderRadius: '9999px',
-                  cursor: 'pointer',
-                  fontSize: 13,
-                  fontWeight: isTabActive ? 850 : 600,
-                  whiteSpace: 'nowrap',
-                  bgcolor: isTabActive ? '#6c63ff' : (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
-                  color: isTabActive ? '#fff' : (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.7)' : '#334155',
-                  border: '1px solid',
-                  borderColor: isTabActive ? '#8c85ff' : (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
-                  boxShadow: isTabActive ? '0 4px 16px rgba(108, 99, 255, 0.45)' : 'none',
-                  transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                  '&:hover': {
-                    bgcolor: isTabActive ? '#5246e2' : (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.07)',
-                    transform: 'translateY(-1.5px)',
-                  },
-                }}
-              >
-                {tab.label}
-              </Box>
-            );
-          })}
+        <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
+          <Typography variant="h4" component="h1" sx={{ fontSize: { xs: 21, sm: 27 }, minWidth: 0 }} noWrap>
+            {t('discover.greeting' + greeting)}{isLoggedIn && userName ? ', ' + userName : ''}
+          </Typography>
+          <HomeFilter value={activeTabFilter} hasSong={Boolean(currentSong)}
+            onChange={tab => tab === 'lyrics' ? setLyricsOpen(true) : setActiveTabFilter(tab)} />
         </Stack>
 
-        {/* ── 1. 🔮 SÂN KHẤU TÂM ĐIỂM DÒNG CHẢY & LIVE LYRICS (UNIFIED MASTER HERO STAGE) ── */}
-        {(activeTabFilter === 'all' || activeTabFilter === 'tracks' || activeTabFilter === 'lyrics') && (
-          <Box
-            sx={{
-              position: 'relative',
-              borderRadius: { xs: 4, md: 6 },
-              overflow: 'hidden',
-              p: { xs: 2.5, sm: 3, md: 3.5 },
-              minHeight: { xs: 'auto', md: 260 },
-              background: (theme) => theme.palette.mode === 'dark'
-                ? 'linear-gradient(135deg, rgba(14, 20, 38, 0.96) 0%, rgba(7, 10, 22, 0.98) 100%)'
-                : 'linear-gradient(135deg, #181c32 0%, #1e1b4b 50%, #0f172a 100%)',
-              border: (theme) => theme.palette.mode === 'dark'
-                ? '1px solid rgba(165, 180, 252, 0.18)'
-                : '1px solid rgba(99, 102, 241, 0.35)',
-              boxShadow: (theme) => theme.palette.mode === 'dark'
-                ? '0 24px 60px -15px rgba(0, 0, 0, 0.75), 0 0 35px rgba(99, 102, 241, 0.2), inset 0 1px 1.5px rgba(255, 255, 255, 0.25)'
-                : '0 20px 50px -10px rgba(30, 27, 75, 0.45), 0 0 30px rgba(99, 102, 241, 0.25), inset 0 1px 1.5px rgba(255, 255, 255, 0.35)',
-            }}
-          >
-            {/* Dynamic Aurora Ambient Backlight */}
-            <Box
-              sx={{
-                position: 'absolute',
-                inset: 0,
-                backgroundImage: (currentSong?.imageUrl || spotlightSong?.imageUrl) ? `url(${currentSong?.imageUrl || spotlightSong?.imageUrl})` : 'none',
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                filter: 'blur(80px) saturate(2.4)',
-                opacity: (theme) => theme.palette.mode === 'dark' ? 0.38 : 0.45,
-                transform: 'scale(1.3)',
-                zIndex: 0,
-                pointerEvents: 'none',
-              }}
-            />
-
-            <Grid container spacing={{ xs: 2.5, md: 3.5 }} alignItems="center" sx={{ position: 'relative', zIndex: 2, width: '100%' }}>
-              {/* Left Column (5/12): Song Info + Full Vinyl Artwork Disc + Playback Controls */}
-              <Grid size={{ xs: 12, md: 5 }}>
-                <Stack spacing={2} alignItems="flex-start">
-                  {/* Song Title & Vinyl Row */}
-                  <Stack direction="row" spacing={2.5} alignItems="center" sx={{ width: '100%' }}>
-                    {/* 3D Vinyl Disc With Full Artwork */}
-                    <Box
-                      sx={{
-                        position: 'relative',
-                        width: { xs: 92, sm: 104 },
-                        height: { xs: 92, sm: 104 },
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Box
-                        className={isPlaying ? 'animate-vinyl-spin' : 'animate-vinyl-spin-paused'}
-                        sx={{
-                          width: '100%',
-                          height: '100%',
-                          borderRadius: '50%',
-                          backgroundImage: `url(${(currentSong || spotlightSong)?.imageUrl || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=400'})`,
-                          backgroundSize: 'cover',
-                          backgroundPosition: 'center',
-                          border: '3px solid rgba(255, 255, 255, 0.45)',
-                          boxShadow: '0 10px 28px rgba(0, 0, 0, 0.65), 0 0 24px rgba(108, 99, 255, 0.45)',
-                        }}
-                      />
-                    </Box>
-
-                    <Box sx={{ minWidth: 0, flexGrow: 1, overflow: 'hidden' }}>
-                      <Typography
-                        variant="h3"
-                        sx={{
-                          fontWeight: 950,
-                          letterSpacing: '-0.035em',
-                          mb: 0.5,
-                          background: 'linear-gradient(135deg, #ffffff 15%, #a5b4fc 50%, #00e5ff 100%)',
-                          WebkitBackgroundClip: 'text',
-                          WebkitTextFillColor: 'transparent',
-                          lineHeight: 1.15,
-                          fontSize: { xs: '1.45rem', sm: '1.8rem', md: '2rem' },
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {(currentSong || spotlightSong)?.title || 'Khám Phá MusicFlow'}
-                      </Typography>
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          color: 'rgba(255, 255, 255, 0.78)',
-                          fontWeight: 650,
-                          fontSize: { xs: 13, sm: 14.5 },
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {Array.isArray((currentSong || spotlightSong)?.artists)
-                          ? (currentSong || spotlightSong).artists.map(a => a?.name).filter(Boolean).join(', ')
-                          : ((currentSong || spotlightSong)?.artistText || 'Nhiều nghệ sĩ')}
-                      </Typography>
-                    </Box>
-                  </Stack>
-
-                  {/* Progress Bar (if song is loaded) */}
-                  {currentSong && (
-                    <Box sx={{ width: '100%', pr: { md: 2 } }}>
-                      <Box sx={{ position: 'relative', width: '100%', display: 'flex', alignItems: 'center' }}>
-                        <Slider
-                          size="small"
-                          min={0}
-                          max={displayDuration || 1}
-                          value={Math.min(scrubTime ?? currentTime, displayDuration || 1)}
-                          onChange={(_, val) => setScrubTime(Number(val))}
-                          onChangeCommitted={(_, val) => {
-                            seekTo(val);
-                            setScrubTime(null);
-                          }}
-                          sx={{
-                            color: '#6c63ff',
-                            height: 4,
-                            py: 1,
-                            '& .MuiSlider-thumb': {
-                              width: 10,
-                              height: 10,
-                              zIndex: 2,
-                              '&:hover, &.Mui-focusVisible': {
-                                boxShadow: '0 0 0 8px rgba(108, 99, 255, 0.2)',
-                              },
-                            },
-                            '& .MuiSlider-rail': { opacity: 0.25, bgcolor: '#fff' },
-                            '& .MuiSlider-track': { zIndex: 1 },
-                          }}
-                        />
-
-                        {/* Vạch ngăn giới hạn nghe thử 45s (Zing MP3 style) */}
-                        <PreviewDurationMarker
-                          isPremiumPreview={isPremiumPreview}
-                          duration={displayDuration}
-                          cutoffSeconds={45}
-                          onOpenModal={() => setOpenPremiumRequiredModal?.(true)}
-                        />
-                      </Box>
-                      <Stack direction="row" justifyContent="space-between" sx={{ mt: -0.5 }}>
-                        <Typography variant="caption" sx={{ fontSize: 11, opacity: 0.7, fontWeight: 600 }}>
-                          {formatDuration(scrubTime ?? currentTime)}
-                        </Typography>
-                        <Typography variant="caption" sx={{ fontSize: 11, opacity: 0.7, fontWeight: 600 }}>
-                          {formatDuration(displayDuration)}
-                        </Typography>
-                      </Stack>
-                    </Box>
-                  )}
-
-                  {/* Control Buttons Group */}
-                  <Stack direction="row" spacing={1.5} alignItems="center" sx={{ pt: 0.5, flexWrap: 'wrap', gap: 1 }}>
-                    {currentSong ? (
-                      <Button
-                        variant="contained"
-                        onClick={togglePlay}
-                        startIcon={isPlaying ? <PauseIcon sx={{ fontSize: 22 }} /> : <PlayIcon sx={{ fontSize: 22 }} />}
-                        sx={{
-                          background: 'linear-gradient(135deg, #8c85ff 0%, #6366f1 45%, #00e5ff 100%)',
-                          color: '#fff',
-                          fontWeight: 900,
-                          borderRadius: '9999px',
-                          px: 3.5,
-                          py: 1,
-                          fontSize: 14,
-                          textTransform: 'uppercase',
-                          letterSpacing: 0.5,
-                          boxShadow: '0 8px 24px rgba(99, 102, 241, 0.55)',
-                          '&:hover': {
-                            transform: 'scale(1.05)',
-                            boxShadow: '0 12px 30px rgba(99, 102, 241, 0.75)',
-                          },
-                          transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                        }}
-                      >
-                        {isPlaying ? t('home.pause', 'Tạm Dừng') : t('home.resume', 'Tiếp Tục')}
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="contained"
-                        onClick={() => spotlightSong && playSong(spotlightSong, { queue: songs })}
-                        startIcon={<PlayIcon sx={{ fontSize: 22 }} />}
-                        sx={{
-                          background: 'linear-gradient(135deg, #8c85ff 0%, #6366f1 45%, #00e5ff 100%)',
-                          color: '#fff',
-                          fontWeight: 900,
-                          borderRadius: '9999px',
-                          px: 3.5,
-                          py: 1,
-                          fontSize: 14,
-                          textTransform: 'uppercase',
-                          letterSpacing: 0.5,
-                          boxShadow: '0 8px 24px rgba(99, 102, 241, 0.55)',
-                          '&:hover': {
-                            transform: 'scale(1.05)',
-                            boxShadow: '0 12px 30px rgba(99, 102, 241, 0.75)',
-                          },
-                          transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                        }}
-                      >
-                        Phát Ngay
-                      </Button>
-                    )}
-
-                    {currentSong && (
-                      <Stack direction="row" spacing={0.5} alignItems="center">
-                        <Tooltip title="Bài trước" arrow>
-                          <IconButton size="small" onClick={handlePreviousTrack} sx={{ color: '#fff', '&:hover': { transform: 'scale(1.15)', color: '#00e5ff' } }}>
-                            <PrevIcon sx={{ fontSize: 22 }} />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Bài kế tiếp" arrow>
-                          <IconButton size="small" onClick={handleNextTrack} sx={{ color: '#fff', '&:hover': { transform: 'scale(1.15)', color: '#00e5ff' } }}>
-                            <NextIcon sx={{ fontSize: 22 }} />
-                          </IconButton>
-                        </Tooltip>
-                      </Stack>
-                    )}
-
-                    {/* Action icons capsule on Banner */}
-                    <Stack
-                      direction="row"
-                      spacing={0.5}
-                      alignItems="center"
-                      sx={{
-                        bgcolor: 'rgba(255, 255, 255, 0.08)',
-                        backdropFilter: 'blur(16px)',
-                        border: '1px solid rgba(255, 255, 255, 0.16)',
-                        borderRadius: '9999px',
-                        px: 1,
-                        py: 0.4,
-                      }}
-                    >
-                      <Tooltip title={favorite ? 'Bỏ thích' : 'Thêm vào yêu thích'} arrow>
-                        <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center' }}>
-                          <HeartFavoriteButton
-                            checked={favorite}
-                            onChange={handleToggleFavoriteHero}
-                            size={32}
-                            color="#ff4081"
-                            outlineColor="rgba(255, 255, 255, 0.85)"
-                          />
-                        </Box>
-                      </Tooltip>
-
-                      <Tooltip title="Tải xuống bài hát" arrow>
-                        <IconButton
-                          size="small"
-                          onClick={handleDownloadHero}
-                          sx={{
-                            color: 'rgba(255, 255, 255, 0.85)',
-                            p: 0.75,
-                            '&:hover': {
-                              transform: 'scale(1.15)',
-                              color: '#00e5ff',
-                              bgcolor: 'rgba(0, 229, 255, 0.15)',
-                            },
-                            transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                          }}
-                        >
-                          <DownloadIcon sx={{ fontSize: 18 }} />
-                        </IconButton>
-                      </Tooltip>
-
-                      <Tooltip title="Chia sẻ bài hát" arrow>
-                        <IconButton
-                          size="small"
-                          onClick={() => setShareOpen(true)}
-                          sx={{
-                            color: 'rgba(255, 255, 255, 0.85)',
-                            p: 0.75,
-                            '&:hover': {
-                              transform: 'scale(1.15)',
-                              color: '#6c63ff',
-                              bgcolor: 'rgba(108, 99, 255, 0.18)',
-                            },
-                            transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                          }}
-                        >
-                          <ShareIcon sx={{ fontSize: 18 }} />
-                        </IconButton>
-                      </Tooltip>
-
-                      <Tooltip title="Danh sách đang phát" arrow>
-                        <IconButton
-                          size="small"
-                          onClick={() => setQueueOpen(true)}
-                          sx={{
-                            color: queueOpen ? '#6c63ff' : 'rgba(255, 255, 255, 0.85)',
-                            p: 0.75,
-                            '&:hover': {
-                              transform: 'scale(1.15)',
-                              color: '#6c63ff',
-                              bgcolor: 'rgba(108, 99, 255, 0.18)',
-                            },
-                            transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                          }}
-                        >
-                          <QueueMusicIcon sx={{ fontSize: 18 }} />
-                        </IconButton>
-                      </Tooltip>
-                    </Stack>
-
-                    <Button
-                      variant="outlined"
-                      onClick={handleAiDjClick}
-                      startIcon={<SparklesIcon sx={{ fontSize: 16 }} />}
-                      sx={{
-                        borderColor: 'rgba(255, 255, 255, 0.2)',
-                        bgcolor: 'rgba(255, 255, 255, 0.06)',
-                        backdropFilter: 'blur(16px)',
-                        color: '#fff',
-                        fontWeight: 750,
-                        borderRadius: '9999px',
-                        px: 2.75,
-                        py: 0.95,
-                        fontSize: 13,
-                        textTransform: 'none',
-                        '&:hover': {
-                          borderColor: '#00e5ff',
-                          bgcolor: 'rgba(0, 229, 255, 0.12)',
-                          transform: 'scale(1.04)',
-                        },
-                        transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                      }}
-                    >
-                      AI DJ
-                    </Button>
-                  </Stack>
-                </Stack>
-              </Grid>
-
-              {/* Right Column (7/12): Apple Music Sing Live Synced Lyrics HUD */}
-              <Grid size={{ xs: 12, md: 7 }}>
-                <Box
-                  sx={{
-                    p: { xs: 2, sm: 2.5 },
-                    borderRadius: '14px',
-                    bgcolor: 'rgba(6, 9, 18, 0.55)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    backdropFilter: 'blur(20px)',
-                    position: 'relative',
-                    minHeight: { xs: 190, sm: 220 },
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {/* Lyrics Header Tag & Mode Selector */}
-                  <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1, px: 1, flexWrap: 'wrap', gap: 1 }}>
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <MicIcon sx={{ fontSize: 18, color: '#00e5ff' }} />
-                      <Typography sx={{ fontSize: 11.5, fontWeight: 850, textTransform: 'uppercase', letterSpacing: 1, color: '#00e5ff' }}>
-                        {hasSyncedLyrics ? t('home.liveLyrics', 'Lời Bài Hát Trực Tiếp') : t('home.lyrics', 'Lời Bài Hát')}
-                      </Typography>
-                    </Stack>
-
-                    {/* 🎛️ Dual Mode Selector: Karaoke (Từng Chữ) vs Timeline (Từng Dòng) */}
-                    {hasSyncedLyrics && (
-                      <Stack direction="row" spacing={0.5} sx={{ bgcolor: 'rgba(255,255,255,0.06)', p: 0.3, borderRadius: 2 }}>
-                        <Button
-                          size="small"
-                          onClick={() => {
-                            setLyricsMode('line');
-                            try { localStorage.setItem('musicflow_lyrics_mode', 'line'); } catch (e) { void e; }
-                          }}
-                          sx={{
-                            py: 0.2,
-                            px: 1.2,
-                            fontSize: '0.72rem',
-                            fontWeight: 800,
-                            textTransform: 'none',
-                            borderRadius: 1.5,
-                            minWidth: 'auto',
-                            bgcolor: lyricsMode === 'line' ? '#6c63ff' : 'transparent',
-                            color: lyricsMode === 'line' ? '#fff' : 'rgba(255,255,255,0.7)',
-                            '&:hover': {
-                              bgcolor: lyricsMode === 'line' ? '#6c63ff' : 'rgba(255,255,255,0.1)',
-                            },
-                          }}
-                        >
-                          🎵 Từng câu
-                        </Button>
-                        <Button
-                          size="small"
-                          onClick={() => {
-                            setLyricsMode('karaoke');
-                            try { localStorage.setItem('musicflow_lyrics_mode', 'karaoke'); } catch (e) { void e; }
-                          }}
-                          sx={{
-                            py: 0.2,
-                            px: 1.2,
-                            fontSize: '0.72rem',
-                            fontWeight: 800,
-                            textTransform: 'none',
-                            borderRadius: 1.5,
-                            minWidth: 'auto',
-                            bgcolor: lyricsMode === 'karaoke' ? '#00e5ff' : 'transparent',
-                            color: lyricsMode === 'karaoke' ? '#000' : 'rgba(255,255,255,0.7)',
-                            '&:hover': {
-                              bgcolor: lyricsMode === 'karaoke' ? '#00e5ff' : 'rgba(255,255,255,0.1)',
-                            },
-                          }}
-                        >
-                          🎙️ Karaoke
-                        </Button>
-                      </Stack>
-                    )}
-                  </Stack>
-
-                  {lyricsLoading ? (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                      <CircularProgress size={28} sx={{ color: '#6c63ff' }} />
-                    </Box>
-                  ) : lyricsLines.length === 0 ? (
-                    <Box sx={{ textAlign: 'center', py: 4 }}>
-                      <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}>
-                        {currentSong ? (currentSong.lyrics ? 'Lời bài hát chưa hỗ trợ chế độ chạy từng giây.' : 'Bài hát hiện chưa có lời.') : 'Phát một ca khúc để theo dõi lời bài hát trực tiếp.'}
-                      </Typography>
-                    </Box>
-                  ) : (
-                    <Box
-                      ref={lyricsContainerRef}
-                      sx={{
-                        maxHeight: 220,
-                        overflowY: 'auto',
-                        px: { xs: 1, sm: 2 },
-                        py: 1.5,
-                        maskImage: 'linear-gradient(to bottom, transparent 0%, #fff 15%, #fff 85%, transparent 100%)',
-                        WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, #fff 15%, #fff 85%, transparent 100%)',
-                        scrollbarWidth: 'none',
-                        '&::-webkit-scrollbar': { display: 'none' },
-                      }}
-                    >
-                      <Stack spacing={1.75} sx={{ py: 1.5 }}>
-                        {lyricsLines.map((line, index) => {
-                          const isActive = hasSyncedLyrics && index === effectiveActiveIndex;
-                          const isPast = hasSyncedLyrics && effectiveActiveIndex >= 0 && index < effectiveActiveIndex;
-                          const lineStartTime = Number(line.startTime ?? line.time) || 0;
-                          const karaokeWords =
-                            lyricsMode === 'karaoke' && isActive
-                              ? getKaraokeWords(line, lyricsLines[index + 1] || null)
-                              : [];
-                          const renderAsKaraoke = lyricsMode === 'karaoke' && isActive && karaokeWords.length > 0;
-
-                          return (
-                            <Box
-                              key={`${line.time}-${line.text}-${index}`}
-                              ref={(el) => {
-                                lyricItemRefs.current[index] = el;
-                              }}
-                              onClick={() => seekTo(lineStartTime)}
-                              sx={{
-                                textAlign: { xs: 'center', md: 'left' },
-                                cursor: 'pointer',
-                                py: 0.25,
-                              }}
-                            >
-                              {renderAsKaraoke ? (
-                                <KaraokeLine
-                                  words={karaokeWords}
-                                  audioRef={audioRef}
-                                  fallbackTime={currentTime}
-                                  isPlaying={isPlaying}
-                                  onWordClick={seekTo}
-                                />
-                              ) : (
-                                <Typography
-                                  variant="h5"
-                                  sx={{
-                                    fontWeight: lyricsMode === 'karaoke' ? 800 : (isActive ? 950 : 600),
-                                    fontSize:
-                                      lyricsMode === 'karaoke'
-                                        ? { xs: '1.1rem', sm: '1.25rem' }
-                                        : isActive
-                                        ? { xs: '1.25rem', sm: '1.45rem' }
-                                        : { xs: '0.9rem', sm: '1.02rem' },
-                                    lineHeight: 1.4,
-                                    color: isActive ? '#00e5ff' : isPast ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.58)',
-                                    textShadow:
-                                      lyricsMode !== 'karaoke' && isActive
-                                        ? '0 0 20px rgba(0, 229, 255, 0.85), 0 0 40px rgba(108, 99, 255, 0.5)'
-                                        : 'none',
-                                    transition: lyricsMode === 'karaoke' ? 'color 0.15s ease' : 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                                  }}
-                                >
-                                  {line.text}
-                                </Typography>
-                              )}
-                            </Box>
-                          );
-                        })}
-                      </Stack>
-                    </Box>
-                  )}
-                </Box>
-              </Grid>
-            </Grid>
+        {['all', 'tracks', 'mood'].includes(activeTabFilter) && (
+          <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: {
+            xs: 'minmax(0,1fr)', lg: activeTabFilter === 'all' && activeHeroSong ? 'minmax(0, 1.95fr) minmax(302px, 1fr)' : 'minmax(0,1fr)',
+          } }}>
+            {activeTabFilter !== 'mood' && (activeHeroSong ? (
+              <FeaturedTrack song={activeHeroSong} favorite={favorite} onFavorite={handleToggleFavoriteHero}
+                onShare={() => setShareOpen(true)} onDownload={handleDownloadHero} onQueue={() => setQueueOpen(true)}
+                playing={Boolean(currentSong && isPlaying)}
+                onPlay={() => currentSong ? togglePlay() : playSong(activeHeroSong, { queue: songs })}
+                index={featuredIndex} count={currentSong ? 1 : Math.min(5, songs.length)} onChange={setFeaturedIndex} />
+            ) : loading ? <Skeleton variant="rounded" height={310} sx={{ borderRadius: 5 }} /> : null)}
+            {['all', 'mood'].includes(activeTabFilter) && (
+              <MoodPicker moods={moods} onSelect={handleMoodSelect} onOpen={handleAiDjClick} />
+            )}
           </Box>
         )}
 
-        {/* ── Banner Quảng Cáo Gói PLUS (Phong cách Zing MP3 VIP Banner) ── */}
-        <ClientAdBannerCard />
+        {['all', 'tracks'].includes(activeTabFilter) && quickListenSongs.length > 0 && (
+          <ListeningGrid songs={quickListenSongs} recent={recentSongs.length > 0}
+            onMore={() => navigate(recentSongs.length ? '/discover?view=recent' : '/discover')}
+            onPlay={song => currentSong?._id === song._id ? togglePlay() : playSong(song, { queue: quickListenSongs })}
+            currentSong={currentSong} isPlaying={isPlaying} />
+        )}
 
-        {/* ── 3. ⚡ TRẠM NĂNG LƯỢNG CẢM XÚC: "THE MOOD REACTOR ORBS" ── */}
-        {(activeTabFilter === 'all' || activeTabFilter === 'mood') && (
+        {/* ── 8. 📻 TUYỂN TẬP PLAYLIST ĐẶC SẮC (Compact Sizing: 6 items / row) ── */}
+        {playlists.length > 0 && (activeTabFilter === 'all' || activeTabFilter === 'playlists') && (
           <Box>
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
               <Box>
-                <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-                  {t('home.moodMelodies', 'Giai Điệu Theo Cảm Xúc')}
+                <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.03em' }}>
+                  {t('home.featuredPlaylistsTitle', 'Tuyển Tập Playlist Đặc Sắc')}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
-                  {t('home.moodSubtitle', 'Lựa chọn cảm xúc để lắng nghe danh sách phát phù hợp nhất với tâm trạng của bạn')}
+                  {t('home.featuredPlaylistsSub', 'Bộ sưu tập được chọn lọc theo từng cung bậc cảm xúc')}
                 </Typography>
               </Box>
-              <Button
-                size="small"
-                onClick={() => navigate('/ai-mood')}
-                endIcon={<ArrowIcon />}
-                sx={{ color: '#8c85ff', fontWeight: 800, textTransform: 'none' }}
-              >
-                {t('home.exploreAiDj', 'Khám Phá Cùng AI DJ')}
-              </Button>
+              {playlists.length > 6 && (
+                <Button
+                  size="small"
+                  onClick={() => setIsPlaylistsExpanded((prev) => !prev)}
+                  sx={{ color: 'primary.main', fontWeight: 600, textTransform: 'none' }}
+                >
+                  {isPlaylistsExpanded ? t('home.collapse', 'Thu gọn') : t('home.seeAll', 'Xem tất cả')}
+                </Button>
+              )}
             </Stack>
-
             <Grid container spacing={2}>
-              {moodOrbs.map((orb) => {
-                const isOrbActive = selectedMood === orb.id;
-                return (
-                  <Grid size={{ xs: 6, sm: 4, md: 2.4 }} key={orb.id}>
-                    <Box
-                      onClick={() => handleMoodSelect(orb)}
-                      className="glass-card-interactive"
-                      sx={{
-                        p: 2.25,
-                        borderRadius: '14px',
-                        cursor: 'pointer',
-                        textAlign: 'center',
-                        position: 'relative',
-                        overflow: 'hidden',
-                        bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(12, 16, 30, 0.65)' : 'rgba(255, 255, 255, 0.8)',
-                        border: '1px solid',
-                        borderColor: isOrbActive ? orb.color : 'rgba(255, 255, 255, 0.08)',
-                        boxShadow: isOrbActive ? `0 0 30px ${orb.color}66` : 'none',
-                        '&:hover': {
-                          borderColor: orb.color,
-                          boxShadow: `0 12px 30px -5px ${orb.color}55`,
-                        },
-                      }}
-                    >
-                      {/* Orb Icon Glow */}
-                      <Box
-                        className="animate-orb-pulse"
-                        sx={{
-                          width: 54,
-                          height: 54,
-                          borderRadius: '50%',
-                          mx: 'auto',
-                          mb: 1.5,
-                          display: 'grid',
-                          placeItems: 'center',
-                          background: orb.gradient,
-                          color: '#fff',
-                          boxShadow: `0 8px 24px ${orb.color}66`,
-                        }}
-                      >
-                        {orb.icon}
-                      </Box>
-                      <Typography variant="subtitle2" fontWeight={850} noWrap sx={{ fontSize: 14 }}>
-                        {orb.label}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" noWrap sx={{ fontSize: 11.5, fontWeight: 550, display: 'block', mt: 0.25 }}>
-                        {orb.desc}
-                      </Typography>
-                    </Box>
-                  </Grid>
-                );
-              })}
+              {(isPlaylistsExpanded ? playlists.slice(0, 18) : playlists.slice(0, 6)).map((playlist) => (
+                <Grid size={{ xs: 6, sm: 4, md: 3, lg: 12 / Math.min(6, Math.max(4, playlists.length)) }} key={playlist._id}>
+                  <ClientPlaylistCard
+                    playlist={playlist}
+                    onClick={() => navigate(`/collections/${playlist._id}`)}
+                  />
+                </Grid>
+              ))}
             </Grid>
           </Box>
         )}
 
-        {/* ── 4. 🌊 DÒNG SÔNG ÂM THANH: "THE INFINITE FLOW RIBBON" (Quick Listen 6-Grid) ── */}
-        {(activeTabFilter === 'all' || activeTabFilter === 'tracks') && quickListenSongs.length > 0 && (
-          <Box>
-            <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em', mb: 2 }}>
-              {t('home.continueListening', 'Tiếp Tục Lắng Nghe')}
-            </Typography>
-            <Grid container spacing={2}>
-              {quickListenSongs.map((song, idx) => {
-                const isCurrent = currentSong?._id === song._id;
-                const flowScore = 98 - (idx * 2);
-                return (
-                  <Grid size={{ xs: 12, sm: 6, md: 4 }} key={`quick-flow-${song._id}`}>
-                    <Box
-                      onClick={() => {
-                        if (isCurrent) {
-                          togglePlay();
-                        } else {
-                          playSong(song, { queue: quickListenSongs });
-                        }
-                      }}
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 2,
-                        p: 1.25,
-                        pr: 2,
-                        borderRadius: '12px',
-                        cursor: 'pointer',
-                        bgcolor: (theme) => isCurrent
-                          ? (theme.palette.mode === 'dark' ? 'rgba(99, 102, 241, 0.2)' : 'rgba(99, 102, 241, 0.12)')
-                          : (theme.palette.mode === 'dark' ? 'rgba(12, 16, 30, 0.6)' : 'rgba(255, 255, 255, 0.95)'),
-                        border: '1px solid',
-                        borderColor: (theme) => isCurrent ? '#6c63ff' : (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)'),
-                        backdropFilter: 'blur(20px)',
-                        boxShadow: (theme) => isCurrent
-                          ? '0 0 25px rgba(108, 99, 255, 0.35)'
-                          : (theme.palette.mode === 'dark' ? 'none' : '0 4px 18px rgba(0, 0, 0, 0.06)'),
-                        transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-                        '&:hover': {
-                          borderColor: '#00e5ff',
-                          transform: 'translateY(-3px)',
-                          boxShadow: '0 12px 30px -8px rgba(0, 229, 255, 0.35)',
-                          '& .flow-play-btn': {
-                            opacity: 1,
-                            transform: 'scale(1)',
-                          },
-                        },
-                      }}
-                    >
-                      <Avatar
-                        src={getOptimizedImageUrl(song.imageUrl, 'song_thumb')}
-                        variant="rounded"
-                        sx={{
-                          width: 56,
-                          height: 56,
-                          borderRadius: '16px',
-                          flexShrink: 0,
-                          boxShadow: '0 6px 16px rgba(0,0,0,0.3)',
-                        }}
-                      />
-                      <Box sx={{ minWidth: 0, flexGrow: 1, overflow: 'hidden' }}>
-                        <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.2 }}>
-                          <Typography
-                            variant="body2"
-                            fontWeight={850}
-                            noWrap
-                            sx={{
-                              color: isCurrent ? '#00e5ff' : 'text.primary',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              display: 'block',
-                              width: '100%',
-                              fontSize: 14,
-                            }}
-                          >
-                            {song.title}
-                          </Typography>
-                        </Stack>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          noWrap
-                          sx={{
-                            display: 'block',
-                            fontWeight: 550,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            width: '100%',
-                          }}
-                        >
-                          {Array.isArray(song.artists) ? song.artists.map(a => a?.name).filter(Boolean).join(', ') : (song.artistText || 'Nghệ sĩ')}
-                        </Typography>
-                        <Typography variant="caption" sx={{ fontSize: 10, fontWeight: 800, color: '#00e5ff', mt: 0.25, display: 'inline-block' }}>
-                          ⚡ Flow Index {flowScore}%
-                        </Typography>
-                      </Box>
-                      <IconButton
-                        className="flow-play-btn"
-                        size="small"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (isCurrent) {
-                            togglePlay();
-                          } else {
-                            playSong(song, { queue: quickListenSongs });
-                          }
-                        }}
-                        aria-label={isCurrent && isPlaying ? 'Tạm dừng' : 'Phát'}
-                        sx={{
-                          opacity: isCurrent ? 1 : 0,
-                          transform: isCurrent ? 'scale(1)' : 'scale(0.8)',
-                          background: 'linear-gradient(135deg, #8c85ff, #6366f1)',
-                          color: '#fff',
-                          boxShadow: '0 6px 16px rgba(99, 102, 241, 0.5)',
-                          transition: 'all 0.2s ease',
-                          '&:hover': {
-                            transform: 'scale(1.15) !important',
-                          },
-                        }}
-                      >
-                        {isCurrent && isPlaying ? <PauseIcon sx={{ fontSize: 22 }} /> : <PlayIcon sx={{ fontSize: 22, ml: 0.2 }} />}
-                      </IconButton>
-                    </Box>
-                  </Grid>
-                );
-              })}
-            </Grid>
-          </Box>
-        )}
+        {activeTabFilter === 'all' && <ClientAdBannerCard />}
 
-        {/* ── 5. 🏆 BỤC VINH QUANG: "THE SONIC PODIUM" (Top 3 3D Matrix + List) ── */}
-        {(activeTabFilter === 'all' || activeTabFilter === 'podium') && top3Podium.length >= 3 && (
+        {(activeTabFilter === 'all' || activeTabFilter === 'podium') && topSongs.length > 0 && (
           <Box>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
-              <Box>
-                <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-                  {t('home.top3Weekly', 'Top 3 Thịnh Hành Tuần Này')}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
-                  {t('home.top3WeeklySub', 'Những ca khúc dẫn đầu bảng xếp hạng âm nhạc hiện tại')}
-                </Typography>
-              </Box>
-              <Button
-                size="small"
-                onClick={() => navigate('/rankings')}
-                endIcon={<ArrowIcon />}
-                sx={{ color: '#8c85ff', fontWeight: 800, textTransform: 'none' }}
-              >
-                {t('home.viewFullCharts', 'Xem Toàn Bộ BXH')}
+            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+              <Typography variant="h5">{t('listener.chart')}</Typography>
+              <Button size="small" onClick={() => navigate('/rankings')} endIcon={<ArrowIcon />}>
+                {t('home.seeAll')}
               </Button>
             </Stack>
-
-            <Grid container spacing={2.5} alignItems="flex-end" sx={{ mb: 3 }}>
-              {/* Podium #02 (Silver Cyan - Left) */}
-              <Grid size={{ xs: 12, md: 4 }}>
-                <Box
-                  onClick={() => {
-                    if (currentSong?._id === top3Podium[1]?._id) {
-                      togglePlay();
-                    } else {
-                      playSong(top3Podium[1], { queue: topSongs });
-                    }
-                  }}
-                  className="podium-silver"
-                  sx={{
-                    p: 3,
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    cursor: 'pointer',
-                    minHeight: 260,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-                    '&:hover': { transform: 'translateY(-6px)' },
-                  }}
-                >
-                  <Typography sx={{ fontSize: 24, fontWeight: 950, color: '#00e5ff', mb: 1, letterSpacing: 1 }}>
-                    #02
-                  </Typography>
-                  <Avatar
-                    src={getOptimizedImageUrl(top3Podium[1].imageUrl, 'song_card')}
-                    sx={{ width: 80, height: 80, borderRadius: '12px', mb: 1.5, boxShadow: '0 8px 24px rgba(0, 229, 255, 0.35)' }}
-                  />
-                  <Stack direction="row" alignItems="center" justifyContent="center" spacing={0.6} sx={{ maxWidth: '100%', mb: 0.5 }}>
-                    <Typography variant="subtitle1" fontWeight={900} noWrap sx={{ color: '#fff' }}>
-                      {top3Podium[1].title}
-                    </Typography>
-                    {Boolean(top3Podium[1].isPremium) && <PremiumBadge sx={{ flexShrink: 0 }} />}
-                  </Stack>
-                  <Typography variant="caption" noWrap sx={{ maxWidth: '100%', fontWeight: 600, color: 'rgba(255, 255, 255, 0.75)' }}>
-                    {Array.isArray(top3Podium[1].artists) ? top3Podium[1].artists.map(a => a?.name).join(', ') : top3Podium[1].artistText}
-                  </Typography>
-                </Box>
-              </Grid>
-
-              {/* Podium #01 (Gold Neon - Center Tallest) */}
-              <Grid size={{ xs: 12, md: 4 }}>
-                <Box
-                  onClick={() => {
-                    if (currentSong?._id === top3Podium[0]?._id) {
-                      togglePlay();
-                    } else {
-                      playSong(top3Podium[0], { queue: topSongs });
-                    }
-                  }}
-                  className="podium-gold"
-                  sx={{
-                    p: 3.5,
-                    borderRadius: '16px',
-                    textAlign: 'center',
-                    cursor: 'pointer',
-                    minHeight: 300,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-                    '&:hover': { transform: 'translateY(-8px) scale(1.02)' },
-                  }}
-                >
-                  <Typography sx={{ fontSize: 32, fontWeight: 950, color: '#ffd700', mb: 1, letterSpacing: 1, textShadow: '0 2px 10px rgba(0,0,0,0.5)' }}>
-                    👑 #01 QUÁN QUÂN
-                  </Typography>
-                  <Avatar
-                    src={getOptimizedImageUrl(top3Podium[0].imageUrl, 'song_card')}
-                    sx={{ width: 100, height: 100, borderRadius: '14px', mb: 1.5, boxShadow: '0 12px 30px rgba(255, 215, 0, 0.45)' }}
-                  />
-                  <Stack direction="row" alignItems="center" justifyContent="center" spacing={0.8} sx={{ maxWidth: '100%', mb: 0.5 }}>
-                    <Typography variant="h6" fontWeight={950} noWrap sx={{ fontSize: 18, color: '#fff' }}>
-                      {top3Podium[0].title}
-                    </Typography>
-                    {Boolean(top3Podium[0].isPremium) && <PremiumBadge sx={{ flexShrink: 0 }} />}
-                  </Stack>
-                  <Typography variant="caption" noWrap sx={{ maxWidth: '100%', fontWeight: 700, color: 'rgba(255, 255, 255, 0.75)' }}>
-                    {Array.isArray(top3Podium[0].artists) ? top3Podium[0].artists.map(a => a?.name).join(', ') : top3Podium[0].artistText}
-                  </Typography>
-                </Box>
-              </Grid>
-
-              {/* Podium #03 (Bronze Purple - Right) */}
-              <Grid size={{ xs: 12, md: 4 }}>
-                <Box
-                  onClick={() => {
-                    if (currentSong?._id === top3Podium[2]?._id) {
-                      togglePlay();
-                    } else {
-                      playSong(top3Podium[2], { queue: topSongs });
-                    }
-                  }}
-                  className="podium-bronze"
-                  sx={{
-                    p: 3,
-                    borderRadius: '14px',
-                    textAlign: 'center',
-                    cursor: 'pointer',
-                    minHeight: 240,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-                    '&:hover': { transform: 'translateY(-6px)' },
-                  }}
-                >
-                  <Typography sx={{ fontSize: 24, fontWeight: 950, color: '#c084fc', mb: 1, letterSpacing: 1 }}>
-                    #03
-                  </Typography>
-                  <Avatar
-                    src={getOptimizedImageUrl(top3Podium[2].imageUrl, 'song_card')}
-                    sx={{ width: 76, height: 76, borderRadius: '18px', mb: 1.5, boxShadow: '0 8px 24px rgba(192, 132, 252, 0.35)' }}
-                  />
-                  <Stack direction="row" alignItems="center" justifyContent="center" spacing={0.6} sx={{ maxWidth: '100%', mb: 0.5 }}>
-                    <Typography variant="subtitle1" fontWeight={900} noWrap sx={{ color: '#fff' }}>
-                      {top3Podium[2].title}
-                    </Typography>
-                    {Boolean(top3Podium[2].isPremium) && <PremiumBadge sx={{ flexShrink: 0 }} />}
-                  </Stack>
-                  <Typography variant="caption" noWrap sx={{ maxWidth: '100%', fontWeight: 600, color: 'rgba(255, 255, 255, 0.75)' }}>
-                    {Array.isArray(top3Podium[2].artists) ? top3Podium[2].artists.map(a => a?.name).join(', ') : top3Podium[2].artistText}
-                  </Typography>
-                </Box>
-              </Grid>
-            </Grid>
-
-            {/* Rest of Top Songs List (Top 4 - 10) */}
             <Grid container spacing={2}>
-              {restTopSongs.map((song, index) => (
-                <Grid size={{ xs: 12, sm: 6 }} key={`rest-top-${song._id}`}>
+              {topSongs.map((song, index) => (
+                <Grid size={{ xs: 12, sm: 6 }} key={`rank-${song._id}`}>
                   <ClientSongItem
                     song={song}
-                    index={index + 4}
+                    index={index + 1}
                     isCurrent={currentSong?._id === song._id}
                     isPlaying={isPlaying}
                     onPlay={() => {
@@ -1553,7 +536,7 @@ function ClientHome() {
           <Box>
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
               <Box>
-                <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
+                <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.03em' }}>
                   {t('home.exploreGenresTitle', 'Khám Phá Thể Loại Âm Nhạc')}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
@@ -1564,7 +547,7 @@ function ClientHome() {
                 size="small"
                 onClick={() => navigate('/genres')}
                 endIcon={<ArrowIcon />}
-                sx={{ color: '#8c85ff', fontWeight: 800, textTransform: 'none' }}
+                sx={{ color: 'primary.main', fontWeight: 600, textTransform: 'none' }}
               >
                 {t('home.allGenres', 'Tất Cả Thể Loại')}
               </Button>
@@ -1610,7 +593,7 @@ function ClientHome() {
           <Box>
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
               <Box>
-                <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
+                <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.03em' }}>
                   {t('home.featuredArtistsTitle', 'Nghệ Sĩ Nổi Bật')}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
@@ -1621,7 +604,7 @@ function ClientHome() {
                 <Button
                   size="small"
                   onClick={() => setIsArtistsExpanded((prev) => !prev)}
-                  sx={{ color: '#8c85ff', fontWeight: 800, textTransform: 'none' }}
+                  sx={{ color: 'primary.main', fontWeight: 600, textTransform: 'none' }}
                 >
                   {isArtistsExpanded ? t('home.collapse', 'Thu gọn') : t('home.seeAll', 'Xem tất cả')}
                 </Button>
@@ -1634,24 +617,13 @@ function ClientHome() {
                 return (
                   <Grid size={{ xs: 6, sm: 4, md: 2 }} key={artist._id} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                     <Box sx={{ position: 'relative', width: { xs: 96, md: 115 }, height: { xs: 96, md: 115 }, mb: 1.75 }}>
-                      {/* Glowing Saturn Orbit Ring */}
-                      <Box
-                        className="animate-saturn-orbit"
-                        sx={{
-                          position: 'absolute',
-                          inset: -6,
-                          borderRadius: '50%',
-                          border: '2px solid rgba(99, 102, 241, 0.3)',
-                          boxShadow: '0 0 16px rgba(99, 102, 241, 0.25)',
-                        }}
-                      />
                       <Avatar
                         src={getOptimizedImageUrl(artist.avatar, 'avatar')}
                         sx={{
                           width: '100%',
                           height: '100%',
                           cursor: 'pointer',
-                          boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
+                          border: '1px solid', borderColor: 'divider',
                           transition: 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
                           '&:hover': { transform: 'scale(1.08)' },
                         }}
@@ -1662,7 +634,7 @@ function ClientHome() {
                     </Box>
                     <Typography
                       variant="subtitle2"
-                      fontWeight={900}
+                      fontWeight={700}
                       noWrap
                       sx={{
                         maxWidth: '100%',
@@ -1707,44 +679,9 @@ function ClientHome() {
           </Box>
         )}
 
-        {/* ── 8. 📻 TUYỂN TẬP PLAYLIST ĐẶC SẮC (Compact Sizing: 6 items / row) ── */}
-        {(activeTabFilter === 'all' || activeTabFilter === 'playlists') && (
-          <Box>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-              <Box>
-                <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em' }}>
-                  {t('home.featuredPlaylistsTitle', 'Tuyển Tập Playlist Đặc Sắc')}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 550 }}>
-                  {t('home.featuredPlaylistsSub', 'Bộ sưu tập được chọn lọc theo từng cung bậc cảm xúc')}
-                </Typography>
-              </Box>
-              {playlists.length > 6 && (
-                <Button
-                  size="small"
-                  onClick={() => setIsPlaylistsExpanded((prev) => !prev)}
-                  sx={{ color: '#8c85ff', fontWeight: 800, textTransform: 'none' }}
-                >
-                  {isPlaylistsExpanded ? t('home.collapse', 'Thu gọn') : t('home.seeAll', 'Xem tất cả')}
-                </Button>
-              )}
-            </Stack>
-            <Grid container spacing={2}>
-              {(isPlaylistsExpanded ? playlists.slice(0, 18) : playlists.slice(0, 6)).map((playlist) => (
-                <Grid size={{ xs: 6, sm: 4, md: 3, lg: 2 }} key={playlist._id}>
-                  <ClientPlaylistCard
-                    playlist={playlist}
-                    onClick={() => navigate(`/collections/${playlist._id}`)}
-                  />
-                </Grid>
-              ))}
-            </Grid>
-          </Box>
-        )}
-
-        {/* ── 9. 🎧 ĐỀ XUẤT TOÀN DIỆN CHO BẠN (Infinite Stream Feed) ── */}
+        {/* Recommended tracks */}
         <Box>
-          <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: '-0.03em', mb: 2.5 }}>
+          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.03em', mb: 2.5 }}>
             {t('discover.forYouTitle', 'Gợi Ý Dành Riêng Cho Bạn')}
           </Typography>
           {loading ? (

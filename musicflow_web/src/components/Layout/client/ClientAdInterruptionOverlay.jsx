@@ -4,7 +4,7 @@ import SkipNextRoundedIcon from '@mui/icons-material/SkipNextRounded';
 import WorkspacePremiumRoundedIcon from '@mui/icons-material/WorkspacePremiumRounded';
 import CampaignRoundedIcon from '@mui/icons-material/CampaignRounded';
 import { useNavigate } from 'react-router-dom';
-import { useClientPlayer, useClientPlayerActions } from './ClientPlayerProvider';
+import { useClientPlayer, useClientPlayerActions } from '../../../features/player/ClientPlayerProvider';
 import { clientAdsApi } from '../../../services/client.service';
 import { useLanguage } from '../../../context/LanguageContext';
 

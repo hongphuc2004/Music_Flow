@@ -14,7 +14,7 @@ import {
   ThumbUpOutlined,
 } from '@mui/icons-material';
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
-import { useClientPlayer } from '../../components/Layout/client/ClientPlayerProvider';
+import { useClientPlayer } from '../player/ClientPlayerProvider';
 import { useLanguage } from '../../context/LanguageContext';
 import { clientAssistantApi } from '../../services/api';
 import { useAssistant } from './AssistantProvider';

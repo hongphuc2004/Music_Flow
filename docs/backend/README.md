@@ -1,6 +1,6 @@
 # Backend — musicflow_backend
 
-Backend cung cấp hệ thống API RESTful toàn diện cho nền tảng âm nhạc MusicFlow, xây dựng trên nền tảng Node.js / Express 5 và MongoDB, tích hợp đa mô hình AI (Google Gemini & Mistral AI), Cloudinary CDN, và hàng đợi xử lý âm thanh đồng bộ nhịp lời bài hát.
+Backend cung cấp hệ thống API RESTful toàn diện cho nền tảng âm nhạc MusicFlow, xây dựng trên nền tảng Node.js / Express 5 và MongoDB, tích hợp đa mô hình AI (Google Gemini và Groq), Cloudinary CDN, và hàng đợi xử lý âm thanh đồng bộ nhịp lời bài hát.
 
 ---
 
@@ -8,6 +8,7 @@ Backend cung cấp hệ thống API RESTful toàn diện cho nền tảng âm nh
 
 ```
 musicflow_backend/
+├── tests/                            ← Kiểm thử backend, chạy bằng npm test
 ├── package.json
 ├── .env.dev                           ← Cấu hình môi trường local dev
 ├── .env.prod                          ← Cấu hình production
@@ -34,27 +35,20 @@ musicflow_backend/
     │   ├── playlist.controller.js
     │   ├── song.controller.js
     │   └── subscription.controller.js
-    ├── services/                      ← 20 services xử lý nghiệp vụ lõi & AI Suite
-    │   ├── adaptiveRecommendation.service.js
-    │   ├── aiAutoTagging.service.js
-    │   ├── aiLyricsAlignerRouter.service.js
-    │   ├── aiModeration.service.js
-    │   ├── aiOrchestrator.service.js
-    │   ├── aiQuota.service.js
+    ├── services/
+    │   ├── ai/
+    │   │   ├── assistant/             ← Hội thoại, phân luồng và hạn mức ứng dụng
+    │   │   ├── providers/             ← Groq, Gemini, vector và hình ảnh
+    │   │   ├── mood/                  ← Phân tích cảm xúc, tạo và sửa playlist
+    │   │   └── analysis/              ← Phân tích và kiểm duyệt bài hát
+    │   ├── recommendation/            ← Hồ sơ sở thích và gợi ý
+    │   ├── search/                    ← Tìm trong kho và liên kết ngoài
     │   ├── artist-analytics.service.js
-    │   ├── assistant.service.js
-    │   ├── geminiRouter.service.js
-    │   ├── imageGenerator.service.js
+    │   ├── email.service.js
     │   ├── lyrics.service.js
-    │   ├── mistralEnricher.service.js
-    │   ├── mistralProvider.service.js
     │   ├── notificationTrigger.service.js
     │   ├── payment.service.js
-    │   ├── personalization.service.js
-    │   ├── recommendation.service.js
-    │   ├── search.service.js
-    │   ├── song.service.js
-    │   └── songIntelligence.service.js
+    │   └── song.service.js
     ├── jobs/                          ← Các tác vụ nền tự động (Cron/Interval)
     │   ├── monthlyListeners.job.js    ← Tính toán lượt nghe hàng tháng của nghệ sĩ
     │   ├── subscriptionExpiry.job.js  ← Quét & cập nhật gói cước Premium hết hạn
@@ -79,7 +73,6 @@ musicflow_backend/
 | `multer` | ^2.0 | Xử lý upload multipart/form-data |
 | `multer-storage-cloudinary` | ^4.0 | Adapter tích hợp trực tiếp Multer với Cloudinary |
 | `@google/generative-ai` | ^0.24 | Google Gemini API (AI DJ, Chatbot, Auto-tagging) |
-| `@mistralai/mistralai` | ^2.6 | Mistral AI API (Multi-provider fallback, NLP enricher) |
 | `music-metadata` | ^7.14 | Đọc bitrate, codec, duration gốc từ file âm thanh |
 | `express-rate-limit` | ^8.6 | Giới hạn tần suất request (chống spam/brute-force) |
 | `winston` + `morgan` | ^3.19 + ^1.11 | Hệ thống log chi tiết cấu trúc JSON & file/console |
@@ -124,7 +117,7 @@ GOOGLE_CLIENT_ID=your_google_oauth_client_id.apps.googleusercontent.com
 # AI API Keys
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-2.5-flash
-MISTRAL_API_KEY=your_mistral_api_key
+GROQ_API_KEY=
 
 # CORS & Domain
 CORS_ORIGINS=http://localhost:5173,http://localhost:3000

@@ -9,7 +9,7 @@ import { ColorModeContext } from './context/ColorModeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { AssistantProvider } from './features/assistant/AssistantProvider';
 import AssistantHost from './features/assistant/AssistantHost';
-import ClientPlayerBoundary from './components/Layout/client/ClientPlayerBoundary';
+import ClientPlayerBoundary from './features/player/ClientPlayerBoundary';
 
 // Admin Pages
 const Dashboard = createLazyRoute('/admin/dashboard');

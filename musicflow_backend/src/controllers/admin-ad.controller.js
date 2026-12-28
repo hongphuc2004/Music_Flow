@@ -1,5 +1,10 @@
 const Advertisement = require("../models/ad.model");
 
+function invalidAudience(tiers) {
+  return tiers !== undefined &&
+    (!Array.isArray(tiers) || tiers.length !== 1 || tiers[0] !== "basic");
+}
+
 /**
  * GET /api/admin/ads/stats/overview
  * Thống kê toàn diện từ dữ liệu tracking thực tế
@@ -139,7 +144,7 @@ exports.createAd = async (req, res) => {
       duration = 15,
       canSkip = false,
       skipAfterSeconds = 5,
-      applicableTiers = ["basic", "go"],
+      applicableTiers,
       isActive = true,
       priority = 1,
     } = req.body;
@@ -156,6 +161,9 @@ exports.createAd = async (req, res) => {
       return res.status(400).json({ success: false, message: "Quảng cáo âm thanh yêu cầu phải có Audio URL." });
     }
 
+    if (invalidAudience(applicableTiers)) {
+      return res.status(400).json({ success: false, message: "Quảng cáo chỉ áp dụng cho gói Basic." });
+    }
     const newAd = await Advertisement.create({
       title: String(title).trim(),
       description: String(description).trim(),
@@ -166,7 +174,6 @@ exports.createAd = async (req, res) => {
       duration: Number(duration) || 15,
       canSkip: Boolean(canSkip),
       skipAfterSeconds: Number(skipAfterSeconds) || 5,
-      applicableTiers: Array.isArray(applicableTiers) && applicableTiers.length > 0 ? applicableTiers : ["basic", "go"],
       isActive: Boolean(isActive),
       priority: Number(priority) || 1,
       impressionCount: 0,
@@ -226,7 +233,10 @@ exports.updateAd = async (req, res) => {
     if (duration !== undefined) ad.duration = Number(duration) || 15;
     if (canSkip !== undefined) ad.canSkip = Boolean(canSkip);
     if (skipAfterSeconds !== undefined) ad.skipAfterSeconds = Number(skipAfterSeconds) || 5;
-    if (applicableTiers !== undefined && Array.isArray(applicableTiers)) ad.applicableTiers = applicableTiers;
+    if (invalidAudience(applicableTiers)) {
+      return res.status(400).json({ success: false, message: "Quảng cáo chỉ áp dụng cho gói Basic." });
+    }
+    ad.applicableTiers = ["basic"];
     if (isActive !== undefined) ad.isActive = Boolean(isActive);
     if (priority !== undefined) ad.priority = Number(priority) || 1;
 
@@ -255,6 +265,7 @@ exports.toggleAdStatus = async (req, res) => {
       return res.status(404).json({ success: false, message: "Không tìm thấy quảng cáo." });
     }
 
+    ad.applicableTiers = ["basic"];
     ad.isActive = !ad.isActive;
     await ad.save();
 

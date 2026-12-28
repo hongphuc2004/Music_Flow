@@ -663,7 +663,7 @@ const uploadSong = async (body, files, userId, userRole) => {
     });
 
     // Trigger non-blocking AI Content Moderation
-    const aiModerationService = require("./aiModeration.service");
+    const aiModerationService = require("./ai/analysis/aiModeration.service");
     aiModerationService.processSongModeration(song._id).catch((err) =>
       console.warn("[AIModeration] Async moderation error on upload:", err.message)
     );
@@ -755,7 +755,7 @@ const updateSong = async (songId, body, files, userId, userRole) => {
     await song.save();
 
     // Trigger non-blocking AI Content Moderation
-    const aiModerationService = require("./aiModeration.service");
+    const aiModerationService = require("./ai/analysis/aiModeration.service");
     aiModerationService.processSongModeration(song._id).catch((err) =>
       console.warn("[AIModeration] Async moderation error on update:", err.message)
     );

@@ -1,8 +1,8 @@
-const { populateSongs, refresh } = require("../services/assistantSongHistory");
-const { dailyUsage } = require("../services/aiQuota.service");
+const { populateSongs, refresh } = require("../services/ai/assistant/assistantSongHistory");
+const { dailyUsage } = require("../services/ai/assistant/aiQuota.service");
 const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
-const AssistantService = require("../services/assistant.service");
+const AssistantService = require("../services/ai/assistant/assistant.service");
 const AssistantConversation = require("../models/assistant-conversation.model");
 const AssistantMessage = require("../models/assistant-message.model");
 const MoodPlaylist = require("../models/mood-playlist.model");
@@ -18,7 +18,7 @@ async function isListener(req) {
   return Boolean(await User.exists({ _id: req.userId, role: "user" }));
 }
 
-const moodEdit = require("../services/moodEdit.service");
+const moodEdit = require("../services/ai/mood/moodEdit.service");
 
 function listenerAction(handler) {
   return async (req, res) => {
@@ -105,6 +105,7 @@ exports.sendMessage = async (req, res) => {
       pendingMessages.add(key);
     }
     const result = await AssistantService.processMessage({
+      requestId: req.body.requestId,
       sourcePlaylistId,
       targetSongId,
       prompt,
@@ -129,6 +130,7 @@ exports.sendMessage = async (req, res) => {
         pendingConfirmations: result.pendingConfirmations || [],
         assistantMessage: result.assistantMessage,
         metadata: result.metadata,
+        replayed: Boolean(result.replayed),
       },
     });
   } catch (error) {
@@ -348,7 +350,7 @@ exports.getQuota = async (req, res) => {
   try {
     const actorId = req.userId;
     const actorRole = req.userRole || "user";
-    const aiQuotaService = require("../services/aiQuota.service");
+    const aiQuotaService = require("../services/ai/assistant/aiQuota.service");
 
     if (actorRole === "admin") {
       return res.json({

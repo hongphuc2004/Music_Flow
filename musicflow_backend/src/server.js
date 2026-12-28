@@ -47,6 +47,13 @@ const { startSubscriptionExpiryJob } = require("./jobs/subscriptionExpiry.job");
 const { startSongIntelligenceJob } = require("./jobs/songIntelligence.job");
 
 const app = express();
+if (process.env.AI_TEXT_POOL_ENABLED === "true") {
+  const { configuredPools } = require("./services/ai/providers/textPool.service");
+  for (const [tier, sources] of Object.entries(configuredPools())) {
+    if (!sources.length) console.warn("[AI] No approved providers for %s. Local fallback only.", tier);
+    else console.info("[AI] %s providers: %s", tier, sources.join(", "));
+  }
+}
 
 // Trust proxy for reverse proxy platforms (Render, Cloudflare, etc.)
 app.set("trust proxy", 1);
@@ -299,4 +306,6 @@ app.listen(PORT, () => {
   logger.info(`Server running on port ${PORT}`);
   logger.info(`Env file: ${envFileName}`);
   logger.info(`Cloudinary folder: ${cloudinaryRootFolder}`);
+  const geminiRouter = require("./services/ai/providers/geminiRouter.service");
+  geminiRouter.startAutoModelSync();
 });

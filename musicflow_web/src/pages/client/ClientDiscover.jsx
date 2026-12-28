@@ -1,3 +1,4 @@
+import { readRecentPlayedSongs } from '../../utils/recentPlayback';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -35,7 +36,8 @@ import {
   clientSongsApi,
   clientTopicsApi,
 } from '../../services/client.service';
-import { useClientPlayerActions } from '../../components/Layout/client/ClientPlayerProvider';
+import useClientSession from '../../hooks/useClientSession';
+import { useClientPlayerActions, useClientPlayerMeta } from '../../features/player/ClientPlayerProvider';
 import ClientSongMoreMenu from '../../components/Layout/client/ClientSongMoreMenu';
 import ClientAdBannerCard from '../../components/common/ui/client/ClientAdBannerCard';
 import MvPlayerDialog from '../../components/common/ui/client/MvPlayerDialog';
@@ -111,22 +113,6 @@ const toSlug = (str) => {
     .replace(/-+/g, '-');
 };
 
-const getRecentPlayedStorageKey = () => {
-  const userId = localStorage.getItem('userId') || 'anonymous';
-  return `musicflow_recent_played_${userId}`;
-};
-
-const readRecentPlayedSongs = () => {
-  try {
-    const raw = localStorage.getItem(getRecentPlayedStorageKey());
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-};
-
 const getPersonalizedGreeting = (t) => {
   const hour = new Date().getHours();
   if (hour >= 5 && hour < 12) {
@@ -155,6 +141,8 @@ function ClientDiscover() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { playSong } = useClientPlayerActions();
+  const { currentSong } = useClientPlayerMeta();
+  const { userId } = useClientSession();
   const [songs, setSongs] = useState([]);
   const [newReleases, setNewReleases] = useState([]);
   const [releaseRegion, setReleaseRegion] = useState('all'); // 'all' | 'vietnam' | 'international'
@@ -292,8 +280,8 @@ function ClientDiscover() {
     }
   };
 
-  const recentSongs = useMemo(() => readRecentPlayedSongs().slice(0, 6), []);
-  const recentQueue = recentSongs.length > 0 ? recentSongs : songs.slice(0, 6);
+  const recentQueue = useMemo(() => readRecentPlayedSongs(userId, currentSong).slice(0, activeCategory === 'recent' ? 30 : 6),
+    [userId, currentSong, activeCategory]);
 
   const top100Cards = useMemo(() => {
     if (trendingSongs.length > 0) return trendingSongs;
@@ -1453,6 +1441,7 @@ function ClientDiscover() {
           <ClientAdBannerCard />
 
           {/* ── 3.5. 🕒 DẤU CHÂN ÂM NHẠC GẦN ĐÂY (NẾU CÓ DỮ LIỆU) ── */}
+          {activeCategory === 'recent' && !recentQueue.length && <Typography color="text.secondary">{t('listener.noRecent')}</Typography>}
           {(activeCategory === 'all' || activeCategory === 'recent') && recentQueue.length > 0 && (
             <Box>
               <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 2 }}>

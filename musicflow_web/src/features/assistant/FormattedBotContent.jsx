@@ -34,7 +34,7 @@ function isTrustedExternalMusicUrl(value) {
   }
 }
 
-export function BotSongItem({ num, title, rawArtist, matchedSong, onPlaySong, allSongs }) {
+export function BotSongItem({ num, title, rawArtist, matchedSong, onPlaySong, allSongs, matchReason }) {
   const normKey = normalizeSongSearch(title);
   const [fetchedSong, setFetchedSong] = useState(() => {
     if (matchedSong) return null;
@@ -203,7 +203,7 @@ export function BotSongItem({ num, title, rawArtist, matchedSong, onPlaySong, al
         >
           {displayTitle}
         </Typography>
-        {displayArtist && (
+        {(displayArtist || matchReason) && (
           <Typography
             variant="caption"
             noWrap
@@ -215,7 +215,7 @@ export function BotSongItem({ num, title, rawArtist, matchedSong, onPlaySong, al
               fontWeight: 600,
             }}
           >
-            {displayArtist}
+            {[displayArtist, matchReason].filter(Boolean).join(' · ')}
           </Typography>
         )}
       </Box>
@@ -248,8 +248,10 @@ export function BotSongItem({ num, title, rawArtist, matchedSong, onPlaySong, al
 }
 
 export default function FormattedBotContent({ content, metadata, playlists, linkedPlaylist, onPlaySong }) {
-  if (!content) return null;
-  const lines = content.split('\n');
+  const lines = (content || '').split('\n');
+  const direct = metadata?.songs?.length ? metadata.songs : metadata?.song ? [metadata.song] : [];
+  const cards = /^(?:search_song|search_music|search_artist|search_lyrics_results|song_disambiguation|play_song(?:_by_lyrics|_artist|_genre)?)$/.test(metadata?.type)
+    && !metadata?.toolResults?.length ? direct.filter(song => song?._id && song.title) : [];
 
   // Collect all known songs from metadata, linkedPlaylist, and playlists
   const availableSongs = [];
@@ -275,18 +277,21 @@ export default function FormattedBotContent({ content, metadata, playlists, link
         // Check if line is numbered song list: e.g. "1. Cô Đơn Trong Nhà Mình - Hoài Lâm" or "1. Cô Đơn Trong Nhà Mình — Hoài Lâm"
         const numberedMatch = trimmed.match(/^(\d+)[.)]\s*(.+)$/);
         if (numberedMatch) {
+          if (cards.length) return null;
           const num = numberedMatch[1];
-          const rawTitle = numberedMatch[2];
+          const reason = numberedMatch[2].match(/\s+\((khớp [^()]+)\)$/u);
+          const rawTitle = reason ? numberedMatch[2].slice(0, reason.index) : numberedMatch[2];
           const parts = rawTitle.split(/\s*[-—–]\s*/);
           const title = parts[0].replace(/^["'“”]|["'“”]$/g, '').trim();
           const artist = parts.slice(1).join(' - ').replace(/^["'“”]|["'“”]$/g, '').trim();
 
           const normTarget = normalizeSongSearch(title);
-          const matchedSong = availableSongs.find((s) => {
+          const listedSong = metadata?.songs?.[Number(num) - 1];
+          const matchedSong = (listedSong && rawTitle.startsWith(listedSong.title) && listedSong) || availableSongs.find((s) => {
             if (!s || !s.title) return false;
             const sNorm = normalizeSongSearch(s.title);
             return sNorm === normTarget || sNorm.includes(normTarget) || normTarget.includes(sNorm);
-          }) || (metadata?.songs && metadata.songs[parseInt(num, 10) - 1]);
+          }) || listedSong;
 
           return (
             <BotSongItem
@@ -294,6 +299,7 @@ export default function FormattedBotContent({ content, metadata, playlists, link
               num={num}
               title={title}
               rawArtist={artist}
+              matchReason={reason?.[1]}
               matchedSong={matchedSong}
               onPlaySong={onPlaySong}
               allSongs={availableSongs}
@@ -381,6 +387,21 @@ export default function FormattedBotContent({ content, metadata, playlists, link
           </Typography>
         );
       })}
+      {cards.length > 0 && (
+        <Stack spacing={0.85} sx={{ maxHeight: 360, overflowY: 'auto', '& > *': { flexShrink: 0 } }}>
+          {cards.map((song, index) => (
+            <BotSongItem
+              key={song._id}
+              num={index + 1}
+              title={song.title}
+              matchedSong={song}
+              matchReason={metadata.matchReasons?.[song._id] && 'khớp ' + metadata.matchReasons[song._id]}
+              onPlaySong={onPlaySong}
+              allSongs={cards}
+            />
+          ))}
+        </Stack>
+      )}
       {externalLinks.length > 0 && (
         <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ pt: 0.5 }}>
           {externalLinks.map((link) => (

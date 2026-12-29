@@ -451,7 +451,7 @@ export default function PlaylistEditorDialog({ playlist, onClose, onSaved }) {
           <Box>
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                {t('library.webPresetsLabel', 'Hoặc chọn mẫu gợi ý từ Web:')}
+                {t('library.webPresetsLabel', 'Hoặc chọn mẫu gợi ý từ hệ thống:')}
               </Typography>
               <Tooltip title={t('library.refreshPresetsTooltip', 'Làm mới mẫu ảnh gợi ý')}>
                 <span>

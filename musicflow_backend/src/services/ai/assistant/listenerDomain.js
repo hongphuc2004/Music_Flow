@@ -1,5 +1,6 @@
 const { normalizeText } = require("../../../utils/string.util");
-const { resolveArtistFromPrompt } = require("./aiIntent.service");
+const { resolveArtistFromPrompt, resolveGenreFromPrompt } = require("./aiIntent.service");
+const { askForSongClue } = require("./listenerRouting.service");
 
 const redirect = "Mình hỗ trợ âm nhạc và cách dùng MusicFlow. Bạn muốn tìm bài hát hay chọn nhạc theo tâm trạng?";
 const clarify = "Bạn muốn tìm bài hát, chọn nhạc theo cảm xúc hay hỏi về tính năng nào của MusicFlow?";
@@ -86,6 +87,20 @@ function checkPlan(prompt, calls = [], response = "") {
   const text = normalizeText(prompt);
   for (const call of calls || []) {
     const { name, args } = call || {};
+    if (name === "get_song_story" &&
+        !/\b(?:y nghia|thong diep|cau chuyen|noi (?:ve|len) (?:dieu )?gi|giai thich|phan tich|hoan canh sang tac|noi dung|ke ve|cam hung|meaning)\b/.test(text)) {
+      return askForSongClue();
+    }
+    // A provider must not silently turn an identification request into a genre chart.
+    if (["search_music", "search_songs_natural"].includes(name) &&
+        (args?.genre || args?.intent === "SEARCH_GENRE") &&
+        /\b(?:tim|kiem|tra cuu)\b.*\b(?:bai|ca khuc|ban nhac)\b/.test(text) &&
+        !/\b(?:goi y|bat ky|ngau nhien|the loai|vai bai|nhung bai|cac bai)\b/.test(text) &&
+        !(args.genre && (" " + text + " ").includes(" " + normalizeText(args.genre) + " "))) {
+      const requested = resolveGenreFromPrompt(prompt.replace(/\s+nhé[.!?]*$/iu, ""));
+      const proposed = resolveGenreFromPrompt(args.genre || args.query || "");
+      if (!requested || (proposed && requested.topicName !== proposed.topicName)) return askForSongClue();
+    }
     if (!listenerTools.has(name) || (infoOnly(prompt) && name !== "open_route") ||
         (name === "generate_image" && !coverRequest(prompt)) ||
         (name === "open_route" && !(navigation.test(text) && Object.hasOwn(destinations, args?.route) && destinations[args.route].test(text))) ||

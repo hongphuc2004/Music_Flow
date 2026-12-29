@@ -18,10 +18,12 @@ const { executeAssistantToolCalls } = require("./assistantToolCalls.util");
 
 const promptBuilder = require("../../../ai/promptBuilder.service");
 const aiIntent = require("./aiIntent.service");
+const { lyricSearchMiss } = require("./lyricSearchReply");
+const { answerSongFact } = require("./songFacts");
 const { journeyFor } = require("../mood/moodSelection.service");
 const { parseEdit, editPlaylist } = require("../mood/moodEdit.service");
 const { resolveList } = require("./listenerList");
-const { routeListener, listeningGoal } = require("./listenerRouting.service");
+const { routeListener, listeningGoal, songClueReply, askForSongClue, bareLyricCandidate } = require("./listenerRouting.service");
 const { listenerScope, listenerRequest } = require("./listenerRequest");
 const { recommendByMetadata } = require("../mood/metadataRecommendations");
 const moodPlaylistService = require("../mood/moodPlaylist.service");
@@ -102,17 +104,114 @@ function isPlayIntent(prompt = "") {
   return (hasPlayVerb && hasRandomKw) || isQuickPlay;
 }
 
-async function findByLyrics(snippet) {
+function phrasePattern(query) {
   const { toAccentInsensitivePattern } = require("../../../utils/string.util");
-  const words = normalizeText(snippet).split(" ").filter(Boolean);
-  if (!words.length) return [];
-  // Match across punctuation and LRC timestamps. Verify the full fragment below.
-  const gap = "(?:[\\s,.;:!?…–—-]|\\[\\d{1,3}:\\d{2}(?:[.:]\\d+)?\\])+";
-  const pattern = words.slice(0, 16).map(toAccentInsensitivePattern).join(gap);
-  return Song.find({ ...songHistory.playable, lyrics: new RegExp(pattern, "i") })
+  const words = normalizeText(query).split(" ").filter(Boolean);
+  if (!words.length) return null;
+  const gap = "(?:[\\s,.;:!?…–—'’\"()_-]|\\[\\d{1,3}:\\d{2}(?:[.:]\\d+)?\\])+";
+  return new RegExp(words.slice(0, 16).map(toAccentInsensitivePattern).join(gap), "i");
+}
+
+async function catalogRows(filter, limit = 0) {
+  return Song.find({ ...songHistory.playable, ...filter })
     .select("title artists topicIds imageUrl audioUrl duration lyrics playCount likeCount")
     .populate(songHistory.populateSongs.populate)
-    .sort({ playCount: -1, likeCount: -1 }).limit(40).lean();
+    .sort({ playCount: -1, likeCount: -1 }).limit(limit).lean();
+}
+
+async function findByLyrics(snippet) {
+  const pattern = phrasePattern(snippet);
+  return pattern ? catalogRows({ lyrics: pattern }) : [];
+}
+
+// Allow one misremembered word only inside a single contiguous passage.
+function approximateLyric(lyrics, words) {
+  const tokens = lyrics.split(" ");
+  for (let start = 0; start <= tokens.length - words.length; start++) {
+    let errors = 0;
+    for (let i = 0; i < words.length; i++) {
+      if (tokens[start + i] !== words[i] && ++errors > 1) break;
+    }
+    if (errors === 1) return true;
+  }
+  return false;
+}
+
+// Keep the three result sets independent so popular songs by the artist
+// cannot push a matching title or lyric out of the candidate window.
+async function relatedSongs(query, artist, { lyricsFirst = false, additional = [], play = false, lyricRows } = {}) {
+  const pattern = phrasePattern(query);
+  if (!pattern) return null;
+  const { extractCleanLyrics } = require("../../../utils/string.util");
+  const key = normalizeText(query);
+  const words = key.split(" ");
+  const near = words.length >= 5 && words.length <= 16 && new Set(words).size >= 4;
+  const ends = [phrasePattern(words.slice(0, 2).join(" ")), phrasePattern(words.slice(-2).join(" "))];
+  const anchors = [pattern];
+  if (!artist && words.length >= 3 && words.length <= 12) {
+    anchors.push(...ends);
+  }
+  const names = await Artist.find({ name: artist ? phrasePattern(artist) : { $in: anchors } }).select("_id name").lean();
+  const [titles, lyrics, byArtist, similar] = await Promise.all([
+    catalogRows({ title: { $in: anchors } }),
+    lyricRows ?? findByLyrics(query),
+    names.length ? catalogRows({ artists: { $in: names.map(a => a._id) } }) : [],
+    near && !lyricRows ? catalogRows({ lyrics: { $in: ends } }, 40) : [],
+  ]);
+  const contains = text => (" " + normalizeText(text) + " ").includes(" " + key + " ");
+  const extraIds = new Set(additional.map(song => String(song._id)));
+  const uniqueRows = new Map([...additional, ...titles, ...lyrics, ...byArtist, ...similar].map(row => [String(row._id), row]));
+  const matches = [];
+  for (const { lyrics: raw, ...song } of uniqueRows.values()) {
+    const titleKey = normalizeText(song.title);
+    const combined = !artist && artistNames(song).some(name => {
+      const artistKey = normalizeText(name);
+      return [titleKey + " " + artistKey, artistKey + " " + titleKey].includes(key);
+    });
+    const title = combined || contains(song.title);
+    const text = normalizeText(extractCleanLyrics(raw || ""));
+    const lyric = (" " + text + " ").includes(" " + key + " ");
+    const close = !lyric && (extraIds.has(String(song._id)) || (near && approximateLyric(text, words)));
+    const performer = combined || songMatchesArtist(song, artist || query);
+    if (!title && !lyric && !performer && !close) continue;
+    const fields = [title && "tên bài", performer && "nghệ sĩ", lyric && "lời bài hát", close && "gần đúng lời bài hát"].filter(Boolean);
+    const exact = titleKey === key;
+    const score = (exact ? 16 : title ? 4 : 0) + (lyric ? (lyricsFirst ? 32 : 2) : 0)
+      + (performer ? 1 : 0) + (artist && performer && (title || lyric || close) ? 64 : 0);
+    matches.push({ song, fields, exact, performer, lyric, title, close, score: score + (close ? 0.5 : 0) });
+  }
+  if (!matches.length) return null;
+  matches.sort((a, b) => b.score - a.score);
+  // When both criteria resolve, omit unrelated songs by the same performer.
+  const both = m => m.performer && (m.title || m.lyric || m.close);
+  const results = artist && matches.some(both) ? matches.filter(both) : matches;
+  const songs = results.map(m => m.song);
+  const primary = results.filter(m => (lyricsFirst ? m.lyric : m.exact) && (!artist || m.performer));
+  const target = primary.length === 1 ? primary[0].song : null;
+  const playing = play && target;
+  const ambiguous = !lyricsFirst && primary.length > 1;
+  const hint = artist ? `“${query}” và nghệ sĩ “${artist}”` : `“${query}”`;
+  const lines = results.map(({ song, fields }, i) =>
+    `${i + 1}. ${song.title} - ${artistNames(song).join(", ")} (khớp ${fields.join(", ")})`);
+  const type = playing ? (lyricsFirst ? "play_song_by_lyrics" : "play_song")
+    : ambiguous ? "song_disambiguation"
+    : lyricsFirst && results.some(m => m.lyric) ? "search_lyrics_results"
+    : target && songs.length === 1 ? "search_song" : "search_music";
+  const intro = playing ? `Mình đang phát “${target.title}” của ${artistNames(target).join(", ")}.`
+    : ambiguous ? `Mình tìm thấy nhiều bản “${query}”. Bạn muốn bản nào?`
+    : `Mình tìm thấy ${songs.length} kết quả liên quan đến ${hint} trên MusicFlow.`;
+  return {
+    assistantText: `${intro}\n\n${lines.join("\n")}`,
+    songs, playlist: null,
+    clientActions: [playing
+      ? { type: "PLAY_SONG", payload: { songId: target._id, song: target, songs: [target] } }
+      : { type: "SHOW_SEARCH_RESULTS", payload: { query, songs } }],
+    metadata: { type, query, songs, count: songs.length,
+      ...(ambiguous && { candidateCount: primary.length }),
+      ...(target && { songId: target._id, song: target }),
+      matchReasons: Object.fromEntries(results.map(m => [String(m.song._id), m.fields.join(", ")])),
+    },
+  };
 }
 
 function extractSongTitleFromPrompt(prompt = "") {
@@ -133,7 +232,8 @@ async function findSongsByTitle(titleQuery, { exactOnly = false } = {}) {
   const terms = normalized.split(" ").filter((w) => w.length >= 2);
   if (!terms.length) return [];
 
-  const songs = await Song.find({ isPublic: true })
+  const filter = exactOnly ? { title: phrasePattern(titleQuery) } : {};
+  const songs = await Song.find({ ...songHistory.playable, ...filter }, "-lyrics")
     .populate("artists", "name avatar")
     .populate("topicIds", "name description")
     .lean();
@@ -191,35 +291,7 @@ function songMatchesArtist(song, requestedArtist) {
   });
 }
 
-function buildSongDisambiguationResult(title, candidates) {
-  const visibleCandidates = candidates.slice(0, 5);
-  const choices = visibleCandidates.map((song, index) => {
-    const artists = artistNames(song).join(", ") || "chưa rõ nghệ sĩ";
-    const duration = Number(song.duration) > 0
-      ? ` · ${Math.round(Number(song.duration) / 60)} phút`
-      : "";
-    return `${index + 1}. ${artists}${duration}`;
-  }).join("\n");
-  const moreText = candidates.length > visibleCandidates.length
-    ? `\n\nMình chỉ hiển thị ${visibleCandidates.length} trong ${candidates.length} lựa chọn.`
-    : "";
 
-  return {
-    assistantText: `Mình tìm thấy nhiều bài cùng tên "${title}" trong MusicFlow. Bạn muốn bản nào?\n${choices}\n\nTrả lời "bài 1", "bài 2" hoặc tên nghệ sĩ nhé.${moreText}`,
-    clientActions: [{
-      type: "SHOW_SEARCH_RESULTS",
-      payload: { query: title, songs: visibleCandidates },
-    }],
-    playlist: null,
-    songs: visibleCandidates,
-    metadata: {
-      type: "song_disambiguation",
-      query: title,
-      songs: visibleCandidates,
-      candidateCount: candidates.length,
-    },
-  };
-}
 
 function pickRandomSong(songs = []) {
   if (!songs.length) return null;
@@ -579,64 +651,16 @@ class AssistantService {
     action = "search",
     mode = "chat",
   }) {
-    const searchService = require("../../search/search.service");
-    const parsedQuery = splitSongTitleAndArtist(title, artist);
-    const targetTitle = parsedQuery.title;
-    const requestedArtist = parsedQuery.artist;
-    let candidates = await findSongsByTitle(targetTitle, { exactOnly: true });
-
-    if (candidates.length === 0) {
-      const searchRes = await searchService.searchSongs({
-        query: targetTitle,
-        limit: 10,
-      });
-      const searchCandidates = searchRes?.songs || [];
-      const normalizedTarget = normalizeText(targetTitle);
-
-      candidates = searchCandidates.filter((song) => {
-        return aiIntent.isExactSongTitleMatch(song.title || "", normalizedTarget);
-      });
+    let targetTitle = title;
+    let requestedArtist = artist;
+    const parsed = splitSongTitleAndArtist(title);
+    if (parsed.artist && (!artist || normalizeText(artist) === normalizeText(parsed.artist))
+        && !(await findSongsByTitle(title, { exactOnly: true })).length) {
+      targetTitle = parsed.title;
+      requestedArtist = parsed.artist;
     }
-
-    if (requestedArtist) {
-      candidates = candidates.filter((song) => songMatchesArtist(song, requestedArtist));
-    }
-
-    if (candidates.length > 1) {
-      return buildSongDisambiguationResult(targetTitle, candidates);
-    }
-
-    const targetSong = candidates[0] || null;
-    const artistStr = targetSong ? artistNames(targetSong).join(", ") : "";
-
-    if (targetSong) {
-      if (action === "play") {
-        const assistantText = `Được rồi, mình đang bật bài "${targetSong.title}"${artistStr ? ` của ${artistStr}` : ""} cho bạn nghe nhé! 🎵`;
-        return {
-          assistantText,
-          clientActions: [{
-            type: "PLAY_SONG",
-            payload: { songId: targetSong._id, song: targetSong, songs: [targetSong] },
-          }],
-          playlist: null,
-          songs: [targetSong],
-          metadata: { type: "play_song", songId: targetSong._id, song: targetSong },
-        };
-      }
-
-      const assistantText = `Mình đã tìm thấy bài "${targetSong.title}"${artistStr ? ` của ${artistStr}` : ""} trong thư viện MusicFlow. Bạn có thể phát bài này ngay nhé! 🎵`;
-      return {
-        assistantText,
-        clientActions: [{
-          type: "SHOW_SEARCH_RESULTS",
-          payload: { query: targetTitle, songs: [targetSong] },
-        }],
-        playlist: null,
-        songs: [targetSong],
-        metadata: { type: "search_song", songId: targetSong._id, song: targetSong, query: targetTitle },
-      };
-    }
-
+    const related = await relatedSongs(targetTitle, requestedArtist, { play: action === "play" });
+    if (related) return related;
     const externalLinks = await findExternalMusicLinks(targetTitle, requestedArtist || "");
     const assistantText = mode === "voice"
       ? `Hiện tại mình chưa tìm thấy bài "${targetTitle}"${requestedArtist ? ` của ${requestedArtist}` : ""} trong hệ thống MusicFlow. 🎵`
@@ -647,7 +671,7 @@ class AssistantService {
       playlist: null,
       songs: [],
       metadata: {
-        type: "search_song_failed",
+        type: action === "play" ? "play_song_failed" : "search_song_failed",
         query: targetTitle,
         externalLinks,
       },
@@ -681,8 +705,20 @@ class AssistantService {
     const searchSongs = options => catalog.searchSongs({ ...options, allowExternalEmbedding: !params.localOnly });
     const aiIntent = require("./aiIntent.service");
 
+    if (actorRole === "user" && !params.lyricsSnippet && aiIntent.needsSongClue(cleanPrompt)) {
+      return { assistantText: askForSongClue().reply, songs, playlist, clientActions,
+        metadata: { type: "chat_only", domainDecision: "clarify" } };
+    }
+    if (params.clueReply || params.lyricRows) {
+      const result = await relatedSongs(params.lyricsSnippet || params.songTitle, null, {
+        lyricsFirst: true, lyricRows: params.lyricRows,
+      });
+      if (result) return result;
+      return { assistantText: "Tôi chưa tìm thấy bài hát nào khớp với thông tin này trên MusicFlow. Bạn có nhớ thêm một câu hát hoặc tên ca sĩ không?",
+        songs, playlist, clientActions, metadata: { type: "search_music_failed", query: params.songTitle } };
+    }
     let intent = intentData.intent || params.intent || aiIntent.INTENTS.RECOMMEND_SONG;
-    const identified = aiIntent.identifyLyrics(cleanPrompt);
+    const identified = params.resolvedReference ? params.lyricsSnippet : aiIntent.identifyLyrics(cleanPrompt);
     const filters = !identified && !intentData.isLyrics && actorRole === "user" && aiIntent.recommendationFilters(cleanPrompt);
     if (filters) return recommendByMetadata(filters);
     let action = intentData.action || params.action || "search";
@@ -701,8 +737,10 @@ class AssistantService {
     if (identified || isLyrics || isLyricsSearchQuery(cleanPrompt)) {
       const llmSnippet = typeof lyricsSnippet === "string" ? lyricsSnippet.trim() : "";
       const snippet = identified || llmSnippet || stripTrailingLyricsQuestion(extractLyricsSnippet(cleanPrompt) || query);
-      const strict = Boolean(identified || params.localOnly);
-      let candidateSongs = strict ? await findByLyrics(snippet)
+      // Keep the existing near-match search for approximate recollections outside the local route.
+      const remembered = /\bnho (?:1 |mot )?(?:doan |cau )?(?:diep khuc|lyrics?|loi)\b/.test(normalizeText(cleanPrompt));
+      const strict = Boolean(params.localOnly || (identified && !remembered));
+      let candidateSongs = strict ? []
         : (await searchSongs({ query: snippet, limit: 10 }))?.songs || [];
 
       // Fallback to MongoDB $text index if regex missed (e.g. user misremembered 1 word)
@@ -773,8 +811,7 @@ class AssistantService {
             if (songArtistsNorm.includes(normArtistHint)) matchScore += 25;
           }
 
-          const { lyrics, ...song } = s;
-          return matchScore > 0 ? { song, matchScore } : null;
+          return matchScore > 0 ? { song: s, matchScore } : null;
         })
         .filter(Boolean)
         .sort((a, b) => b.matchScore - a.matchScore)
@@ -782,38 +819,16 @@ class AssistantService {
 
       const wantsPlay = /^(?:phat|bat|mo|cho (?:toi |minh )?nghe|play)\b/.test(normalizeText(cleanPrompt));
 
-      if (matchedSongs.length > 0) {
-        if (wantsPlay && matchedSongs.length === 1) {
-          const foundSong = matchedSongs[0];
-          const artistStr = artistNames(foundSong).join(", ");
-          assistantText = `Đoạn lời "${snippet}" thuộc bài hát "${foundSong.title}"${artistStr ? ` của ${artistStr}` : ""}. Mình đang phát bài hát này cho bạn thưởng thức nhé! 🎵`;
-          clientActions.push({
-            type: "PLAY_SONG",
-            payload: { songId: foundSong._id, song: foundSong, songs: [foundSong] },
-          });
-          songs = [foundSong];
-          metadata = { type: "play_song_by_lyrics", songId: foundSong._id, song: foundSong, query: snippet };
-        } else {
-          const topSongs = matchedSongs.slice(0, 5);
-          const titles = topSongs
-            .map((s, idx) => `${idx + 1}. ${s.title}${artistNames(s).length ? ` - ${artistNames(s).join(", ")}` : ""}`)
-            .join("\n");
-          assistantText = `Với đoạn lời "${snippet}", mình tìm thấy ${topSongs.length === 1 ? "bài hát khớp nhất" : `${topSongs.length} bài hát có ca từ tương ứng`} trong thư viện:\n\n${titles}\n\nBạn muốn nghe bài nào hoặc muốn mình tìm kỹ hơn theo ca sĩ/giai điệu không? 🎵`;
-          clientActions.push({
-            type: "SHOW_SEARCH_RESULTS",
-            payload: { query: snippet, songs: topSongs },
-          });
-          songs = topSongs;
-          metadata = { type: "search_lyrics_results", query: snippet, songs: topSongs, count: topSongs.length };
-        }
-      } else {
-        assistantText = `Mình chưa tìm thấy đoạn “${snippet}” trong phần lời đã lưu trên MusicFlow. Bạn nhớ thêm câu nào ngay trước hoặc sau đoạn này không?`;
-        metadata = {
-          type: "search_lyrics_failed",
-          query: snippet,
-          externalLinks: buildExternalMusicSearchLinks(snippet, artist),
-        };
-      }
+      const related = await relatedSongs(snippet, artist, {
+        lyricsFirst: true, additional: matchedSongs, play: wantsPlay,
+      });
+      if (related) return related;
+      assistantText = await lyricSearchMiss({ prompt: cleanPrompt, snippet, artist, tier: params.wordingTier });
+      metadata = {
+        type: "search_lyrics_failed",
+        query: snippet,
+        externalLinks: buildExternalMusicSearchLinks(snippet, artist),
+      };
       return { assistantText, clientActions, playlist, songs, metadata };
     }
 
@@ -827,13 +842,14 @@ class AssistantService {
     // A specific existence query must never become a broad genre search.
     // This guard also validates Gemini tool arguments, because the model may
     // confuse a song title with a country/genre keyword.
-    const specificExistenceTitle = params.localOnly ? null : aiIntent.extractSpecificSongExistenceTitle(cleanPrompt);
-    if (specificExistenceTitle) {
+    const specificExistenceTitle = (!params.localOnly || intent === aiIntent.INTENTS.SEARCH_SONG)
+      ? aiIntent.extractSpecificSongExistenceTitle(cleanPrompt) : null;
+    if (specificExistenceTitle || (songTitle && intent === aiIntent.INTENTS.SEARCH_SONG && !explicitArtistQuery)) {
       const specificAction = intent === aiIntent.INTENTS.PLAY_MUSIC || action === "play"
         ? "play"
         : "search";
       intent = aiIntent.INTENTS.SEARCH_SONG;
-      const specificTitle = specificExistenceTitle;
+      const specificTitle = specificExistenceTitle || songTitle;
       return this.executeSpecificSongSearch({
         title: specificTitle,
         artist,
@@ -873,7 +889,7 @@ class AssistantService {
     }
 
     // Proactive Genre Resolution: If genre is not provided or if songTitle/query actually refers to a genre, resolve it
-    if (!genre) {
+    if (!genre && intent !== aiIntent.INTENTS.SEARCH_ARTIST && !artist) {
       const resolvedGenre = aiIntent.resolveGenreFromPrompt(songTitle || query || cleanPrompt);
       if (resolvedGenre) {
         genre = resolvedGenre.topicName;
@@ -986,7 +1002,7 @@ class AssistantService {
     }
 
     // 2. SEARCH_GENRE / COUNTRY RECOMMENDATIONS
-    if (intent === aiIntent.INTENTS.SEARCH_GENRE || (genre && intent !== aiIntent.INTENTS.CREATE_PLAYLIST && intent !== aiIntent.INTENTS.PLAY_MUSIC)) {
+    if (intent === aiIntent.INTENTS.SEARCH_GENRE || (genre && intent !== aiIntent.INTENTS.SEARCH_ARTIST && intent !== aiIntent.INTENTS.CREATE_PLAYLIST && intent !== aiIntent.INTENTS.PLAY_MUSIC)) {
       const resolved = aiIntent.resolveGenreFromPrompt(genre || cleanPrompt);
       const targetGenre = resolved ? resolved.topicName : (genre || cleanPrompt);
       const searchRes = await searchSongs({ query: targetGenre, genre: targetGenre, limit: 15 });
@@ -1033,22 +1049,11 @@ class AssistantService {
       const matchedArtists = await findMatchedArtists(targetArtist);
 
       if (matchedArtists.length > 0) {
-        const rawSongs = await findSongsByArtists(matchedArtists, 30);
-        // Deduplicate songs by title to avoid listing the same track multiple times
-        const seenTitles = new Set();
-        const songsList = [];
-        for (const s of rawSongs) {
-          const normTitle = (s.title || "").trim().toLowerCase();
-          if (!seenTitles.has(normTitle)) {
-            seenTitles.add(normTitle);
-            songsList.push(s);
-          }
-          if (songsList.length >= 15) break;
-        }
+        const songsList = await findSongsByArtists(matchedArtists, 0);
         const artistNameStr = matchedArtists[0].name;
 
         if (songsList.length > 0) {
-          if (action === "play" || (mode === "voice" && songsList.length === 1)) {
+          if (action === "play") {
             const firstSong = songsList[0];
             const artistStr = artistNames(firstSong).join(", ");
             assistantText = `Đang phát các ca khúc của ca sĩ ${artistNameStr} cho bạn nhé! Mở đầu là bài "${firstSong.title}". 🎵`;
@@ -1070,6 +1075,8 @@ class AssistantService {
           }
           return { assistantText, clientActions, playlist, songs, metadata };
         } else {
+          const related = await relatedSongs(targetArtist);
+          if (related) return related;
           assistantText = `Ca sĩ ${artistNameStr} đã có thông tin trên MusicFlow nhưng hiện tại chưa có bài hát nào được tải lên. Bạn có thể thử tìm kiếm một nghệ sĩ khác nhé! 🎵`;
           metadata = {
             type: "artist_no_songs",
@@ -1080,7 +1087,8 @@ class AssistantService {
           return { assistantText, clientActions, playlist, songs, metadata };
         }
       } else {
-        // Artist not in database: do NOT invent, report clearly and recommend available top artists
+        const related = await relatedSongs(targetArtist);
+        if (related) return related;
         const sampleArtists = await Artist.find({}).limit(3).select("name").lean();
         const sampleStr = sampleArtists.map(a => a.name).join(", ");
         assistantText = mode === "voice"
@@ -1095,51 +1103,10 @@ class AssistantService {
       }
     }
 
-    // 4. PLAY_MUSIC (Specific song title or direct command)
     if (intent === aiIntent.INTENTS.PLAY_MUSIC) {
-      const parsedQuery = splitSongTitleAndArtist(songTitle || cleanSearchQuery(cleanPrompt) || cleanPrompt, artist);
-      const targetTitle = parsedQuery.title;
-      const requestedArtist = parsedQuery.artist;
-      let exactMatches = await findSongsByTitle(targetTitle, { exactOnly: true });
-      if (requestedArtist) {
-        exactMatches = exactMatches.filter((song) => songMatchesArtist(song, requestedArtist));
-      }
-
-      if (exactMatches.length > 1) {
-        return buildSongDisambiguationResult(targetTitle, exactMatches);
-      }
-
-      let targetSong = exactMatches[0] || null;
-      if (!targetSong && !requestedArtist) {
-        targetSong = await findSongByTitle(targetTitle);
-      }
-      if (!targetSong && !requestedArtist) {
-        const searchRes = await searchSongs({ query: targetTitle, limit: 1 });
-        targetSong = searchRes?.songs?.[0];
-      }
-
-      if (targetSong) {
-        const artistStr = artistNames(targetSong).join(", ");
-        assistantText = `Được rồi, mình đang bật bài "${targetSong.title}"${artistStr ? ` của ${artistStr}` : ""} cho bạn nghe nhé! 🎵`;
-        clientActions.push({
-          type: "PLAY_SONG",
-          payload: { songId: targetSong._id, song: targetSong, songs: [targetSong] },
-        });
-        songs = [targetSong];
-        metadata = { type: "play_song", songId: targetSong._id, song: targetSong };
-        return { assistantText, clientActions, playlist, songs, metadata };
-      } else {
-        const externalLinks = await findExternalMusicLinks(targetTitle, requestedArtist || "");
-        assistantText = mode === "voice"
-          ? `Hiện tại mình chưa tìm thấy bài hát "${targetTitle}"${requestedArtist ? ` của ${requestedArtist}` : ""} trong hệ thống MusicFlow. 🎵`
-          : buildExternalSongNotFoundMessage(targetTitle, requestedArtist, externalLinks, "bài hát");
-        metadata = {
-          type: "play_song_failed",
-          query: targetTitle,
-          externalLinks,
-        };
-        return { assistantText, clientActions, playlist, songs, metadata };
-      }
+      return this.executeSpecificSongSearch({
+        title: songTitle || cleanSearchQuery(cleanPrompt) || cleanPrompt, artist, action: "play", mode,
+      });
     }
 
     // 5. RECOMMEND_SONG / CREATE_PLAYLIST
@@ -1205,32 +1172,7 @@ class AssistantService {
       }
     }
 
-    // 7. General search fallback by title / keyword
-    const searchRes = await searchSongs({ query: songTitle || query || cleanPrompt, limit: 10 });
-    const songsList = searchRes?.songs || [];
-
-    if (songsList.length > 0) {
-      const titles = songsList.slice(0, 5).map((s, idx) => `${idx + 1}. ${s.title} - ${artistNames(s).join(", ")}`).join("\n");
-      assistantText = `Mình đã tìm thấy một số ca khúc phù hợp với yêu cầu "${songTitle || query}":\n\n${titles}\n\nBạn muốn nghe bài nào trong các bài này? 🎵`;
-      clientActions.push({
-        type: "SHOW_SEARCH_RESULTS",
-        payload: { query: songTitle || query, songs: songsList },
-      });
-      songs = songsList;
-      metadata = { type: "search_music", query: songTitle || query, songs: songsList, count: songsList.length };
-    } else {
-      const externalQuery = songTitle || query || cleanPrompt;
-      assistantText = mode === "voice"
-        ? `Hiện tại trong thư viện MusicFlow chưa tìm thấy bài hát nào phù hợp với yêu cầu "${externalQuery}". 🎵`
-        : `Hiện tại trong thư viện MusicFlow chưa tìm thấy bài hát nào phù hợp với yêu cầu "${externalQuery}". Mình chưa xác minh được kết quả có trên nền tảng khác hay không; bạn có thể thử tra cứu trên YouTube Music hoặc Spotify qua các liên kết bên dưới. 🎵`;
-      metadata = {
-        type: "search_music_failed",
-        query: externalQuery,
-        externalLinks: buildExternalMusicSearchLinks(externalQuery, artist),
-      };
-    }
-
-    return { assistantText, clientActions, playlist, songs, metadata };
+    return this.executeSpecificSongSearch({ title: songTitle || query || cleanPrompt, artist, action, mode });
   }
 
   /**
@@ -1268,9 +1210,67 @@ class AssistantService {
     }
     if (targetSongId) edit.songId = targetSongId;
     const quota = require("./aiQuota.service");
-    const route = actorRole === "user"
+    let route = actorRole === "user"
       ? domainRoute(rawPrompt, edit ? { kind: "edit" } : routeListener(cleanPrompt), Boolean(conversationId))
       : { kind: actorRole !== "artist" && journeyFor(cleanPrompt) ? "local" : "auto" };
+    const existingChat = conversationId && mongoose.Types.ObjectId.isValid(conversationId);
+    let conversation = existingChat
+      ? await AssistantConversation.findOne({ _id: conversationId, actorId, actorType, scope })
+      : null;
+    if (route.songFact?.previous) {
+      const last = conversation && await AssistantMessage.findOne({ conversationId: conversation._id, role: "model" })
+        .sort({ createdAt: -1, _id: -1 }).select("metadata").lean();
+      const ids = last?.metadata?.songs || [];
+      const id = last?.metadata?.song?._id || (ids.length === 1 && ids[0]._id);
+      if (id) route.songFact.id = id;
+      else route = { kind: "clarify", needsSongTitle: route.songFact.field, reply: "Bạn muốn hỏi về bài hát nào? Cho tôi biết tên bài nhé." };
+    }
+    if (conversation && !route.songSearch && !route.needsSongTitle && (["auto", "clarify", "enrich"].includes(route.kind) ||
+        (route.kind === "gemini" && /^(?:bai hat|ca khuc) (?:co )?ten /.test(normalizeText(rawPrompt))))) {
+      const [previous] = await AssistantMessage.find({ conversationId: conversation._id, role: "user" })
+        .sort({ createdAt: -1, _id: -1 }).limit(1).lean();
+      if (previous?.metadata?.pendingSongFact) {
+        const title = songClueReply(rawPrompt)?.songTitle;
+        if (title) route = { kind: "local", songFact: { field: previous.metadata.pendingSongFact, title } };
+      } else if (previous?.metadata?.awaitingSongClue) {
+        const next = songClueReply(rawPrompt);
+        if (next) route = { ...next, clueReply: Boolean(next.songTitle) };
+      }
+    }
+    const refersToLyric = route.songSearch && aiIntent.referencesPreviousLyric(cleanPrompt);
+    if (refersToLyric) {
+      route.reply = "Bạn gửi lại câu hát đó giúp tôi nhé. Tôi sẽ tìm bài hát theo phần lời bạn nhớ.";
+    }
+    if (route.songSearch && conversation) {
+      // Only inspect adjacent user turns from this actor's current conversation.
+      const turns = await AssistantMessage.find({ conversationId: conversation._id, role: "user" })
+        .sort({ createdAt: -1, _id: -1 }).limit(3).lean();
+      for (const turn of turns) {
+        const unresolved = turn.metadata?.domainDecision === "clarify";
+        if (!unresolved && !refersToLyric) break;
+        const prior = domainRoute(turn.content, routeListener(turn.content), true);
+        if (prior.songSearch && unresolved) continue;
+        if (turn.metadata?.domainDecision === "outside" || prior.kind === "outside") break;
+        const fragment = prior.isLyrics ? prior.lyricsSnippet
+          : bareLyricCandidate(turn.content, prior, refersToLyric ? 2 : 4);
+        if (fragment) {
+          route = { kind: "local", intent: aiIntent.INTENTS.SEARCH_SONG,
+            isLyrics: true, lyricsSnippet: fragment, resolvedReference: true };
+        }
+        break;
+      }
+    }
+    const snippet = actorRole === "user" && !route.needsSongTitle && bareLyricCandidate(rawPrompt, route);
+    if (snippet) {
+      const { extractCleanLyrics } = require("../../../utils/string.util");
+      const phrase = " " + normalizeText(snippet) + " ";
+      // Verify whole words and the entire excerpt, even beyond the 16-word Mongo prefilter.
+      const lyricRows = (await findByLyrics(snippet)).filter(song =>
+        (" " + normalizeText(extractCleanLyrics(song.lyrics)) + " ").includes(phrase));
+      if (lyricRows.length) {
+        route = { kind: "local", intent: aiIntent.INTENTS.SEARCH_SONG, isLyrics: true, lyricsSnippet: snippet, lyricRows };
+      }
+    }
     const free = ["social", "control", "playIndex", "showList", "clarify", "outside"].includes(route.kind);
     let domainDecision = ["outside", "clarify"].includes(route.kind) ? route.kind : null;
     const reservation = free ? null : await quota.reserve(actorId, actorRole);
@@ -1278,11 +1278,6 @@ class AssistantService {
     let inferenceFailed = false;
     try {
       // 1. Resolve or Create Conversation
-      let conversation = null;
-      if (conversationId && mongoose.Types.ObjectId.isValid(conversationId)) {
-        conversation = await AssistantConversation.findOne({ _id: conversationId, actorId, actorType, scope });
-      }
-
       if (edit && conversationId && !conversation) {
         throw Object.assign(new Error("Không tìm thấy cuộc trò chuyện."), { status: 404 });
       }
@@ -1401,9 +1396,22 @@ class AssistantService {
         assistantText = route.reply;
         clientActions.push({ type: "PLAYER_CONTROL", payload: { command: route.control } });
         metadata = { type: "player_control", command: route.control };
+      } else if (route.songFact) {
+        const fact = route.songFact;
+        const filter = fact.id ? { _id: fact.id } : { title: phrasePattern(fact.title) };
+        const candidates = await Song.find({ ...songHistory.playable, ...filter })
+          .select("title artists topicIds imageUrl audioUrl duration playCount likeCount isPremium")
+          .populate(songHistory.populateSongs.populate).lean();
+        const titleKey = normalizeText(fact.title || "");
+        const matches = fact.id ? candidates : candidates.filter(song => normalizeText(song.title) === titleKey);
+        ({ assistantText, songs, metadata, clientActions } = answerSongFact(fact, matches));
       } else if (route.kind === "local" || route.kind === "playIndex") {
         const result = await this.executeMusicAction({
           intent: route.intent || aiIntent.INTENTS.CREATE_PLAYLIST,
+          isLyrics: route.isLyrics, lyricsSnippet: route.lyricsSnippet, songTitle: route.songTitle,
+          resolvedReference: route.resolvedReference,
+          clueReply: route.clueReply, lyricRows: route.lyricRows,
+          wordingTier: usePool && route.isLyrics ? userTier : null,
           index: route.index, fromHere: route.fromHere, goal: route.goal,
           artist: route.artist, action: route.action, count: route.count, localOnly: fastPath,
           cleanPrompt, actorId, actorRole,
@@ -1446,6 +1454,7 @@ class AssistantService {
           // Tool execution is outside provider retries.
           const decision = actorRole === "user" ? checkPlan(rawPrompt, functionCalls, text) : null;
           if (decision) {
+            if (decision.songSearch) route = decision;
             domainDecision = decision.kind;
             assistantText = decision.reply;
             metadata = { type: "chat_only" };
@@ -1540,7 +1549,7 @@ class AssistantService {
                         ? aiIntent.INTENTS.SEARCH_SONG
                         : args.genre
                           ? aiIntent.INTENTS.SEARCH_GENRE
-                          : args.artist
+                          : args.artist && !args.songTitle && !args.title
                             ? aiIntent.INTENTS.SEARCH_ARTIST
                             : aiIntent.INTENTS.SEARCH_SONG
                   );
@@ -1868,7 +1877,9 @@ class AssistantService {
           conversationId: conversation._id,
           role: "user",
           content: cleanPrompt,
-          metadata: { quotaConsumed: charge, ...(domainDecision && { domainDecision }) },
+          metadata: { quotaConsumed: charge, ...(domainDecision && { domainDecision }),
+            ...(route.needsSongTitle && { pendingSongFact: route.needsSongTitle }),
+            ...(route.songSearch && { awaitingSongClue: true }) },
         }),
         AssistantMessage.create({
           conversationId: conversation._id,

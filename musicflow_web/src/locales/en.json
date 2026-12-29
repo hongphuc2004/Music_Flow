@@ -567,7 +567,7 @@
     "imageFormatHint": "JPEG, PNG, WebP (Max 5MB)",
     "playlistNameLabel": "Playlist name *",
     "descriptionLabel": "Description",
-    "webPresetsLabel": "Or choose from Web suggestions:",
+    "webPresetsLabel": "Or choose from System suggestions:",
     "refreshPresetsTooltip": "Refresh image suggestions",
     "noPresetsFound": "No suggestions found.",
     "aiCoverHeading": "Haven't found the right image? Create with AI ✨",

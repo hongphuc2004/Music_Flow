@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const Artist = require("../models/artist.model");
 const Song = require("../models/song.model");
 const SongLyrics = require("../models/song-lyrics.model");
+const fargate = require("./lyricsFargate");
 const { parseLrc, lrcToPlainText } = require("../utils/lrc-parser.util");
 const { fetchExternalLyrics } = require("../utils/external-lyrics.util");
 
@@ -462,6 +463,7 @@ async function triggerAlignmentJob(songId, userId, userRole, payload = {}) {
     // If force realign is requested, remove old jobs for this song and fingerprint so a fresh job runs
     await LyricsAlignmentJob.deleteMany({
       songId: song._id,
+      ecsSlot: { $exists: false },
       status: { $in: ["succeeded", "failed"] },
     });
   }
@@ -469,6 +471,7 @@ async function triggerAlignmentJob(songId, userId, userRole, payload = {}) {
   // 7. Create New Alignment Job with Optimistic Concurrency Snapshot
   try {
     const newJob = await LyricsAlignmentJob.create({
+      ...fargate.jobFields(),
       songId: song._id,
       artistId,
       status: "pending",
@@ -486,7 +489,7 @@ async function triggerAlignmentJob(songId, userId, userRole, payload = {}) {
       },
     });
 
-    // Dispatched to dedicated lyrics sync worker (musicflow_lyrics_sync) via MongoDB job queue
+    fargate.wake();
     console.log(`[LyricsService] Job ${newJob._id} queued for alignment worker (musicflow_lyrics_sync).`);
 
     return {
@@ -650,7 +653,10 @@ async function cancelAlignmentJob(songId, userId, userRole) {
     job.errorCode = "USER_CANCELLED";
     job.errorMessage = "Tác vụ đã được dừng bởi nghệ sĩ";
     job.failedAt = new Date();
-    await job.save();
+    await LyricsAlignmentJob.updateOne({ _id: job._id, status: { $in: ["pending", "processing"] } },
+      { $set: { status: job.status, stage: job.stage, errorCode: job.errorCode,
+        errorMessage: job.errorMessage, failedAt: job.failedAt } });
+    fargate.wake();
   }
 
   return { success: true, message: "Đã dừng tác vụ AI căn nhịp" };
@@ -667,10 +673,14 @@ async function triggerTranscriptionJob(songId, userId, userRole, options = {}) {
   const { song, artistId } = await resolveSongAndOwnership(songId, userId, userRole);
 
   const audioPublicId = song.audioPublicId || song.audioUrl;
-  if (!audioPublicId) {
+  if (!audioPublicId || !song.audioUrl) {
     const err = new Error("Bài hát chưa có tệp âm thanh");
     err.status = 400;
     throw err;
+  }
+
+  if (song.duration && song.duration > alignmentConfig.MAX_SONG_DURATION_SEC) {
+    throw Object.assign(new Error("Bài hát vượt quá giới hạn thời lượng xử lý AI."), { status: 400 });
   }
 
   // 1. Prevent duplicate active job (pending or processing)
@@ -697,8 +707,9 @@ async function triggerTranscriptionJob(songId, userId, userRole, options = {}) {
   // 2. Create New Transcription Job in MongoDB Queue (Always fresh, no stale cache)
 
   // 3. Create New Transcription Job in MongoDB Queue
-  const preferredProvider = process.env.GEMINI_API_KEY ? "gemini-flash" : "faster-whisper";
-  const targetModel = options?.modelSize || (process.env.GEMINI_API_KEY ? "gemini-2.5-flash" : "medium");
+  const useGemini = !fargate.enabled() && process.env.GEMINI_API_KEY;
+  const preferredProvider = useGemini ? "gemini-flash" : "faster-whisper";
+  const targetModel = options?.modelSize || (useGemini ? "gemini-2.5-flash" : "medium");
   const targetLang = options?.language || "vi";
   const inputFingerprint = crypto
     .createHash("sha256")
@@ -710,6 +721,7 @@ async function triggerTranscriptionJob(songId, userId, userRole, options = {}) {
     .digest("hex");
 
   const newJob = await LyricsAlignmentJob.create({
+    ...fargate.jobFields(),
     songId: song._id,
     artistId,
     status: "pending",
@@ -724,7 +736,15 @@ async function triggerTranscriptionJob(songId, userId, userRole, options = {}) {
     pipelineFingerprint: `${preferredProvider}-wav2vec2`,
     fingerprint: combinedFingerprint,
     expectedDraftVersion: 1,
+  }).catch(async err => {
+    if (err.code !== 11000) throw err;
+    const existing = await LyricsAlignmentJob.findOne({
+      songId: song._id, fingerprint: combinedFingerprint, status: { $in: ["pending", "processing"] },
+    });
+    if (!existing) throw err;
+    return existing;
   });
+  fargate.wake();
 
   return {
     jobId: newJob._id,

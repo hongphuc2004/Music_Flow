@@ -567,7 +567,7 @@
     "imageFormatHint": "JPEG, PNG, WebP (Tối đa 5MB)",
     "playlistNameLabel": "Tên playlist *",
     "descriptionLabel": "Mô tả",
-    "webPresetsLabel": "Hoặc chọn mẫu gợi ý từ Web:",
+    "webPresetsLabel": "Hoặc chọn mẫu gợi ý từ hệ thống:",
     "refreshPresetsTooltip": "Làm mới mẫu ảnh gợi ý",
     "noPresetsFound": "Không tìm thấy gợi ý nào.",
     "aiCoverHeading": "Chưa chọn được ảnh ưng ý? Sáng tạo với AI ✨",

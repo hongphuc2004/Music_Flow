@@ -1,3 +1,5 @@
+/musicflow-fargate.zip
+
 ### Dart
 # Dart/Flutter build and dependency files
 .dart_tool/
@@ -104,6 +106,9 @@ __tests__/
 !musicflow_backend/tests/
 musicflow_backend/tests/*
 !musicflow_backend/tests/*.test.js
+!musicflow_lyrics_sync/tests/
+musicflow_lyrics_sync/tests/*
+!musicflow_lyrics_sync/tests/test_remote_job.py
 
 # AI Model local caches
 model_cache/

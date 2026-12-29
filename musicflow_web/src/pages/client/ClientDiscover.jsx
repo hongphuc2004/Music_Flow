@@ -45,6 +45,29 @@ import { useLanguage } from '../../context/LanguageContext';
 import { getArtistPath } from '../../utils/shareUtil';
 import { getOptimizedImageUrl } from '../../utils/imageUtil';
 
+const discoveryCardSize = { xs: 6, sm: 4, md: 2 };
+const discoveryCardSx = {
+  width: '100%',
+  minWidth: 0,
+  height: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  p: 1.25,
+  borderRadius: '16px',
+  bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(16, 22, 40, 0.55)' : '#ffffff',
+  border: '1px solid rgba(255, 255, 255, 0.08)',
+  cursor: 'pointer',
+};
+const discoveryCoverSx = {
+  width: '100%',
+  aspectRatio: '1 / 1',
+  borderRadius: '12px',
+  overflow: 'hidden',
+  position: 'relative',
+  mb: 1.25,
+  flexShrink: 0,
+};
+
 const VIETNAMESE_CHAR_REGEX =
   /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 const VN_TOPIC_KEYWORDS = ['việt', 'v-pop', 'vpop', 'nhạc trẻ', 'bolero', 'trữ tình', 'rap việt', 'cách mạng', 'quê hương'];
@@ -291,7 +314,6 @@ function ClientDiscover() {
   }, [trendingSongs, songs]);
 
   const featuredPlaylist = useMemo(() => playlists[0] || null, [playlists]);
-  const subPlaylists = useMemo(() => playlists.slice(1, 5), [playlists]);
 
   const artistMixCards = useMemo(() => {
     const artistMap = new Map();
@@ -1457,19 +1479,11 @@ function ClientDiscover() {
                     : (song.artistText || 'Nhiều nghệ sĩ');
 
                   return (
-                    <Grid size={{ xs: 6, sm: 4, md: 2 }} key={`recent-feed-${song._id}`} sx={{ display: 'flex' }}>
+                    <Grid size={discoveryCardSize} key={`recent-feed-${song._id}`} sx={{ display: 'flex' }}>
                       <Box
                         onClick={() => playSong(song, { queue: recentQueue })}
                         sx={{
-                          width: '100%',
-                          height: '100%',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          p: 1.25,
-                          borderRadius: '16px',
-                          bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(16, 22, 40, 0.55)' : '#ffffff',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          cursor: 'pointer',
+                          ...discoveryCardSx,
                           transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                           '&:hover': {
                             borderColor: '#ec4899',
@@ -1488,14 +1502,8 @@ function ClientDiscover() {
                         {/* Container ảnh tỷ lệ vuông 1:1 cố định tuyệt đối */}
                         <Box
                           sx={{
-                            width: '100%',
-                            aspectRatio: '1 / 1',
-                            borderRadius: '12px',
-                            overflow: 'hidden',
-                            position: 'relative',
-                            mb: 1.25,
+                            ...discoveryCoverSx,
                             bgcolor: 'rgba(255, 255, 255, 0.05)',
-                            flexShrink: 0,
                           }}
                         >
                           <Box
@@ -1599,29 +1607,21 @@ function ClientDiscover() {
                 </Stack>
               </Stack>
 
-              <Grid container spacing={2.5}>
-                {[featuredPlaylist, ...subPlaylists.slice(0, 3)].map((pl) => (
-                  <Grid size={{ xs: 6, sm: 6, md: 3 }} key={`editorial-pl-${pl._id}`}>
+              <Grid container spacing={2}>
+                {playlists.slice(0, 6).map((pl) => (
+                  <Grid size={discoveryCardSize} key={`editorial-pl-${pl._id}`} sx={{ display: 'flex' }}>
                     <Box
                       onClick={() => navigate(`/collections/${pl._id}`)}
                       sx={{
-                        cursor: 'pointer',
-                        minWidth: 0,
+                        ...discoveryCardSx,
                         '&:hover .pl-cover-img': { transform: 'scale(1.05)' },
                         '&:hover .pl-play-fab': { opacity: 1, transform: 'translateY(0)' },
                       }}
                     >
                       <Box
                         sx={{
-                          position: 'relative',
-                          width: '100%',
-                          aspectRatio: '1 / 1',
-                          borderRadius: '18px',
-                          overflow: 'hidden',
-                          mb: 1.25,
+                          ...discoveryCoverSx,
                           bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1b233d' : '#f1f5f9'),
-                          border: '1px solid',
-                          borderColor: 'divider',
                         }}
                       >
                         {pl.coverImage ? (
@@ -1677,10 +1677,10 @@ function ClientDiscover() {
                         </IconButton>
                       </Box>
 
-                      <Typography variant="subtitle2" sx={{ fontWeight: 800 }} noWrap title={pl.name}>
+                      <Typography variant="body2" sx={{ fontWeight: 800, fontSize: '0.875rem', lineHeight: 1.3, mb: 0.5 }} noWrap title={pl.name}>
                         {pl.name}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }} noWrap display="block">
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, fontSize: '0.75rem', lineHeight: 1.2 }} noWrap display="block">
                         {pl.songCount || 0} {t('discover.tracksCount', 'bài hát')}
                       </Typography>
                     </Box>

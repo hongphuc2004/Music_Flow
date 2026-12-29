@@ -28,7 +28,7 @@ function chatPayload(candidate, input) {
   return {
     model: candidate.model,
     // Leave room for reasoning and a complete JSON tool call.
-    ...(candidate.provider === "groq" ? { max_completion_tokens: 1024 } : { max_tokens: 1024 }),
+    ...(candidate.provider === "groq" ? { max_completion_tokens: input.maxOutputTokens || 1024 } : { max_tokens: input.maxOutputTokens || 1024 }),
     ...(candidate.provider === "groq" && { reasoning_effort: "low", include_reasoning: false }),
     ...(candidate.provider === "openrouter" && {
       provider: {
@@ -44,7 +44,7 @@ function chatPayload(candidate, input) {
       })),
       { role: "user", content: input.prompt },
     ],
-    tools,
+    ...(tools.length && { tools }),
   };
 }
 
@@ -97,10 +97,10 @@ async function infer(candidate, input, signal) {
     : candidate.provider === "groq" ? groq.endpoint : candidate.endpoint;
   const auth = isGemini ? { "x-goog-api-key": candidate.key } : { Authorization: "Bearer " + candidate.key };
   const payload = isGemini ? {
-    generationConfig: { maxOutputTokens: 2048 },
+    generationConfig: { maxOutputTokens: input.maxOutputTokens || 2048 },
     systemInstruction: { parts: [{ text: input.system }] },
     contents: [...input.history, { role: "user", parts: [{ text: input.prompt }] }],
-    tools: [{ functionDeclarations: input.declarations }],
+    ...(input.declarations.length && { tools: [{ functionDeclarations: input.declarations }] }),
   } : chatPayload(candidate, input);
   let response;
   try {

@@ -22,12 +22,13 @@ const NOISE_PATTERN =
 const BARE_NOISE_PATTERN =
   /\b(official\s*(music\s*)?(video|mv|audio|lyric\s*video)|lyric\s*video|music\s*video|visualizer|320kbps|128kbps)\b/gi;
 const CHAPTER_ALBUM_NOISE = /\b(chapter\s+\d+|album\s+.+|prod\.?\s+by\s+.+)$/i;
-const CHANNEL_SUFFIX_NOISE = /\s+[-–—]\s+[^-–—]*(?:official|music|channel|records|entertainment)\s*$/i;
+const CHANNEL_SUFFIX = /^(.*?)\s+(?:official(?: music)?|music(?: official)?|channel|records|entertainment)\s*$/i;
+const same = (a, b) => Boolean(a && b && normalizeText(a) === normalizeText(b));
 
 /**
  * Parse artist and song title from a raw audio filename.
  */
-const parseSongFilename = (fileName = "") => {
+const parseSongFilename = (fileName = "", { dbArtists = [], tagTitle = "", tagArtist = "" } = {}) => {
   const withoutExt = String(fileName || "").replace(/\.[^.]+$/, "");
   const cleaned = withoutExt
     .replace(/^\d{1,3}\s*[-._]\s*/, "")
@@ -35,18 +36,27 @@ const parseSongFilename = (fileName = "") => {
     .replace(BARE_NOISE_PATTERN, "")
     .replace(/[_]+/g, " ")
     .replace(/\s+/g, " ")
-    .replace(CHANNEL_SUFFIX_NOISE, "")
     .replace(/[-–—\s]+$/, "")
     .trim();
 
-  const dashMatch = cleaned.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-  if (dashMatch) {
-    const left = dashMatch[1].replace(CHAPTER_ALBUM_NOISE, "").trim();
-    const right = dashMatch[2].replace(CHAPTER_ALBUM_NOISE, "").trim();
-    return {
-      artistText: left,
-      titleText: right || left,
+  const parts = cleaned.split(/\s+[-–—]\s+/);
+  const channel = parts.length > 2 && parts.at(-1).match(CHANNEL_SUFFIX);
+  if (channel) parts.pop();
+  if (parts.length > 1) {
+    const left = parts[0].replace(CHAPTER_ALBUM_NOISE, "").trim();
+    const right = parts.slice(1).join(" - ").replace(CHAPTER_ALBUM_NOISE, "").trim();
+    // Compare complete names on both sides. A short DB name inside a title
+    // is not evidence that the title is an artist.
+    const knownNames = new Set(dbArtists.map(a => normalizeText(a.name)));
+    const evidence = (artist, title) => {
+      const tokens = splitArtistTokens(artist);
+      if (channel && tokens.some(name => same(name, channel[1]))) return 3;
+      if (same(tagTitle, title) || splitArtistTokens(tagArtist).some(tag => tokens.some(name => same(name, tag)))) return 2;
+      return tokens.some(name => knownNames.has(normalizeText(name))) ? 1 : 0;
     };
+    return right && evidence(right, left) > evidence(left, right)
+      ? { artistText: right, titleText: left }
+      : { artistText: left, titleText: right || left };
   }
   return { artistText: "", titleText: cleaned.replace(CHAPTER_ALBUM_NOISE, "").trim() || cleaned };
 };
@@ -500,25 +510,14 @@ const extractAudioAndMatchMetadata = async ({
     }
   }
 
-  const fromName = parseSongFilename(originalname);
+  const fromName = parseSongFilename(originalname, { dbArtists, tagTitle, tagArtist });
+  // Some downloaders store the two filename fields backwards in ID3 as well.
+  if (same(tagTitle, fromName.artistText)) tagTitle = fromName.titleText;
+  if (fromName.artistText && same(tagArtist, fromName.titleText)) tagArtist = fromName.artistText;
   let title = tagTitle || fromName.titleText;
   let artistRaw = tagArtist || fromName.artistText;
   let lyrics = tagLyrics;
   let imageUrl = "";
-
-  // Detect if a known DB artist appears in the right side of "Title - Artist ..."
-  if (!tagArtist && fromName.artistText && fromName.titleText && dbArtists.length > 0) {
-    const normLeft = normalizeText(fromName.artistText);
-    const normRight = normalizeText(fromName.titleText);
-    const artistInRight = dbArtists.find((a) => {
-      const na = normalizeText(a.name);
-      return na.length >= 2 && normRight.includes(na) && !normLeft.includes(na);
-    });
-    if (artistInRight) {
-      title = fromName.artistText;
-      artistRaw = artistInRight.name;
-    }
-  }
 
   const primaryQuery = [artistRaw, title].filter(Boolean).join(" ") || fromName.titleText;
   const shortFallbackQuery = fromName.artistText && primaryQuery !== fromName.artistText
@@ -546,17 +545,25 @@ const extractAudioAndMatchMetadata = async ({
     }
   }
 
-  if (!tagTitle && loiviet?.title) {
-    title = loiviet.title;
-  } else if (!title && itunes?.title) {
-    title = itunes.title;
+  // Use a provider's title and artist together when they confirm the reverse
+  // order and neither the tags, channel nor catalog already identify the artist.
+  const reverse = [loiviet, itunes].find(track =>
+    same(track?.title, artistRaw) && same(track?.artist, title));
+  const suffix = String(originalname || "").replace(/\.[^.]+$/, "").split(/\s+[-–—]\s+/).at(-1);
+  if (reverse && !tagTitle && !tagArtist && !same(suffix.match(CHANNEL_SUFFIX)?.[1], artistRaw) &&
+      !matchArtistsInList(splitArtistTokens(artistRaw), dbArtists).matchedArtists.length) {
+    title = reverse.title;
+    artistRaw = reverse.artist;
   }
-
-  if (!tagArtist && loiviet?.artist) {
-    artistRaw = loiviet.artist;
-  } else if (!artistRaw) {
-    artistRaw = itunes?.artist || "";
+  if (loiviet && (!artistRaw || same(loiviet.title, title))) {
+    if (!tagTitle && loiviet.title) title = loiviet.title;
+    if (!tagArtist && loiviet.artist && (!artistRaw || splitArtistTokens(artistRaw).every(name =>
+      splitArtistTokens(loiviet.artist).some(candidate => same(name, candidate))))) {
+      artistRaw = loiviet.artist;
+    }
   }
+  if (!title) title = itunes?.title || "";
+  if (!artistRaw) artistRaw = itunes?.artist || "";
 
   if (!lyrics && loiviet?.lyrics) {
     lyrics = loiviet.lyrics;

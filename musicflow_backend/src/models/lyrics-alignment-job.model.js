@@ -35,6 +35,10 @@ const lyricsAlignmentJobSchema = new mongoose.Schema(
     },
 
     // Execution & Worker details
+    dispatchMode: { type: String, enum: ["fargate"] },
+    ecsSlot: Number,
+    ecsStartedAt: Date,
+    ecsArn: String,
     attemptCount: {
       type: Number,
       default: 0,
@@ -208,6 +212,10 @@ const lyricsAlignmentJobSchema = new mongoose.Schema(
 
 // Indexes for queue operations, worker health & query lookup
 lyricsAlignmentJobSchema.index({ status: 1, createdAt: 1 });
+lyricsAlignmentJobSchema.index({ dispatchMode: 1, status: 1, createdAt: 1 });
+lyricsAlignmentJobSchema.index({ ecsSlot: 1 }, {
+  unique: true, partialFilterExpression: { ecsSlot: { $exists: true } },
+});
 lyricsAlignmentJobSchema.index({ status: 1, lastHeartbeatAt: 1 });
 lyricsAlignmentJobSchema.index({ songId: 1, inputFingerprint: 1, pipelineFingerprint: 1 });
 

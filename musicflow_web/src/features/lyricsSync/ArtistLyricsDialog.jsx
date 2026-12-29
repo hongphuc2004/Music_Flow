@@ -233,7 +233,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
       stopPolling();
       let pollCount = 0;
       let inFlight = false;
-      const MAX_POLL_CYCLES = 192;
+      const MAX_POLL_CYCLES = 504; // 5 min cold start + 15 min processing + 1 min margin
 
       const poll = async () => {
         if (!isMountedRef.current || inFlight) return;
@@ -599,7 +599,7 @@ export default function ArtistLyricsDialog({ open, onClose, song, onUpdated }) {
     (songId) => {
       stopTranscribePolling();
       let pollCount = 0;
-      const MAX_POLL = 240; // 10 phút (đủ thời gian cho các bài dài và mô hình Medium + Wav2Vec2)
+      const MAX_POLL = 504; // same window as alignment
 
       const poll = async () => {
         if (!isMountedRef.current) return;

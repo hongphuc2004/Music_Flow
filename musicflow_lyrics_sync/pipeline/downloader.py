@@ -74,7 +74,8 @@ def download_audio_asset(
     song_id,
     audio_public_id: str,
     output_dir: str,
-    max_duration_sec: int = 420
+    max_duration_sec: int = 420,
+    song_doc=None
 ) -> Tuple[str, float]:
     """
     Downloads audio file for a song using audioPublicId verification.
@@ -85,7 +86,8 @@ def download_audio_asset(
     destination_path = os.path.join(output_dir, "input_raw.audio")
 
     # 1. Fetch song document from MongoDB to get audioUrl and verify audioPublicId
-    song_doc = db.songs.find_one({"_id": song_id})
+    if song_doc is None:
+        song_doc = db.songs.find_one({"_id": song_id})
     if not song_doc:
         raise AudioValidationError("AUDIO_NOT_FOUND", f"Không tìm thấy thông tin bài hát {song_id}")
 

@@ -188,31 +188,49 @@ function cleanText(text = "") {
   return s;
 }
 
-/**
- * Extracts lyrics snippet if user is asking to find song by lyrics
- */
+// Match conversational framing without accents, then slice the original words.
+// Only remove a salutation when there is independent evidence of a song question.
+function lyricFrame(text) {
+  const tokens = [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)];
+  const words = tokens.map(token => normalizeText(token[0])).join(" ");
+  const rest = words
+    .replace(/^(?:ban|cau|ad|ai|anh|chi|em|dj|musicflow) oi /, "")
+    .replace(/^(?:ban|cau|ad|ai|anh|chi|em|dj|musicflow|co ai) (?:co )?(?:biet|nhan ra|nho)(?: duoc)? /, "")
+    .replace(/^(?:(?:cho|giup) (?:minh|toi|tui|em) (?:hoi|biet)|(?:minh|toi|tui|em) (?:muon hoi|thac mac)|(?:ban|cau) (?:tim|kiem) (?:giup|cho) (?:minh|toi|tui|em)) /, "");
+  const first = tokens.length - rest.split(" ").length;
+  const core = rest.replace(/(?: (?:vay|the|khong|ko|k|a|ha|nhi|nha|nhe|hong|voi|ban|cau|oi))+$/, "");
+  const end = core.match(/ (?:(?:la|thuoc|nam trong|trong)(?: loi cua| loi)? (?:bai(?: hat| nhac)?|ca khuc|ban nhac)(?: co)?(?: ten)?(?: la)? (?:gi|nao)|(?:bai(?: hat)?|ca khuc) (?:nay |do )?(?:co )?ten (?:la )?gi)$/);
+  let last = tokens.length;
+  if (end) {
+    const clue = core.slice(0, end.index)
+      .replace(/ (?:cau|ban|ai) (?:co )?(?:biet|nhan ra|tim|kiem)(?: duoc)?(?:(?: giup| cho) (?:minh|toi|tui|em))?(?: do| day)?$/, "");
+    last = first + clue.split(" ").length;
+  }
+  const fragment = last > first ? text.slice(tokens[first].index, tokens[last - 1].index + tokens[last - 1][0].length) : "";
+  return { fragment, question: Boolean(end), introductory: first > 0 };
+}
+
 // Identify a quoted or explicitly introduced lyric before interpreting words
 // inside it as emotions, genres, playback commands or conversation references.
 function identifyLyrics(prompt = "") {
   const text = String(prompt || "").trim();
   const quote = text.match(/["“'‘]([^"”'’]+)["”'’]/);
   const outside = normalizeText(quote ? text.replace(quote[0], " ") : text);
-  const question = /\b(?:la|thuoc|trong) (?:bai(?: hat)?|ca khuc) (?:gi|nao)\b/.test(outside);
+  const { fragment, question, introductory } = lyricFrame(text);
   const cue = /\b(?:bai(?: hat)?|ca khuc)(?: nao| gi)? (?:co|chua) (?:loi|cau|doan)|\b(?:tim|kiem|tra)(?: bai(?: hat)?)? theo loi\b|\b(?:doan loi|cau hat|diep khuc|loi co cau|lyrics?)\b/.test(outside);
-  if (!cue && !question) return null;
+  if (!cue && !question && !(quote && /\b(?:la|thuoc|trong) (?:bai(?: hat)?|ca khuc) (?:gi|nao)\b/.test(outside))) return null;
   if (/^(?:giai thich|phan tich|y nghia|dich|viet|sang tac)\b/.test(outside)) return null;
   if (quote) return normalizeText(quote[1]) ? quote[1].trim() : null;
   if (!question && /\bco loi (vui ve|tich cuc|y nghia|hay|de nghe|buon|lang man)\b/.test(outside)) return null;
   const marker = /^(?:(?:tìm|tim|kiếm|kiem|tra)(?: (?:giúp|giup|cho) (?:mình|minh|tôi|toi))? )?(?:(?:bài|bai)(?: hát| hat)?|ca khúc|ca khuc)?\s*(?:nào|nao|gì|gi)?\s*(?:có|co|chứa|chua|theo)\s+(?:lời|loi|câu|cau|đoạn|doan)(?: (?:là|la|hát|hat))?\s*[:,-]?\s+/i;
-  const body = text.replace(/^(?:lời |loi |có |co )(?=bài |bai )/i, "")
-    .replace(/^(?:(?:mình|minh|tôi|toi|em) )?(?:nhớ|nho) (?:(?:một|mot|1) )?/i, "")
+  const body = fragment.replace(/^(?:lời |loi |có |co )(?=bài |bai )/i, "")
+    .replace(/^(?:(?:mình|minh|tôi|toi|tui|em) )?(?:(?:có|co|chỉ|chi|còn|con) )?(?:nhớ|nho) (?:(?:một|mot|1) )?/i, "")
     .replace(marker, "")
-    .replace(/^(?:đoạn lời|doan loi|câu hát|cau hat|điệp khúc|diep khuc|lyrics?)(?: là| la)?\s*[:,-]?\s+/i, "")
-    .replace(/^((?:có|co) )?(?:câu|cau) (?=.+)/i, "")
-    .replace(/ (?:không|khong)\?$/i, suffix => /^(có|co) /i.test(text) ? "" : suffix);
-  const snippet = body.replace(/[,.\s]*(?:(?:đó|do|đây|day) )?(?:là|la|thuộc|thuoc|trong) (?:bài(?: hát)?|bai(?: hat)?|ca khúc|ca khuc) (?:gì|gi|nào|nao)(?: vậy| thế| không)?[?.!]*$/i, "")
-    .replace(/[?.!]+$/, "").trim();
-  if (body === text && (!question || cue)) return null;
+    .replace(/^(?:(?:đoạn|doan) (?:lời(?: bài hát)?|loi(?: bai hat)?)|câu hát|cau hat|(?:(?:đoạn|doan) )?(?:điệp khúc|diep khuc)|(?:(?:đoạn|doan|câu|cau) )?lyrics?)(?: là| la)?(?:\s*[:：,–—-]\s*|\s+)/i, "")
+    .replace(/^(?:(?:có|co) )?(?:câu|cau|đoạn|doan)(?: này| nay)?[\s:：,-]+/i, "");
+  if (body === fragment && !question) return null;
+  const snippet = !question && (introductory || /^(có|co) /i.test(text))
+    ? body.replace(/ (?:không|khong|ko|k)$/i, "").trim() : body.trim();
   return normalizeText(snippet).split(" ").length >= 2 ? snippet : null;
 }
 
@@ -276,10 +294,36 @@ function resolveGenreFromPrompt(prompt = "") {
  * Keeps broad requests such as "có bài nào", mood/genre requests and generic
  * recommendations out of the specific-song path.
  */
+// Remove the request frame only. A title, artist, mood or other modifier
+// remaining after the music noun must still go through normal routing.
+function referencesPreviousLyric(prompt) {
+  if (/["“‘'][^"”’']+["”’']/.test(prompt)) return false;
+  const text = normalizeText(cleanText(prompt));
+  const reference = /\b(?:cau(?: hat)?|doan(?: loi| lyrics?| diep khuc)?|loi(?: bai hat)?|lyrics?|diep khuc|tin nhan) (?:do|day|nay|tren|truoc|vua roi|(?:toi |minh |tui )?(?:da |vua )?(?:gui|noi|nhap|viet)(?: o tren| luc nay| vua roi)?)\b/;
+  if (!reference.test(text) || /\b(?:giai thich|phan tich|y nghia|dich|viet tiep|sang tac|co ten|bai ten)\b/.test(text)) return false;
+  return /\b(?:tim|kiem|tra cuu|nhan dien)\b/.test(text) ||
+    /\b(?:bai(?: hat)?|ca khuc) (?:nao|gi)\b/.test(text) ||
+    /^(?:dua (?:vao|tren)|theo|tu) /.test(text);
+}
+
+function needsSongClue(prompt) {
+  if (referencesPreviousLyric(prompt)) return true;
+  if (/\snhẹ(?:\s|$|[?.!])/iu.test(prompt)) return false;
+  const text = normalizeText(cleanText(prompt));
+  if (!/\b(?:tim|kiem|tra cuu)\b/.test(text) || /["“‘'][^"”’']+["”’']/.test(prompt)) return false;
+  const request = text
+    .replace(/^(?:xin chao |chao )?(?:(?:ban|cau|ad|dj|musicflow|anh|chi|em) (?:oi )?)?/, "")
+    .replace(/^(?:(?:toi|minh|tui|em|anh|chi) (?:dang |rat )?(?:muon|can|nho|dinh) (?:ban |cau )?)?/, "")
+    .replace(/^(?:(?:co the|co|hay|vui long|lam on|giup|ho|cho|minh|toi|tui|em|anh|chi) )+/, "")
+    .replace(/^(?:tim kiem|tim|kiem|tra cuu)(?: (?:dum|gium|ho|giup|cho|toi|minh|tui|em|anh|chi|voi))* /, "")
+    .replace(/(?: (?:duoc (?:khong|hong|khum)|khong|voi|nhe|nha|nhi|a|di|ban oi|cau oi|(?:giup|ho|dum|gium|cho) (?:toi|minh|tui|em|anh|chi)))+$/, "");
+  return /^(?:(?:1|mot) )?(?:ten )?(?:bai(?: hat| nhac)?|ca khuc|ban nhac|song)(?: theo (?:loi(?: bai hat)?|lyrics?|giai dieu)| ma (?:toi|minh) (?:quen|khong nho) ten)?$/.test(request);
+}
+
 function extractSpecificSongExistenceTitle(prompt = "") {
   const text = cleanText(prompt).trim();
   if (!text) return null;
-  if (identifyLyrics(text) || recommendationFilters(text) || (extractRequestedCount(text) > 1 && !/["“”]/.test(text))) return null;
+  if (needsSongClue(text) || identifyLyrics(text) || recommendationFilters(text) || (extractRequestedCount(text) > 1 && !/["“”]/.test(text))) return null;
 
   const norm = normalizeText(text);
   if (extractExplicitArtistQuery(text)) return null;
@@ -295,7 +339,10 @@ function extractSpecificSongExistenceTitle(prompt = "") {
   let title = text
     .replace(/["'“”]/g, "")
     .replace(/^(?:có|co|tìm|tim|kiếm|kiem)\s+/i, "")
+    .replace(/^(?:(?:cho|giúp|giup)\s+(?:mình|minh|tôi|toi)\s+)?(?:(?:1|một|mot)\s+)?(?=bài\s|bai\s|ca khúc\s|ca khuc\s)/i, "")
     .replace(/^(?:bài\s+hát|bai\s+hat|bài|bai|ca\s+khúc|ca\s+khuc|nhạc|nhac)\s+/i, "")
+    .replace(/^(?:(?:có|co)\s+)?(?:tên|ten)(?:\s+(?:là|la))?\s+/i, "")
+    .replace(/[?!.]+$/, "")
     .replace(/\s+(?:có\s+trong|đang\s+có\s+trong|trong)\s+(?:hệ\s+thống\s+)?(?:musicflow|hệ thống|app|ở đây)\s*(?:không|ko|k|không có)?\s*\??$/i, "")
     .replace(/\s+(?:không|ko|k|không\s+có|có\s+không|nao|nào)\s*\??$/i, "")
     .replace(/\b(?:musicflow|hệ thống|app)\b/gi, "")
@@ -501,6 +548,7 @@ function recommendationFilters(prompt = "") {
  * Takes raw prompt and conversation context, returns structured Intent & Entities.
  */
 function analyzeIntent(prompt = "", context = {}) {
+  if (needsSongClue(prompt)) return { intent: INTENTS.SEARCH_SONG, needsClarification: true, prompt };
   const identified = identifyLyrics(prompt);
   if (identified) return { intent: INTENTS.SEARCH_SONG, isLyrics: true,
     lyricsSnippet: identified, query: identified, prompt };
@@ -716,6 +764,8 @@ module.exports = {
   cleanText,
   resolveGenreFromPrompt,
   extractExplicitArtistQuery,
+  needsSongClue,
+  referencesPreviousLyric,
   extractSpecificSongExistenceTitle,
   isExactSongTitleMatch,
   resolveArtistFromPrompt,

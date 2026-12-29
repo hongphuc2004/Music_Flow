@@ -1,0 +1,11 @@
+**/.env*
+**/*.pem
+**/*.key
+**/.aws
+**/.git
+**/__pycache__
+**/.venv
+**/temp_bench
+models/wav2vec2_onnx
+*.log
+*.zip

@@ -1,0 +1,14 @@
+FROM python:3.11-slim
+ENV PYTHONUNBUFFERED=1 WORKER_DEVICE=cpu ENABLE_VOCAL_SEPARATION=false WHISPER_CPU_THREADS=2 ORT_NUM_THREADS=2
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libsndfile1 libgomp1 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements-fargate.txt .
+RUN pip install --no-cache-dir -r requirements-fargate.txt
+COPY models/wav2vec2_onnx_int8/ models/wav2vec2_onnx_int8/
+COPY pipeline/ pipeline/
+COPY main.py config.py remote_job.py ./
+USER 10001
+ENV HOME=/tmp
+RUN python -c "import main, faster_whisper; from pipeline.aligner import ONNXCTCModelManager; ONNXCTCModelManager().load_model()"
+ENTRYPOINT ["timeout","--kill-after=10s","900s","python3","remote_job.py"]

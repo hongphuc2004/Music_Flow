@@ -92,6 +92,11 @@ app.use(cors({
   credentials: true,
   exposedHeaders: ["X-Total-Count", "X-Page", "X-Limit", "X-Total-Pages"],
 }));
+const lyricsFargate = require("./services/lyricsFargate");
+if (lyricsFargate.enabled()) {
+  lyricsFargate.configuration();
+  app.use("/api/internal/lyrics", require("./routes/lyricsWorker.route").router);
+}
 app.use(express.json());
 
 // HTTP Request logging using Morgan, piped to Winston
@@ -290,6 +295,7 @@ mongoose
     startMonthlyListenersJob();
     startSubscriptionExpiryJob();
     startSongIntelligenceJob();
+    lyricsFargate.start().catch(err => logger.error("Lyrics dispatcher unavailable: %s", err.name));
   })
   .catch((err) => logger.error("MongoDB connection error on startup: %s", err.stack || err));
 

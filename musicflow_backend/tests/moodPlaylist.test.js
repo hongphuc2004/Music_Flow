@@ -21,6 +21,11 @@ test("lyric identification outranks moods and does not treat the excerpt as a co
     "Tìm bài hát theo lời: em ơi đừng khóc",
     "Có bài nào có câu em ơi đừng khóc không?",
     "Mình nhớ đoạn lời: em ơi đừng khóc",
+    "Tôi có nhớ 1 đoạn lyric : em ơi đừng khóc là bài gì",
+    "Tui chỉ nhớ một đoạn lyrics:em ơi đừng khóc",
+    "Mình còn nhớ một đoạn lời bài hát là em ơi đừng khóc",
+    "Tôi có nhớ 1 đoạn điệp khúc: em ơi đừng khóc, cậu biết đó là bài nào không?",
+    "toi co nho 1 doan lyric: em ơi đừng khóc la bai gi?",
     "Lời bài hát có câu em ơi đừng khóc",
     "‘em ơi đừng khóc’ thuộc bài nào?",
   ]) {
@@ -35,7 +40,26 @@ test("lyric identification outranks moods and does not treat the excerpt as a co
   }
 });
 
-test("literal lyrics search requires lyric evidence and never falls back to Sad", async t => {
+test("separates conversational framing from the same song clue across question forms", () => {
+  const { routeListener } = require("../src/services/ai/assistant/listenerRouting.service");
+  const clue = "sau cơn mưa sẽ vỡ tan tành";
+  const check = (prompt, expected) => assert.deepEqual(routeListener(prompt), {
+    kind: "local", intent: "SEARCH_SONG", isLyrics: true, lyricsSnippet: expected,
+  }, prompt);
+  for (const intro of ["", "Cậu có biết ", "Bạn ơi, cho mình hỏi: ", "Có ai biết ", "Mình muốn hỏi "]) {
+    for (const ending of ["là bài hát nào không", "nằm trong ca khúc nào vậy bạn?", "thuộc bài gì nhỉ?", "là bài tên gì thế?"]) {
+      check(intro + clue + " " + ending, clue);
+    }
+  }
+  check("cau co biet sau con mua se vo tan tanh la bai hat nao ko?", "sau con mua se vo tan tanh");
+  check("Bạn có biết bài nào có câu " + clue + " không?", clue);
+  check("Câu hát “cậu có biết hôm nay” thuộc bài gì?", "cậu có biết hôm nay");
+  check("Có biết hôm nay là bài gì?", "Có biết hôm nay");
+  check("Mình nhớ đoạn lời: em còn nhớ không?", "em còn nhớ không");
+});
+
+test("literal lyric search distinguishes a title match from lyric evidence and never falls back to Sad", async t => {
+  t.mock.method(require("../src/models/artist.model"), "find", () => ({ select() { return this; }, lean: async () => [] }));
   const Song = require("../src/models/song.model");
   const sift = require("sift").default;
   const fetch = t.mock.method(global, "fetch", async () => assert.fail("unexpected inference"));
@@ -44,7 +68,7 @@ test("literal lyrics search requires lyric evidence and never falls back to Sad"
   const rows = [
     { ...match, isPublic: false }, { ...match, moderation: { status: "BLOCK" } },
     { ...match, title: "Em ơi đừng khóc", lyrics: "", aiAnalysis: { moodTags: ["Sad"] } },
-    { ...match, lyrics: "Em ơi đừng khócnhé" },
+    { ...match, _id: "other", lyrics: "Em ơi đừng khócnhé" },
   ];
   t.mock.method(Song, "find", filter => ({
     select() { return this; }, populate() { return this; }, sort() { return this; },
@@ -53,7 +77,13 @@ test("literal lyrics search requires lyric evidence and never falls back to Sad"
   const search = cleanPrompt => assistantService.executeMusicAction({
     actorRole: "user", cleanPrompt, intent: "SEARCH_GENRE", genre: "Sad", action: "play",
   });
+  const titleOnly = await search("Bài hát có lời 'em ơi đừng khóc' là bài gì?");
+  assert.equal(titleOnly.metadata.type, "search_music");
+  assert.match(titleOnly.assistantText, /khớp tên bài/);
+  assert.equal(titleOnly.metadata.externalLinks, undefined);
+  rows.splice(2, 1);
   const missing = await search("Bài hát có lời 'em ơi đừng khóc' là bài gì?");
+  assert.ok(missing.metadata.externalLinks);
   assert.equal(missing.metadata.type, "search_lyrics_failed");
   assert.equal(missing.metadata.query, "em ơi đừng khóc");
   assert.equal(missing.songs.length, 0);
@@ -66,6 +96,88 @@ test("literal lyrics search requires lyric evidence and never falls back to Sad"
   assert.equal(result.songs[0].lyrics, undefined);
   assert.deepEqual(result.clientActions.map(a => a.type), ["SHOW_SEARCH_RESULTS"]);
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("song lookup checks title, artist, and lyrics before suggesting external services", async t => {
+  const { routeListener } = require("../src/services/ai/assistant/listenerRouting.service");
+  const sift = require("sift").default;
+  const artist = { _id: "a", name: "Ban Nhạc Mẫu" };
+  const row = { _id: "1", title: "Vườn Mây Xanh", artists: [artist._id], isPublic: true,
+    lyrics: "[01:00.00]Một cụm từ,\n[01:01.20]dùng để kiểm thử" };
+  const rows = [row, { ...row, _id: "2", isPublic: false }, { ...row, _id: "3", moderation: { status: "BLOCK" } }];
+  t.mock.method(require("../src/models/artist.model"), "find", filter => ({
+    select() { return this; }, lean: async () => [artist].filter(sift(filter)),
+  }));
+  t.mock.method(require("../src/models/song.model"), "find", filter => ({
+    select() { return this; }, populate() { return this; }, sort() { return this; }, limit() { return this; },
+    lean: async () => rows.filter(sift(filter)).map(song => ({ ...song, artists: [artist] })),
+  }));
+  for (const [cleanPrompt, reason] of [
+    ["Tìm cho mình 1 bài hát tên Vuon May", "khớp tên bài"],
+    ["Tìm bài hát cum tu dung de kiem thu", "khớp lời bài hát"],
+    ["Tôi nhớ đoạn lyric: cụm từ này để kiểm thử là bài gì?", "khớp gần đúng lời bài hát"],
+    ["Tìm bài hát Ban Nhạc Mẫu", "khớp nghệ sĩ"],
+    ["Tìm bài hát Vườn Mây Xanh Ban Nhạc Mẫu", "khớp tên bài, nghệ sĩ"],
+    ["Tìm bài hát Vườn Mây Xanh của Người Khác", "khớp tên bài"],
+  ]) {
+    const route = routeListener(cleanPrompt);
+    assert.equal(route.kind, "local", cleanPrompt);
+    const res = await assistantService.executeMusicAction({ ...route, cleanPrompt, actorRole: "user", localOnly: true });
+    assert.ok(res.assistantText.includes(reason), res.assistantText);
+    assert.equal(res.metadata.externalLinks, undefined);
+    assert.deepEqual(res.songs.map(song => song._id), ["1"]);
+    assert.equal(res.songs[0].lyrics, undefined);
+  }
+  const play = await assistantService.executeMusicAction({ intent: "PLAY_MUSIC", songTitle: "Vườn Mây", cleanPrompt: "Phát Vườn Mây" });
+  assert.equal(play.clientActions[0].type, "SHOW_SEARCH_RESULTS");
+});
+
+test("chat keeps all distinct title, lyric and artist hits, playing only the requested exact track", async t => {
+  const { routeListener } = require("../src/services/ai/assistant/listenerRouting.service");
+  const sift = require("sift").default;
+  const performer = { _id: "p", name: "Pin Dự Phòng" };
+  const rows = [
+    { _id: "1", title: "Pin Dự Phòng", lyrics: "Pin dự phòng", artists: [] },
+    { _id: "2", title: "Test", lyrics: "Pin dự phòng", artists: [] },
+    { _id: "3", title: "Test", artists: ["p"] },
+  ];
+  t.mock.method(require("../src/models/artist.model"), "find", filter => ({
+    select() { return this; }, lean: async () => [performer].filter(sift(filter)),
+  }));
+  t.mock.method(require("../src/models/song.model"), "find", filter => ({
+    select() { return this; }, populate() { return this; }, sort() { return this; }, limit() { return this; },
+    lean: async () => rows.map(row => ({ ...row, isPublic: true })).filter(sift(filter))
+      .map(row => ({ ...row, artists: row.artists.map(() => performer) })),
+  }));
+  const run = cleanPrompt => assistantService.executeMusicAction({
+    ...routeListener(cleanPrompt), cleanPrompt, actorRole: "user", localOnly: true,
+  });
+  for (const prompt of ["có bài pin dự phòng không", "Bài nào có câu 'pin dự phòng'?", "Phát bài Pin Dự Phòng"]) {
+    const result = await run(prompt);
+    assert.deepEqual(result.metadata.songs.map(s => s._id).sort(), ["1", "2", "3"]);
+    assert.equal(result.metadata.matchReasons["1"], "tên bài, lời bài hát");
+    assert.ok(result.metadata.songs.every(s => !("lyrics" in s)));
+    assert.deepEqual(result.clientActions.map(a => a.type), [prompt.startsWith("Phát") ? "PLAY_SONG" : "SHOW_SEARCH_RESULTS"]);
+    if (prompt.startsWith("Phát")) assert.equal(result.clientActions[0].payload.songId, "1");
+  }
+  for (let i = 4; i <= 8; i++) rows.push({ ...rows[1], _id: String(i) });
+  assert.equal((await run("Tìm bài Pin Dự Phòng")).songs.length, 8);
+});
+
+test("an artist name takes precedence over a country alias", async t => {
+  const { routeListener } = require("../src/services/ai/assistant/listenerRouting.service");
+  const cleanPrompt = "Tìm bài hát Trung Quân";
+  const artist = { _id: "singer", name: "Trung Quân" };
+  t.mock.method(require("../src/models/artist.model"), "find", () => ({ select() { return this; }, lean: async () => [artist] }));
+  t.mock.method(require("../src/models/song.model"), "find", () => ({
+    select() { return this; }, populate() { return this; }, sort() { return this; }, limit() { return this; },
+    lean: async () => [{ _id: "song", title: "Test", artists: [artist] }],
+  }));
+  const result = await assistantService.executeMusicAction({
+    ...routeListener(cleanPrompt), cleanPrompt, actorRole: "user", localOnly: true,
+  });
+  assert.equal(result.metadata.type, "search_artist");
+  assert.equal(result.metadata.artist, artist.name);
 });
 
 test("a constrained recommendation is not an existence lookup or playlist creation", () => {
@@ -260,7 +372,16 @@ test("buildPlaylistAssistantText produces clean TTS-friendly Vietnamese text wit
   assert.ok(text.includes("Sơn Tùng M-TP"), "Should mention artist name");
 });
 
-test("lyrics search strips trailing question and lists matching songs without auto-playing", async () => {
+function emptyCatalog(t) {
+  t.mock.method(require("../src/models/artist.model"), "find", () => ({ select() { return this; }, lean: async () => [] }));
+  t.mock.method(require("../src/models/song.model"), "find", () => ({
+    select() { return this; }, populate() { return this; }, sort() { return this; },
+    limit() { return this; }, lean: async () => [],
+  }));
+}
+
+test("lyrics search strips trailing question and lists matching songs without auto-playing", async t => {
+  emptyCatalog(t);
   const searchService = require("../src/services/search/search.service");
   const originalSearchSongs = searchService.searchSongs;
   let capturedQuery = null;
@@ -302,7 +423,8 @@ test("lyrics search strips trailing question and lists matching songs without au
   }
 });
 
-test("LLM-extracted isLyrics + lyricsSnippet + artistName bypasses regex and boosts matching artist", async () => {
+test("LLM-extracted isLyrics + lyricsSnippet + artistName bypasses regex and boosts matching artist", async t => {
+  emptyCatalog(t);
   const searchService = require("../src/services/search/search.service");
   const originalSearchSongs = searchService.searchSongs;
   let capturedQuery = null;
@@ -353,7 +475,8 @@ test("buildSearchRegexes matches multi-line LRC lyrics with punctuation and time
   assert.ok(regexes.some((rx) => rx.test(lrcLyrics)), "Expected regexes to match multi-line LRC lyrics with comma/timestamp");
 });
 
-test("strict lyrics matcher rejects unrelated songs with scattered words", async () => {
+test("strict lyrics matcher rejects unrelated songs with scattered words", async t => {
+  emptyCatalog(t);
   const searchService = require("../src/services/search/search.service");
   const originalSearchSongs = searchService.searchSongs;
 

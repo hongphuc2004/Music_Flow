@@ -312,21 +312,20 @@ test("limits the number of assistant tools executed and reports omitted calls", 
   assert.equal(result.metadata.truncatedToolCallCount, 1);
 });
 
+function mockSongCatalog(t, songs) {
+  t.mock.method(Artist, "find", () => ({ select() { return this; }, lean: async () => [] }));
+  t.mock.method(Song, "find", () => ({
+    select() { return this; }, sort() { return this; }, limit() { return this; },
+    populate() { return this; }, lean: async () => songs,
+  }));
+}
+
 test("asks the user to choose when MusicFlow has the exact title by multiple artists", async (t) => {
   const candidates = [
     { _id: "song-1", title: "Lạc Trôi", artists: [{ name: "Sơn Tùng M-TP" }], playCount: 100 },
     { _id: "song-2", title: "Lạc Trôi", artists: [{ name: "Tùng Dương" }], playCount: 20 },
   ];
-  const originalFind = Song.find;
-  t.after(() => {
-    Song.find = originalFind;
-  });
-  Song.find = () => ({
-    populate() {
-      return this;
-    },
-    lean: async () => candidates,
-  });
+  mockSongCatalog(t, candidates);
 
   const result = await AssistantService.executeSpecificSongSearch({ title: "Lạc Trôi" });
 
@@ -344,16 +343,7 @@ test("uses a requested artist to resolve an otherwise ambiguous song title", asy
     { _id: "song-1", title: "Lạc Trôi", artists: [{ name: "Sơn Tùng M-TP" }], playCount: 100 },
     { _id: "song-2", title: "Lạc Trôi", artists: [{ name: "Tùng Dương" }], playCount: 20 },
   ];
-  const originalFind = Song.find;
-  t.after(() => {
-    Song.find = originalFind;
-  });
-  Song.find = () => ({
-    populate() {
-      return this;
-    },
-    lean: async () => candidates,
-  });
+  mockSongCatalog(t, candidates);
 
   const result = await AssistantService.executeSpecificSongSearch({
     title: "Lạc Trôi của Sơn Tùng",
@@ -383,16 +373,7 @@ test("preserves a play request when the exact title query is routed through Musi
     artists: [{ name: "Sơn Tùng M-TP" }],
     playCount: 100,
   };
-  const originalFind = Song.find;
-  t.after(() => {
-    Song.find = originalFind;
-  });
-  Song.find = () => ({
-    populate() {
-      return this;
-    },
-    lean: async () => [song],
-  });
+  mockSongCatalog(t, [song]);
 
   const result = await AssistantService.executeMusicAction({
     intent: aiIntent.INTENTS.PLAY_MUSIC,

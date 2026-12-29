@@ -9,7 +9,7 @@ import sys
 
 # Crucial Memory Safety Constraints for Linux 512MB RAM Containers
 os.environ["MALLOC_ARENA_MAX"] = "1"
-os.environ["ORT_NUM_THREADS"] = "1"
+os.environ.setdefault("ORT_NUM_THREADS", "1")
 os.environ["OMP_NUM_THREADS"] = "1"
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
 os.environ["MKL_NUM_THREADS"] = "1"
@@ -59,20 +59,18 @@ def get_utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class AlignmentWorker:
-    def __init__(self):
+    def __init__(self, remote=None):
+        self.remote = remote
         self.worker_id = f"worker-{uuid.uuid4().hex[:8]}"
-        self.client = MongoClient(config.MONGODB_URI, serverSelectionTimeoutMS=5000)
-        try:
-            default_db = self.client.get_default_database()
-            self.db = default_db if default_db is not None else self.client.get_database(config.DATABASE_NAME)
-        except Exception:
-            self.db = self.client.get_database(config.DATABASE_NAME)
+        self.db = self.client = None
+        if not remote:
+            self.client = MongoClient(config.MONGODB_URI, serverSelectionTimeoutMS=5000)
+            self.db = self.client.get_default_database(default=config.DATABASE_NAME)
         self.running = True
         self.active_job_id = None
         self.heartbeat_thread = None
 
         logger.info(f"Initialized AI Alignment Worker (ID: {self.worker_id})")
-        logger.info(f"Connected to MongoDB: {config.DATABASE_NAME}")
         logger.info(f"Config: Device={config.WORKER_DEVICE}, CPU_Fallback={config.ALLOW_CPU_FALLBACK}")
         # Note: Model loading is lazy-deferred to job execution to keep container boot RAM under ~60MB
 
@@ -101,6 +99,12 @@ class AlignmentWorker:
         except Exception as e:
             logger.warning(f"[Worker] Warmup non-critical warning: {e}")
 
+    def record_job(self, query, update):
+        if self.remote:
+            self.remote.report(update["$set"])
+        else:
+            self.db.lyricsalignmentjobs.update_one(query, update)
+
     def start_heartbeat(self, job_id):
         """Spawns background daemon thread to send heartbeat ping every 30 seconds."""
         self.active_job_id = job_id
@@ -109,7 +113,7 @@ class AlignmentWorker:
                 time.sleep(config.HEARTBEAT_INTERVAL_SEC)
                 if self.active_job_id == job_id:
                     try:
-                        self.db.lyricsalignmentjobs.update_one(
+                        self.record_job(
                             {"_id": job_id, "status": "processing"},
                             {"$set": {"lastHeartbeatAt": get_utc_now()}}
                         )
@@ -130,6 +134,7 @@ class AlignmentWorker:
         try:
             stale_threshold = get_utc_now() - timedelta(seconds=config.STALE_LOCK_THRESHOLD_SEC)
             stale_jobs = self.db.lyricsalignmentjobs.find({
+                "dispatchMode": {"$ne": "fargate"},
                 "status": "processing",
                 "lastHeartbeatAt": {"$lt": stale_threshold}
             })
@@ -171,6 +176,7 @@ class AlignmentWorker:
         now = get_utc_now()
         claimed = self.db.lyricsalignmentjobs.find_one_and_update(
             filter={
+                "dispatchMode": {"$ne": "fargate"},
                 "status": "pending",
                 "attemptCount": {"$lt": config.MAX_JOB_ATTEMPTS}
             },
@@ -191,7 +197,7 @@ class AlignmentWorker:
     def update_job_progress(self, job_id, stage: str, progress_percent: int, message: str):
         """Updates real-time pipeline stage, progress percentage, and human-friendly message for UI."""
         try:
-            self.db.lyricsalignmentjobs.update_one(
+            self.record_job(
                 {"_id": job_id, "status": "processing"},
                 {
                     "$set": {
@@ -223,7 +229,7 @@ class AlignmentWorker:
 
 
 
-        logger.info(f"Processing Job {job_id} for Song {song_id} (audioPublicId: {audio_public_id})")
+        logger.info(f"Processing Job {job_id} for Song {song_id}")
         self.start_heartbeat(job_id)
         start_time = time.time()
         if pipeline_mode == "auto_transcribe":
@@ -232,8 +238,8 @@ class AlignmentWorker:
         try:
             # 1. Fetch plain lyrics from SongLyrics
             self.update_job_progress(job_id, "STARTING", 5, "Đang khởi động phòng thu AI...")
-            song_lyrics_doc = self.db.songlyrics.find_one({"songId": song_id})
-            if not song_lyrics_doc:
+            song_lyrics_doc = self.remote.draft if self.remote else self.db.songlyrics.find_one({"songId": song_id})
+            if not song_lyrics_doc and not self.remote:
                 # Initialize draft if missing
                 self.db.songlyrics.insert_one({
                     "songId": song_id,
@@ -255,7 +261,7 @@ class AlignmentWorker:
             # 2. Check Crash Recovery: Has this job already been applied to SongLyrics?
             if song_lyrics_doc.get("lastAlignmentJobId") == job_id:
                 logger.info(f"Job {job_id} already applied to SongLyrics. Marking succeeded immediately.")
-                self.db.lyricsalignmentjobs.update_one(
+                self.record_job(
                     {"_id": job_id},
                     {
                         "$set": {
@@ -279,7 +285,8 @@ class AlignmentWorker:
                 song_id,
                 audio_public_id,
                 temp_job_dir,
-                max_duration_sec=config.MAX_SONG_DURATION_SEC
+                max_duration_sec=config.MAX_SONG_DURATION_SEC,
+                song_doc=self.remote.song if self.remote else None
             )
             download_duration = round(time.time() - dl_start, 3)
 
@@ -395,7 +402,8 @@ class AlignmentWorker:
 
             # 10. OCC Safe Result Application to SongLyrics Draft
             db_start = time.time()
-            update_res = self.db.songlyrics.update_one(
+            # On Fargate the API commits the draft and completion in one transaction.
+            update_res = None if self.remote else self.db.songlyrics.update_one(
                 {
                     "songId": song_id,
                     "version": expected_version
@@ -414,7 +422,7 @@ class AlignmentWorker:
                 }
             )
 
-            if update_res.modified_count == 0:
+            if update_res is not None and update_res.modified_count == 0:
                 logger.warning(f"[{job_id}] OCC Draft Protection: Artist modified draft during alignment! Preserving Artist draft.")
                 quality_notes.append("DRAFT_MODIFIED_DURING_ALIGNMENT: Bản nháp của nghệ sĩ được giữ nguyên do có chỉnh sửa gần đây")
 
@@ -434,7 +442,7 @@ class AlignmentWorker:
             }
 
             # 11. Mark Job Succeeded
-            self.db.lyricsalignmentjobs.update_one(
+            self.record_job(
                 {"_id": job_id},
                 {
                     "$set": {
@@ -517,7 +525,8 @@ class AlignmentWorker:
                 song_id,
                 audio_public_id,
                 temp_job_dir,
-                max_duration_sec=config.MAX_SONG_DURATION_SEC
+                max_duration_sec=config.MAX_SONG_DURATION_SEC,
+                song_doc=self.remote.song if self.remote else None
             )
             download_duration = round(time.time() - dl_start, 3)
 
@@ -546,10 +555,12 @@ class AlignmentWorker:
             # 4. Always Execute Faster-Whisper Inference Fresh (No stale cache)
 
             # 5. Transcription Execution: Prefer Gemini 2.5 Flash + Wav2Vec2 CTC with Faster-Whisper Fallback
-            song_doc = self.db.songs.find_one({"_id": song_id})
+            song_doc = self.remote.song if self.remote else self.db.songs.find_one({"_id": song_id})
             song_title = song_doc.get("title", "") if song_doc else ""
             artist_name = ""
-            if song_doc and song_doc.get("artists"):
+            if self.remote:
+                artist_name = song_doc.get("artistName", "")
+            elif song_doc and song_doc.get("artists"):
                 try:
                     artist_objs = list(self.db.artists.find({"_id": {"$in": song_doc["artists"]}}))
                     artist_name = ", ".join([a.get("name", "") for a in artist_objs if a.get("name")])
@@ -741,7 +752,7 @@ class AlignmentWorker:
             # 7. Save results to MongoDB
             self.update_job_progress(job_id, "FINALIZING", 95, "Đang hoàn tất lưu kết quả nhận diện...")
             total_duration = round(time.time() - start_time, 2)
-            self.db.lyricsalignmentjobs.update_one(
+            self.record_job(
                 {"_id": job_id},
                 {
                     "$set": {
@@ -801,7 +812,7 @@ class AlignmentWorker:
     def mark_job_failed(self, job_id, error_code: str, error_message: str):
         """Marks a job as failed with standardized error code and message."""
         try:
-            self.db.lyricsalignmentjobs.update_one(
+            self.record_job(
                 {"_id": job_id},
                 {
                     "$set": {
@@ -838,6 +849,7 @@ class AlignmentWorker:
                     mongo_job_id = job_id
 
                 job = self.db.lyricsalignmentjobs.find_one({
+                    "dispatchMode": {"$ne": "fargate"},
                     "_id": mongo_job_id,
                     "status": "pending"
                 })
@@ -851,6 +863,7 @@ class AlignmentWorker:
                 # Claim đúng job này, tránh worker khác xử lý trùng
                 claimed = self.db.lyricsalignmentjobs.find_one_and_update(
                     {
+                        "dispatchMode": {"$ne": "fargate"},
                         "_id": mongo_job_id,
                         "status": "pending",
                         "attemptCount": {"$lt": config.MAX_JOB_ATTEMPTS}

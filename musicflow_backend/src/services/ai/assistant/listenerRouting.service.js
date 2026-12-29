@@ -1,6 +1,8 @@
 const { parsePlayback } = require("./listenerPositions");
+const { parseSongFact } = require("./songFacts");
 const { normalizeText } = require("../../../utils/string.util");
-const { ARTIST_ALIASES, INTENTS, recommendationFilters, identifyLyrics, resolveGenreFromPrompt, resolveArtistFromPrompt } = require("./aiIntent.service");
+const { ARTIST_ALIASES, INTENTS, recommendationFilters, identifyLyrics, resolveGenreFromPrompt, resolveArtistFromPrompt,
+  extractSpecificSongExistenceTitle, extractExplicitArtistQuery, needsSongClue } = require("./aiIntent.service");
 const { journeyFor } = require("../mood/moodSelection.service");
 const { analyzeMood, plainMoodRequest } = require("../mood/moodPlaylist.service");
 const { emotionalSignals } = require("../../../ai/rules/intent.json");
@@ -32,9 +34,45 @@ function listeningGoal(prompt) {
     /\b(de ngu|ru ngu|ngu ngon|chay bo|tap gym|buon ngu|muon nghe nhac|can nghe nhac)\b/.test(text)) ? goal : null;
 }
 
+function askForSongClue() {
+  return { kind: "clarify", songSearch: true,
+    reply: "Được chứ! Bạn còn nhớ tên bài hát, tên ca sĩ hoặc một đoạn lời nào không? Chỉ cần một manh mối là tôi có thể tìm giúp bạn." };
+}
+
+// A phrase is only a candidate. The catalog must confirm it before changing intent.
+function bareLyricCandidate(prompt, route, minWords = 4) {
+  if (route.songSearch || !["auto", "clarify", "enrich"].includes(route.kind)) return null;
+  const snippet = prompt.replace(/^["'“‘]|["'”’]$/g, "").replace(/\s+/g, " ").trim();
+  const text = normalizeText(snippet);
+  const words = text.split(" ");
+  if (words.length < minWords || words.length > 80 || new Set(words).size < Math.min(3, minWords)) return null;
+  if (/^(?:toi|minh|tui) (?:dang|cam thay|thay|buon ngu|met|stress|rat|hoi)\b/.test(text) ||
+      /\b(?:muon|can|giup) (?:tinh tao|tinh ngu|de ngu|tap trung|thu gian)\b/.test(text)) return null;
+  if (/^(?:tim|kiem|goi y|cho (?:toi|minh) nghe|phat|bat|mo|tao|lam|giup|hay|vui long|musicflow|giai thich|phan tich|dich|viet|toi muon|minh muon|toi can|minh can)\b/.test(text) ||
+      /\b(?:playlist|danh sach phat|bai hat|ca khuc|nghe nhac|y nghia|thong diep)\b/.test(text)) return null;
+  return snippet;
+}
+
+// Called only for the immediate response to a request for a song clue.
+function songClueReply(prompt) {
+  const text = normalizeText(prompt);
+  if (/^(?:(?:toi|minh|tui|em) )?(?:khong (?:biet|nho)(?: gi| nua| ten)?|quen roi|khong|chiu)$/.test(text)) {
+    return { ...askForSongClue(), reply: "Bạn có nhớ giọng hát hoặc thể loại nhạc không? Nếu chưa nhớ ra, bạn có thể gửi lại một câu hát bất cứ lúc nào." };
+  }
+  if (/^(?:ok|co|duoc|vang|uh|um|dung roi|co chu)$/.test(text)) return askForSongClue();
+  if (!text || text.split(" ").length > 24 || /[?？]$/.test(prompt) ||
+      /^(?:tim|kiem|goi y|tao|mo|bat|phat|nghe|dung|thoi|bo qua|huy|tai sao|lam sao|ban la ai)\b/.test(text)) return null;
+  const clue = prompt.replace(/^(?:(?:tên|ten)(?: bài(?: hát)?| bai(?: hat)?)?|(?:ca sĩ|ca si|nghệ sĩ|nghe si)|(?:bài hát|bai hat|bài|bai|ca khúc|ca khuc)(?: (?:có |co )?(?:tên|ten))?)(?:(?: là| la)|\s*:)?\s+/iu, "")
+    .replace(/^["'“‘]|["'”’]$/g, "").trim();
+  return clue ? { kind: "local", intent: INTENTS.SEARCH_SONG, songTitle: clue, action: "search" } : null;
+}
+
 // Only route complete, unambiguous commands locally. Keep modifiers and
 // references to earlier messages intact for the conversational model.
 function routeListener(prompt) {
+  const songFact = parseSongFact(prompt);
+  if (songFact) return { kind: "local", songFact };
+  if (needsSongClue(prompt)) return askForSongClue();
   const snippet = identifyLyrics(prompt);
   if (snippet) return { kind: "local", intent: INTENTS.SEARCH_SONG, isLyrics: true, lyricsSnippet: snippet };
   const text = normalizeText(prompt);
@@ -89,6 +127,16 @@ function routeListener(prompt) {
       || /^(tao|ve|sinh|draw|generate|create) (?:mot )?(anh|hinh|tranh|image|artwork)\b/.test(text)) {
     return { kind: "gemini" };
   }
+  if (/^(?:tim|kiem|co) (?:(?:(?:cho|giup) (?:toi|minh) )?(?:(?:mot|1) )?(?:bai(?: hat)?|ca khuc)|ca si|nghe si) .+/.test(text)) {
+    const performer = extractExplicitArtistQuery(prompt);
+    if (performer) return { kind: "local", intent: INTENTS.SEARCH_ARTIST, artist: performer, action: "search" };
+    if (extractSpecificSongExistenceTitle(prompt)) return { kind: "local", intent: INTENTS.SEARCH_SONG };
+  }
+  const directPlay = prompt.trim().match(/^(?:(?:hãy|hay|vui lòng|vui long)\s+)?(?:phát|phat|bật|bat|mở|mo|play)\s+(?:(?:bài|bai)(?: hát| hat)?|ca khúc|ca khuc)\s+(.+)$/i);
+  if (directPlay && !/\b(?:ngau nhien|bat ky|trong danh sach|cua toi|vua roi|dau tien|bai nay|bai do|bai cua|bai hat cua|bai khac|nhung|roi phat|sau do)\b/.test(text)) {
+    const songTitle = directPlay[1].replace(/["“”]/g, "").replace(/[?!.]+$/, "").trim();
+    if (songTitle) return { kind: "local", intent: INTENTS.PLAY_MUSIC, action: "play", songTitle };
+  }
   const words = " " + text + " ";
   if (signals.some(signal => words.includes(" " + signal + " "))) return { kind: "enrich" };
   if (/^(?:(?:tao|lap|lam|goi y|cho toi|cho minh|phat|mo|bat|nghe|tim) )?(?:playlist|danh sach phat|nhac|bai hat|ca khuc|bai)\b/.test(command)
@@ -98,4 +146,4 @@ function routeListener(prompt) {
   return { kind: "auto" };
 }
 
-module.exports = { routeListener, listeningGoal };
+module.exports = { routeListener, listeningGoal, askForSongClue, songClueReply, bareLyricCandidate };

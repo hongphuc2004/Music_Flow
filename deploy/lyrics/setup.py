@@ -1,6 +1,7 @@
 """Run from the extracted MusicFlow package in AWS CloudShell."""
 import argparse
 import base64
+import errno
 import json
 import os
 from pathlib import Path
@@ -40,11 +41,28 @@ def network():
     return vpc, sorted(ids)
 
 
-def image():
-    subprocess.run(["docker", "build", "--platform", "linux/amd64", "-f", "Dockerfile.fargate",
-                    "-t", NAME, "."], check=True)
-    subprocess.run(["docker", "run", "--rm", "--network", "none", NAME, "--check"], check=True)
+def docker_config_dir():
+    # CloudShell's Docker build can fill /tmp on the root filesystem.
+    # Prefer RAM for the short-lived registry login, then the user's home.
+    for directory in ("/dev/shm", Path.home(), None):
+        try:
+            return tempfile.TemporaryDirectory(prefix="mf-ecr-", dir=directory)
+        except OSError as exc:
+            if directory is None or exc.errno not in (
+                errno.ENOSPC, errno.EDQUOT, errno.EACCES, errno.EROFS, errno.ENOENT
+            ):
+                raise
+
+
+def image(reuse=None):
+    if not reuse:
+        subprocess.run(["docker", "build", "--platform", "linux/amd64", "-f", "Dockerfile.fargate",
+                        "-t", NAME, "."], check=True)
+    # Dockerfile loads ONNX during build. Run inference once on Fargate, not in
+    # a second local container on CloudShell's limited Docker filesystem.
     sha = subprocess.check_output(["docker", "image", "inspect", NAME, "--format", "{{.Id}}"], text=True)
+    if reuse and (len(reuse) < 12 or not sha.strip().removeprefix("sha256:").startswith(reuse)):
+        raise SystemExit("Unexpected local image. Check docker image inspect before reusing it.")
     tag = sha.strip().split(":")[-1][:16]
     try:
         repo = ecr.describe_repositories(repositoryNames=[NAME])["repositories"][0]
@@ -57,7 +75,7 @@ def image():
         return uri + "@" + digest()
     except ecr.exceptions.ImageNotFoundException:
         pass
-    with tempfile.TemporaryDirectory() as config:
+    with docker_config_dir() as config:
         token = ecr.get_authorization_token()["authorizationData"][0]["authorizationToken"]
         docker = ["docker", "--config", config]
         subprocess.run(docker + ["login", "--username", "AWS", "--password-stdin", uri.split("/")[0]],
@@ -124,6 +142,7 @@ def smoke(cluster, definition, subnets, group):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--reuse-image", metavar="IMAGE_ID", help="Reuse a known build by its 12+ digit Docker ID")
     args = parser.parse_args()
     os.chdir(Path(__file__).resolve().parent)
     account = session.client("sts").get_caller_identity()["Account"]
@@ -135,7 +154,7 @@ def main():
     if not args.apply:
         print("Read-only check complete. Use --apply to provision and test.")
         return
-    uri = image()
+    uri = image(args.reuse_image)
     role = identity(account)
     groups = ec2.describe_security_groups(Filters=[dict(Name="vpc-id", Values=[vpc]),
                                                    dict(Name="group-name", Values=[NAME])])["SecurityGroups"]

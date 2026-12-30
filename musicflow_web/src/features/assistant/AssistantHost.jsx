@@ -41,6 +41,7 @@ import {
 import useAssistantTTS from './useAssistantTTS';
 import { useAssistant } from './AssistantProvider';
 import { useClientPlayer, useClientPlayerActions } from '../player/ClientPlayerProvider';
+import useAppToast from '../../components/common/js/useAppToast';
 import useVoiceRecognition from '../../hooks/useVoiceRecognition';
 import { PaperPlaneSendButton } from './PaperPlaneSendButton';
 import useChatScroll from './useChatScroll';
@@ -49,6 +50,7 @@ import FormattedBotContent from './FormattedBotContent';
 
 export default function AssistantHost() {
   const { t } = useLanguage();
+  const { showToast } = useAppToast();
   const navigate = useNavigate();
   const location = useLocation();
   const {
@@ -165,6 +167,7 @@ export default function AssistantHost() {
       return;
     }
 
+    stopTTS();
     if (isPlaying) {
       wasPlayingRef.current = true;
       pauseSong?.();
@@ -195,7 +198,7 @@ export default function AssistantHost() {
           wasPlayingRef.current = false;
           resumeSong?.();
         }
-        console.warn('Assistant voice error:', err.message);
+        showToast({ severity: 'warning', title: 'Nhận diện giọng nói', message: err.message });
       },
     });
   };
@@ -515,6 +518,7 @@ export default function AssistantHost() {
         <Box
           sx={{
             position: 'fixed',
+            display: isMobile && location.pathname === '/ai-mood' && !isOpen ? 'none' : 'block',
             bottom: hasPlayer ? '104px' : '24px', // Shift up on client view to clear player bar
             right: '24px',
             transform: `translate(${effectivePosition.x}px, ${effectivePosition.y}px)`,
@@ -1360,7 +1364,7 @@ export default function AssistantHost() {
                     size="small"
                     color="error"
                     onClick={stopVoiceListening}
-                    sx={{ minWidth: 0, p: 0, fontSize: 11, fontWeight: 700, textTransform: 'none' }}
+                    sx={{ flexShrink: 0, whiteSpace: 'nowrap', minWidth: 0, p: 0, fontSize: 11, fontWeight: 700, textTransform: 'none' }}
                   >
                     {t('assistant.done')}
                   </Button>

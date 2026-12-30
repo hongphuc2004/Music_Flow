@@ -93,7 +93,7 @@ export default function useVoiceRecognition() {
       // Android uses one utterance per tap. Keep interim text while speaking.
       recognition.continuous = continuous && !/Android/i.test(window.navigator.userAgent);
       recognition.interimResults = interimResults;
-      recognition.maxAlternatives = 2;
+      recognition.maxAlternatives = 1;
 
       setTranscript('');
       setError(null);
@@ -122,6 +122,7 @@ export default function useVoiceRecognition() {
         }
 
         const combined = (finalTranscript + (interimTranscript ? ' ' + interimTranscript : '')).trim();
+        if (!combined) return;
         latestFullText = combined;
         setTranscript(combined);
 
@@ -141,7 +142,10 @@ export default function useVoiceRecognition() {
       recognition.onerror = (event) => {
         if (recognitionRef.current !== recognition) return;
         clearSilenceTimer();
-        if (event.error === 'no-speech' && latestFullText) return;
+        if (event.error === 'no-speech' && (latestFullText || stoppedByUserRef.current)) {
+          recognition.onend();
+          return;
+        }
         recognitionRef.current = null;
         setIsListening(false);
         if (event.error === 'aborted') {
@@ -182,9 +186,25 @@ export default function useVoiceRecognition() {
       try {
         stoppedByUserRef.current = false;
         recognitionRef.current = recognition;
+        // Some Android speech services never emit a result, error or end.
+        // Reuse the session timer, replaced by silence detection on first text.
+        silenceTimerRef.current = setTimeout(() => {
+          if (recognitionRef.current !== recognition) return;
+          recognitionRef.current = null;
+          silenceTimerRef.current = null;
+          setIsListening(false);
+          setError(noSpeechMessage);
+          try {
+            recognition.abort();
+          } catch {
+            // The browser may already have stopped recording.
+          }
+          onError(new Error(noSpeechMessage));
+        }, 12000);
         recognition.start();
         return true;
       } catch (err) {
+        clearSilenceTimer();
         recognitionRef.current = null;
         setIsListening(false);
         setError(err.message);

@@ -429,7 +429,7 @@ const AiMoodInputDock = memo(forwardRef(function AiMoodInputDock(
             borderRadius: 3,
             display: 'flex',
             alignItems: 'center',
-            gap: 1.75,
+            gap: { xs: 1, sm: 1.75 },
             background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(139, 92, 246, 0.15))',
             border: '1px solid rgba(239, 68, 68, 0.4)',
             boxShadow: '0 4px 20px rgba(239, 68, 68, 0.15)',
@@ -439,6 +439,7 @@ const AiMoodInputDock = memo(forwardRef(function AiMoodInputDock(
             sx={{
               width: 36,
               height: 36,
+              flexShrink: 0,
               borderRadius: '50%',
               bgcolor: 'error.main',
               color: '#fff',
@@ -457,9 +458,9 @@ const AiMoodInputDock = memo(forwardRef(function AiMoodInputDock(
           </Box>
           <Box sx={{ minWidth: 0, flexGrow: 1 }}>
             <Typography variant="body2" sx={{ fontWeight: 800, color: 'text.primary', fontSize: 13.5 }}>
-              AI DJ đang lắng nghe cảm xúc của bạn...
+              {t('assistant.listeningQuestion')}
             </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 12 }}>
+            <Typography variant="caption" sx={{ display: { xs: 'none', sm: 'block' }, color: 'text.secondary', fontSize: 12 }}>
               {prompt ? `"${prompt}"` : 'Hãy nói câu hát, tên ca sĩ hoặc tâm trạng hiện tại của bạn...'}
             </Typography>
           </Box>
@@ -468,9 +469,9 @@ const AiMoodInputDock = memo(forwardRef(function AiMoodInputDock(
             variant="contained"
             color="error"
             onClick={onStopVoice}
-            sx={{ borderRadius: 20, fontSize: 11.5, fontWeight: 700, textTransform: 'none', px: 2 }}
+            sx={{ flexShrink: 0, whiteSpace: 'nowrap', borderRadius: 20, fontSize: 12, fontWeight: 700, textTransform: 'none', px: { xs: 1.25, sm: 2 } }}
           >
-            Hoàn tất
+            {t('assistant.done')}
           </Button>
         </Box>
       )}
@@ -498,6 +499,7 @@ const AiMoodInputDock = memo(forwardRef(function AiMoodInputDock(
         }}
       >
         <TextField
+          sx={{ minWidth: 0 }}
           inputRef={localInputRef}
           fullWidth
           multiline
@@ -595,7 +597,7 @@ const AiMoodInputDock = memo(forwardRef(function AiMoodInputDock(
 }));
 
 export default function ClientAiMood() {
-  const { isPlaying } = useClientPlayer();
+  const { isPlaying, currentSong } = useClientPlayer();
   const { playSong, pauseSong, resumeSong } = useClientPlayerActions();
   const wasPlayingRef = useRef(false);
   const inputDockRef = useRef(null);
@@ -704,6 +706,7 @@ export default function ClientAiMood() {
       return;
     }
 
+    stopTTS();
     if (isPlaying) {
       wasPlayingRef.current = true;
       pauseSong?.();
@@ -841,8 +844,8 @@ export default function ClientAiMood() {
         sx={{
           display: 'flex',
           gap: 2.5,
-          height: 'calc(100vh - 130px)',
-          minHeight: 560,
+          height: { xs: currentSong ? 'calc(100dvh - 180px)' : 'calc(100dvh - 82px)', sm: 'calc(100vh - 130px)' },
+          minHeight: { xs: 340, sm: 560 },
           position: 'relative',
         }}
       >
@@ -1066,10 +1069,10 @@ export default function ClientAiMood() {
             <Stack
               direction="row"
               alignItems="center"
-              spacing={1.75}
+              spacing={{ xs: 1, sm: 1.75 }}
               sx={{
-                px: { xs: 2, md: 3 },
-                py: 2,
+                px: { xs: 1.25, sm: 2, md: 3 },
+                py: { xs: 1.25, sm: 2 },
                 background: (theme) =>
                   theme.palette.mode === 'dark'
                     ? 'linear-gradient(135deg, rgba(6, 182, 212, 0.16) 0%, rgba(108, 99, 255, 0.14) 100%)'
@@ -1140,19 +1143,21 @@ export default function ClientAiMood() {
                 <Typography fontWeight={900} fontSize={{ xs: 15, md: 17 }} sx={{ letterSpacing: -0.3 }}>
                   AI Mood Music DJ
                 </Typography>
-                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: 12, mt: 0.2 }}>
+                <Typography variant="caption" color="text.secondary" noWrap sx={{ display: { xs: 'none', sm: 'block' }, fontSize: 12, mt: 0.2 }}>
                   {t('aiMood.headerSubtitle', 'Mô tả cảm xúc · AI gợi ý nhạc chuẩn xác từ kho MusicFlow theo thời gian thực')}
                 </Typography>
               </Box>
 
               <Tooltip title={autoTTS ? t('aiMood.voiceAutoOnTip', 'Tự động phát giọng đọc khi dùng Voice: BẬT') : t('aiMood.voiceAutoOffTip', 'Tự động phát giọng đọc: TẮT')}>
                 <Chip
+                  aria-pressed={autoTTS}
                   icon={autoTTS ? <VolumeUpIcon sx={{ fontSize: '16px !important' }} /> : <VolumeOffIcon sx={{ fontSize: '16px !important' }} />}
                   label={autoTTS ? t('aiMood.voiceOn', 'Giọng nói: BẬT') : t('aiMood.voiceOff', 'Giọng nói: TẮT')}
                   size="small"
                   onClick={toggleAutoTTS}
                   clickable
                   sx={{
+                    flexShrink: 0,
                     cursor: 'pointer',
                     fontWeight: 600,
                     fontSize: 12,
@@ -1349,7 +1354,7 @@ export default function ClientAiMood() {
             <Box
               sx={{
                 px: { xs: 2, md: 3 },
-                pb: 2.5,
+                pb: { xs: 1.25, sm: 2.5 },
                 pt: 1.5,
                 borderTop: '1px solid',
                 borderColor: 'divider',
@@ -1362,7 +1367,7 @@ export default function ClientAiMood() {
             >
               {/* Quick Mood Pills while in active conversation */}
               {!isEmpty && (
-                <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: 'wrap', gap: 0.75 }}>
+                <Stack direction="row" sx={{ display: isVoiceListening ? { xs: 'none', sm: 'flex' } : 'flex', mb: 1.5, flexWrap: { xs: 'nowrap', sm: 'wrap' }, overflowX: 'auto', gap: 0.75 }}>
                   {QUICK_PROMPTS.slice(0, 4).map((qp, index) => {
                     const qpLabel = t(`aiMood.prompts.${qp.key}.label`, qp.label);
                     const qpPrompt = t(`aiMood.prompts.${qp.key}.prompt`, qp.prompt);
@@ -1417,7 +1422,7 @@ export default function ClientAiMood() {
                 t={t}
               />
 
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1, pl: 0.5, fontSize: 11.5 }}>
+              <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' }, mt: 1, pl: 0.5, fontSize: 11.5 }}>
                 Nhấn <b>Enter</b> để gửi · <b>Shift+Enter</b> để xuống dòng · Nhấn biểu tượng <b>Micro</b> để nói
               </Typography>
             </Box>

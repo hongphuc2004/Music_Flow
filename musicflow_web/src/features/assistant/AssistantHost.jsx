@@ -167,6 +167,7 @@ export default function AssistantHost() {
       return;
     }
 
+    stopTTS();
     if (isPlaying) {
       wasPlayingRef.current = true;
       pauseSong?.();
@@ -517,6 +518,7 @@ export default function AssistantHost() {
         <Box
           sx={{
             position: 'fixed',
+            display: isMobile && location.pathname === '/ai-mood' && !isOpen ? 'none' : 'block',
             bottom: hasPlayer ? '104px' : '24px', // Shift up on client view to clear player bar
             right: '24px',
             transform: `translate(${effectivePosition.x}px, ${effectivePosition.y}px)`,
@@ -1362,7 +1364,7 @@ export default function AssistantHost() {
                     size="small"
                     color="error"
                     onClick={stopVoiceListening}
-                    sx={{ minWidth: 0, p: 0, fontSize: 11, fontWeight: 700, textTransform: 'none' }}
+                    sx={{ flexShrink: 0, whiteSpace: 'nowrap', minWidth: 0, p: 0, fontSize: 11, fontWeight: 700, textTransform: 'none' }}
                   >
                     {t('assistant.done')}
                   </Button>

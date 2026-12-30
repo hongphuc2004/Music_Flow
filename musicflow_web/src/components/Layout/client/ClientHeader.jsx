@@ -634,6 +634,7 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                         sx={{
                           width: 34,
                           height: 34,
+                          flexShrink: 0,
                           borderRadius: '50%',
                           bgcolor: 'error.main',
                           color: '#fff',
@@ -650,14 +651,14 @@ function ClientHeader({ title, desktopSidebarOpen = true, onToggleSidebar, onLog
                           {t('header.voiceListening', 'Đang lắng nghe giọng nói...')}
                         </Typography>
                         <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 11.5 }}>
-                          {searchValue ? `"${searchValue}"` : "Hãy nói tên bài hát hoặc ca sĩ (ví dụ: 'Bùi Anh Tuấn', 'Hẹn Một Mai')..."}
+                          {searchValue ? `"${searchValue}"` : "Nói tên bài hát hoặc ca sĩ."}
                         </Typography>
                       </Box>
                     </Box>
                   )}
 
                   {/* TRƯỜNG HỢP 1: Chưa nhập chữ -> Hiển thị "Đề xuất cho bạn" & "Tìm kiếm gần đây" */}
-                  {!searchValue.trim() ? (
+                  {isVoiceListening ? null : !searchValue.trim() ? (
                     <Box sx={{ py: 1 }}>
                       {/* Section 1: Đề xuất cho bạn */}
                       <Box sx={{ px: 2, pt: 0.5, pb: 0.8 }}>

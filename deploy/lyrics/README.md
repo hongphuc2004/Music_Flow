@@ -20,9 +20,13 @@ Lệnh cuối chỉ đọc. Kiểm tra bốn số cuối tài khoản, quota và
 python3 setup.py --apply
 ```
 
-Script build Docker trong CloudShell, chạy thử ONNX không dùng mạng, đẩy image riêng lên ECR, tạo execution role, security group, cluster, log group giữ 7 ngày và task definition 2 vCPU / 8 GiB. Task thử chỉ chạy ONNX trên tín hiệu im lặng rồi thoát. Chờ Exit: 0 và 5 dòng cấu hình Render. Không có tác vụ lắng nghe thường trực. Khi chạy lại sẽ đăng ký revision mới và thay quyền RunTask của user chuyên dụng. Chỉ chạy lại khi đã dừng nhận job và hàng đợi trống.
+Script build Docker và nạp model trong CloudShell, đẩy image riêng lên ECR, tạo execution role, security group, cluster, log group giữ 7 ngày và task definition 2 vCPU / 8 GiB. Task thử chỉ chạy ONNX trên tín hiệu im lặng rồi thoát. Chờ Exit: 0 và 5 dòng cấu hình Render. Không có tác vụ lắng nghe thường trực. Khi chạy lại sẽ đăng ký revision mới và thay quyền RunTask của user chuyên dụng. Chỉ chạy lại khi đã dừng nhận job và hàng đợi trống.
+
+Nếu build đã xong nhưng CloudShell hết chỗ khi chạy thử tại chỗ, giữ nguyên phiên, kiểm tra `docker image inspect musicflow-lyrics --format '{{.Id}}'` và đối chiếu mã với dòng writing image của lần build vừa rồi. Dùng script mới với `python3 setup.py --apply --reuse-image IMAGE_ID` (thay IMAGE_ID bằng ít nhất 12 ký tự đầu sau sha256:). Lệnh này vẫn kiểm thử trên Fargate. Không dùng lại image nếu đã sửa worker sau lần build đó.
 
 Nếu báo Docker thiếu dung lượng, dùng môi trường CloudShell mới còn trống hoặc máy Linux x86-64 có AWS CLI, Docker và boto3 cùng phiên đăng nhập AWS. Nếu AWS chặn IAM hoặc ECS, giữ nguyên Free Plan và kiểm tra chính xác quyền bị từ chối. Không cấp AdministratorAccess để xử lý. Script không tự dọn các tài nguyên đã tạo nếu lỗi. Có thể xem log ở CloudWatch → Log groups → /ecs/musicflow-lyrics.
+
+Nếu bản cũ báo lỗi `No space left on device: '/tmp/tmp...'` khi tạo TemporaryDirectory, dùng `df -h /tmp /dev/shm "$HOME"` để xem dung lượng trống. Khi /dev/shm còn chỗ, chạy `TMPDIR=/dev/shm python3 setup.py --apply --reuse-image IMAGE_ID`. Chỉ thay đổi thư mục tạm của tiến trình, không di chuyển kho Docker. Không xóa image đã build.
 
 ## 2. Cấu hình Render
 

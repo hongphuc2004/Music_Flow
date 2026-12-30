@@ -41,6 +41,7 @@ import {
 import useAssistantTTS from './useAssistantTTS';
 import { useAssistant } from './AssistantProvider';
 import { useClientPlayer, useClientPlayerActions } from '../player/ClientPlayerProvider';
+import useAppToast from '../../components/common/js/useAppToast';
 import useVoiceRecognition from '../../hooks/useVoiceRecognition';
 import { PaperPlaneSendButton } from './PaperPlaneSendButton';
 import useChatScroll from './useChatScroll';
@@ -49,6 +50,7 @@ import FormattedBotContent from './FormattedBotContent';
 
 export default function AssistantHost() {
   const { t } = useLanguage();
+  const { showToast } = useAppToast();
   const navigate = useNavigate();
   const location = useLocation();
   const {
@@ -195,7 +197,7 @@ export default function AssistantHost() {
           wasPlayingRef.current = false;
           resumeSong?.();
         }
-        console.warn('Assistant voice error:', err.message);
+        showToast({ severity: 'warning', title: 'Nhận diện giọng nói', message: err.message });
       },
     });
   };
